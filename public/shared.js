@@ -1,0 +1,107 @@
+(() => {
+  let theme;
+  try {
+    theme=localStorage.getItem('irin_theme');
+    if(theme!=='light'&&theme!=='dark')theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+    localStorage.setItem('irin_theme',theme);
+  }catch{theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+  document.documentElement.dataset.theme=theme;
+  const updateThemeColor=()=>document.getElementById('irin-theme-color')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#141417':'#ffffff');
+  updateThemeColor();
+  const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  document.documentElement.dataset.displayMode=standalone()?'standalone':'browser';
+  let installPrompt=null;
+  const updateInstallButton=()=>{const btn=document.getElementById('irin-install');if(btn)btn.hidden=!installPrompt||standalone();};
+  window.addEventListener('beforeinstallprompt',event=>{
+    // Keep the browser's own install UI on desktop. On mobile offer the same
+    // native prompt in the existing More menu instead of adding a new banner.
+    if(!matchMedia('(max-width: 820px)').matches||standalone())return;
+    event.preventDefault();installPrompt=event;updateInstallButton();
+  });
+  window.addEventListener('appinstalled',()=>{installPrompt=null;document.documentElement.dataset.displayMode=standalone()?'standalone':'browser';updateInstallButton();});
+  async function activateRoot(registration){
+    if(registration.active?.state==='activated')return registration;
+    const worker=registration.installing||registration.waiting||registration.active;
+    if(!worker)throw new Error('No service worker');
+    await new Promise((resolve,reject)=>{
+      const cleanup=()=>{clearTimeout(timer);worker.removeEventListener('statechange',changed);};
+      const changed=()=>{if(worker.state==='activated'){cleanup();resolve();}else if(worker.state==='redundant'){cleanup();reject(new Error('Service worker installation failed'));}};
+      const timer=setTimeout(()=>{cleanup();reject(new Error('Service worker activation timeout'));},25000);
+      worker.addEventListener('statechange',changed);changed();
+    });
+    return registration;
+  }
+  window.irinPwaReady=(async()=>{
+    if(!('serviceWorker'in navigator)){document.documentElement.dataset.pwaState='unsupported';return null;}
+    try{
+      document.documentElement.dataset.pwaState='registering';
+      let registration=await navigator.serviceWorker.getRegistration('/');
+      if(!registration||new URL(registration.scope).pathname!=='/'||!registration.active){
+        registration=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
+      }else if(navigator.onLine){registration.update().catch(()=>{});}
+      await activateRoot(registration);
+      // Only remove the old Irin module registrations, once the new root
+      // worker has activated. Other origins/registrations are unaffected.
+      const older=(await navigator.serviceWorker.getRegistrations()).filter(r=>['/notes','/pomodoro'].includes(new URL(r.scope).pathname.replace(/\/$/,'')));
+      await Promise.allSettled(older.map(r=>r.unregister()));
+      document.documentElement.dataset.pwaState='ready';
+      if(navigator.onLine)registration.active?.postMessage({type:'IRIN_ENSURE_CACHE'});
+      try{const cache=await caches.open('irin-pwa-shell-20261224-v2');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
+      return registration;
+    }catch(error){document.documentElement.dataset.pwaState='unavailable';document.documentElement.dataset.pwaError=String(error?.name||'Error')+': '+String(error?.message||'').slice(0,250);console.warn('Irin PWA registration:',error?.name,error?.message);return null;}
+  })();
+  document.addEventListener('DOMContentLoaded',()=>{
+    const button=document.getElementById('irin-theme');
+    if(button){
+      const update=()=>{button.textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾';updateThemeColor();};
+      update();
+      button.addEventListener('click',()=>{
+        const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
+        document.documentElement.dataset.theme=next;
+        try{localStorage.setItem('irin_theme',next)}catch{}
+        update();
+      });
+    }
+    const more=document.getElementById('irin-more'),sheet=document.getElementById('irin-app-sheet'),close=document.getElementById('irin-sheet-close');
+    const mobile=matchMedia('(max-width: 820px)');
+    updateInstallButton();
+    document.getElementById('irin-install')?.addEventListener('click',async()=>{
+      const prompt=installPrompt;if(!prompt)return;
+      try{await prompt.prompt();await prompt.userChoice;}catch{}
+      finally{if(installPrompt===prompt)installPrompt=null;updateInstallButton();}
+    });
+    document.addEventListener('click',event=>{
+      const logout=event.target.closest?.('a[href="/cdn-cgi/access/logout"]');
+      if(logout)navigator.serviceWorker?.controller?.postMessage({type:'IRIN_LOGOUT'});
+    });
+    if(more&&sheet){
+      more.addEventListener('click',()=>{if(!sheet.open){sheet.showModal();more.setAttribute('aria-expanded','true');}});
+      close?.addEventListener('click',()=>sheet.close());
+      sheet.addEventListener('click',e=>{if(e.target===sheet){const r=sheet.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)sheet.close();}});
+      sheet.addEventListener('close',()=>{more.setAttribute('aria-expanded','false');if(mobile.matches)more.focus({preventScroll:true});});
+      mobile.addEventListener?.('change',()=>{if(!mobile.matches&&sheet.open)sheet.close();});
+    }
+    // Move only the existing controls (never duplicate their event handlers).
+    const mainActions=document.querySelector('.irin-mainactions');
+    const sync=document.getElementById('sync-label'),guide=document.getElementById('clientGuideBtn');
+    const syncParent=sync?.parentElement,guideParent=guide?.parentElement;
+    const moveControls=()=>{
+      if(sync&&syncParent){if(mobile.matches)mainActions.insertBefore(sync,button);else syncParent.append(sync);}
+      if(guide&&guideParent){if(mobile.matches)mainActions.insertBefore(guide,button);else guideParent.insertBefore(guide,document.getElementById('themeToggleBtn'));}
+    };
+    moveControls();mobile.addEventListener?.('change',moveControls);
+    // Hide the dock while a touch keyboard occupies the viewport, but never when merely tapping a button.
+    const vv=window.visualViewport;
+    const viewport=()=>{
+      const active=document.activeElement;
+      const focused=!!active&&((active.matches('textarea,input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=submit])')&&!active.readOnly)||active.isContentEditable);
+      const h=vv?.height||window.innerHeight;
+      const keyboard=mobile.matches&&focused&&!!vv&&window.innerHeight-h>120;
+      document.body.classList.toggle('irin-keyboard-open',keyboard);
+      document.body.style.setProperty('--irin-visible-height',Math.round(keyboard?h:window.innerHeight)+'px');
+    };
+    vv?.addEventListener('resize',viewport);window.addEventListener('resize',viewport);
+    document.addEventListener('focusin',viewport);document.addEventListener('focusout',()=>requestAnimationFrame(viewport));
+    viewport();
+  });
+})();

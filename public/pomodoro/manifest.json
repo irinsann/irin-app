@@ -1,0 +1,1 @@
+{"id":"/pomodoro","name":"Irin 番茄钟","short_name":"番茄钟","description":"专注计时与复盘","start_url":"/pomodoro","scope":"/pomodoro","display":"standalone","background_color":"#fafafa","theme_color":"#18181b","icons":[{"src":"/pomodoro/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

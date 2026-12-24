@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18181b"><title>记事本 · Irin</title>
+<link rel="icon" href="/notes/icon.svg" type="image/svg+xml"><link rel="manifest" href="/notes/manifest.json"><link rel="stylesheet" href="/notes/styles.css?v=1">
+</head>
+<body>
+<main id="notes-shell" class="notes-shell">
+  <aside class="notes-panel" aria-label="笔记列表">
+    <div class="notes-heading"><h1>记事本</h1><button class="n-btn n-primary" id="new-note">＋ 新建</button></div>
+    <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索标题、正文、标签" aria-label="搜索笔记" autocomplete="off"></div>
+    <div class="note-filters"><button data-filter="active" aria-pressed="true" id="all-filter">全部笔记 <span id="active-count"></span></button><button data-filter="trash" aria-pressed="false">回收站 <span id="trash-count"></span></button></div>
+    <div id="tags" class="tags-filter" aria-label="标签筛选" hidden></div>
+    <div class="note-list" id="note-list" aria-live="polite"></div>
+    <button id="load-more" class="n-btn" hidden>加载更多</button>
+    <div class="list-footer"><span id="list-status" role="status">正在加载…</span><a id="export-all" class="n-btn small" href="/notes/api/export" download>导出 JSON</a></div>
+  </aside>
+  <section class="editor-panel" aria-label="笔记编辑区">
+    <div id="empty-editor" class="empty-editor"><div class="empty-symbol" aria-hidden="true">▤</div><h2>选择一篇笔记</h2><p>或新建一篇，记录你的想法。</p><button class="n-btn n-primary" id="empty-new">新建笔记</button></div>
+    <article id="editor" class="editor" hidden>
+      <header class="editor-top"><button class="n-btn mobile-back" id="back-list">‹ 笔记</button><span id="save-status" role="status">已保存</span><div class="editor-actions"><button class="n-btn small" id="pin-note" title="置顶">置顶</button><button class="n-btn small" id="save-now">保存</button><button class="n-btn small" id="history">历史</button><details class="action-menu" id="more"><summary class="n-btn small" aria-label="更多操作">⋯</summary><div class="menu"><button id="copy-link">复制内部链接</button><button id="export-md">导出 Markdown</button><button id="trash-note" class="danger">移至回收站</button></div></details><button class="n-btn small" id="restore-note" hidden>恢复</button><button class="n-btn small danger" id="delete-note" hidden>永久删除</button></div></header>
+      <div class="note-meta"><input id="title" maxlength="200" placeholder="无标题" aria-label="笔记标题" autocomplete="off"><div class="meta-tags"><label for="tag-input">标签</label><input id="tag-input" placeholder="用逗号分隔" aria-label="标签，用逗号分隔" maxlength="840" autocomplete="off"></div></div>
+      <div class="editor-toolbar" id="toolbar">
+        <div class="format-tools" aria-label="Markdown 格式">
+          <button data-format="heading" title="标题" aria-label="标题">H</button><button data-format="bold" title="加粗" aria-label="加粗"><b>B</b></button><button data-format="italic" title="斜体" aria-label="斜体"><i>I</i></button><button data-format="strike" title="删除线" aria-label="删除线"><s>S</s></button><i class="toolbar-sep"></i><button data-format="list" title="列表" aria-label="列表">≡</button><button data-format="task" title="待办" aria-label="待办">☑</button><button data-format="quote" title="引用" aria-label="引用">❝</button><button data-format="code" title="代码块" aria-label="代码块">&lt;/&gt;</button><button data-format="link" title="链接" aria-label="链接">↗</button><button id="upload" title="上传原图（图床链接公开）" aria-label="上传原图">▧ 图片</button><input id="files" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif" multiple hidden>
+        </div><div class="view-tabs" role="group" aria-label="编辑视图"><button data-mode="edit" aria-pressed="true">编辑</button><button data-mode="split" aria-pressed="false">双栏</button><button data-mode="preview" aria-pressed="false">预览</button></div>
+      </div>
+      <div id="editor-work" class="editor-work" data-mode="edit"><textarea id="content" spellcheck="false" maxlength="250000" placeholder="开始书写 Markdown…&#10;&#10;支持粘贴或拖入原图。" aria-label="Markdown 正文"></textarea><section class="preview markdown" id="preview" aria-label="Markdown 预览"></section></div>
+      <footer class="editor-footer"><span id="word-count">0 字</span><span id="version"></span><span id="modified"></span></footer>
+    </article>
+  </section>
+</main>
+<dialog id="history-dialog" class="n-dialog"><div class="dialog-title"><h2>版本历史</h2><button class="n-btn" id="history-close">关闭</button></div><div class="history-body"><div id="revision-list"></div><div class="revision-detail"><p id="revision-info">选择一个版本</p><div class="compare" id="compare" hidden><div><h3>历史版本</h3><div id="revision-preview" class="markdown"></div></div><div><h3>当前版本</h3><div id="current-preview" class="markdown"></div></div></div><button id="restore-revision" class="n-btn n-primary" hidden>恢复此版本</button></div></div></dialog>
+<dialog id="conflict-dialog" class="n-dialog conflict"><div class="dialog-title"><h2>检测到多端编辑冲突</h2></div><p>云端笔记已更新。本地草稿仍然保留，请选择如何处理。</p><div id="conflict-preview" class="compare"><div><h3>本地</h3><pre id="local-conflict"></pre></div><div><h3>云端</h3><pre id="remote-conflict"></pre></div></div><div class="conflict-actions"><button class="n-btn n-primary" id="conflict-copy">另存为新笔记</button><button class="n-btn" id="conflict-cloud">使用云端版本</button><button class="n-btn danger" id="conflict-local">覆盖云端</button><button class="n-btn" id="conflict-later">稍后处理</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/notes/app.js?v=pwa1"></script>
+</body></html>

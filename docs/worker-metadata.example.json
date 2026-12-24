@@ -1,0 +1,140 @@
+{
+  "main_module": "index.js",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "bindings": [
+    {
+      "type": "assets",
+      "name": "ASSETS"
+    },
+    {
+      "type": "d1",
+      "name": "DB",
+      "id": "REPLACE_WITH_NEW_D1_DATABASE_ID"
+    },
+    {
+      "type": "r2_bucket",
+      "name": "STORAGE",
+      "bucket_name": "REPLACE_WITH_NEW_R2_BUCKET"
+    },
+    {
+      "type": "ai",
+      "name": "AI"
+    },
+    {
+      "type": "vectorize",
+      "name": "VEC",
+      "index_name": "REPLACE_WITH_NEW_VECTORIZE_INDEX"
+    },
+    {
+      "type": "plain_text",
+      "name": "ACCESS_AUD",
+      "text": "REPLACE_WITH_ACCESS_APPLICATION_AUD"
+    },
+    {
+      "type": "plain_text",
+      "name": "ACCESS_TEAM_DOMAIN",
+      "text": "YOUR_TEAM.cloudflareaccess.com"
+    },
+    {
+      "type": "plain_text",
+      "name": "D_ACCESS_TEAM_DOMAIN",
+      "text": "YOUR_TEAM.cloudflareaccess.com"
+    },
+    {
+      "type": "plain_text",
+      "name": "D_CHAT_MODEL",
+      "text": "@cf/zai-org/glm-4.7-flash"
+    },
+    {
+      "type": "plain_text",
+      "name": "D_EMBEDDING_MODEL",
+      "text": "@cf/baai/bge-m3"
+    },
+    {
+      "type": "plain_text",
+      "name": "D_FALLBACK_CHAT_MODEL",
+      "text": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    },
+    {
+      "type": "plain_text",
+      "name": "D_PICS_CDN_BASE_URL",
+      "text": "https://assets.example.invalid"
+    },
+    {
+      "type": "plain_text",
+      "name": "D_PICS_DEFAULT_TAG",
+      "text": "日迹"
+    },
+    {
+      "type": "plain_text",
+      "name": "D_TIMEZONE_OFFSET_MINUTES",
+      "text": "480"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_ACCESS_TEAM_DOMAIN",
+      "text": "YOUR_TEAM.cloudflareaccess.com"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_BACKUP_RETENTION_COUNT",
+      "text": "30"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_FALLBACK_VISION_MODEL",
+      "text": "@cf/meta/llama-4-scout-17b-16e-instruct"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_PICS_CDN_BASE_URL",
+      "text": "https://assets.example.invalid"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_PICS_DEFAULT_TAG",
+      "text": "记账"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_TEXT_AI_MODEL",
+      "text": "@cf/zai-org/glm-4.7-flash"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_TIMEZONE_OFFSET_MINUTES",
+      "text": "480"
+    },
+    {
+      "type": "plain_text",
+      "name": "L_VISION_AI_MODEL",
+      "text": "@cf/google/gemma-4-26b-a4b-it"
+    },
+    {
+      "type": "plain_text",
+      "name": "OWNER_EMAIL",
+      "text": "owner@example.invalid"
+    },
+    {
+      "type": "plain_text",
+      "name": "P_ACCESS_TEAM_DOMAIN",
+      "text": "https://YOUR_TEAM.cloudflareaccess.com"
+    },
+    {
+      "type": "plain_text",
+      "name": "P_CDN_BASE_URL",
+      "text": "https://assets.example.invalid"
+    },
+    {
+      "type": "plain_text",
+      "name": "S_ACCESS_TEAM_DOMAIN",
+      "text": "YOUR_TEAM.cloudflareaccess.com"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

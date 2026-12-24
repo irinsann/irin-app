@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F5F7F6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131918" media="(prefers-color-scheme: dark)" />
+    <title>日迹</title>
+    <link rel="icon" type="image/svg+xml" href="/diary/icon.svg" />
+    <link rel="manifest" href="/diary/manifest.json" />
+    <link rel="stylesheet" href="/diary/styles.css?v=boot1" />
+    <link rel="modulepreload" href="/diary/app.js?v=boot1" />
+  </head>
+  <body>
+    <div id="app" class="shell" data-boot="loading">
+      <section id="diary-boot" class="diary-boot" aria-label="日迹加载状态">
+        <span id="diary-boot-spinner" class="diary-boot-spinner" aria-hidden="true"></span>
+        <p id="diary-boot-message" role="status">正在载入日迹…</p>
+        <button id="diary-boot-retry" class="secondary-btn" type="button" hidden>重新加载</button>
+        <noscript><p>请启用 JavaScript 后重新打开日迹。</p></noscript>
+      </section>
+      <!-- Mobile top bar -->
+      <header class="mobile-bar">
+        <button id="btn-mobile-drawer" class="icon-btn" type="button" aria-label="打开日历与侧栏">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+            <rect x="3" y="4" width="18" height="17" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg><span>日历</span>
+        </button>
+        <div class="brand-inline">
+          <span class="brand-mark">日迹</span>
+          <span id="mobile-active-filter" class="mobile-filter-hint"></span>
+        </div>
+        <button id="btn-theme-mobile" class="icon-btn" type="button" aria-label="切换明暗主题"></button>
+      </header>
+
+      <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+      <!-- Left Rail: Brand, Calendar, Activity Matrix, Tags, Archive Tools -->
+      <aside id="sidebar" class="sidebar" aria-label="日历与导航">
+        <div class="sidebar-head">
+          <button id="btn-reset-home" class="brand" type="button" title="回到全部碎片">
+            <span class="brand-seal" aria-hidden="true">迹</span>
+            <span class="brand-text">
+              <span class="brand-title">全部日记</span>
+              <span id="brand-domain" class="brand-domain"></span>
+            </span>
+          </button>
+          <div class="sidebar-head-actions">
+            <button id="btn-theme" class="icon-btn" type="button" aria-label="切换明暗主题" title="切换明暗主题"></button>
+            <button id="btn-close-drawer" class="icon-btn mobile-only" type="button" aria-label="关闭侧栏">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quiet numeric ledger -->
+        <div class="ledger" id="stats-ledger" aria-label="记录统计">
+          <div class="ledger-item">
+            <span class="ledger-num" id="stat-entries">0</span>
+            <span class="ledger-label">条碎片</span>
+          </div>
+          <div class="ledger-item">
+            <span class="ledger-num" id="stat-days">0</span>
+            <span class="ledger-label">天记录</span>
+          </div>
+          <div class="ledger-item">
+            <span class="ledger-num" id="stat-streak">0</span>
+            <span class="ledger-label">天连续</span>
+          </div>
+        </div>
+
+        <!-- Month Calendar -->
+        <section class="rail-block" aria-label="月历视图">
+          <div class="cal-header">
+            <button id="cal-month-label" class="cal-month-btn" type="button" title="按整月筛选"></button>
+            <div class="cal-nav">
+              <button id="cal-prev" class="icon-btn-sm" type="button" aria-label="上个月">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+              </button>
+              <button id="cal-today" class="text-btn-xs" type="button">今天</button>
+              <button id="cal-next" class="icon-btn-sm" type="button" aria-label="下个月">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div id="cal-grid" class="cal-grid"></div>
+        </section>
+
+        <!-- 22-week Activity Heatmap -->
+        <section class="rail-block" aria-label="近期活跃热力图">
+          <div class="rail-heading">
+            <span>足迹</span>
+            <span id="heatmap-caption" class="rail-sub"></span>
+          </div>
+          <div id="heatmap-grid" class="heatmap-grid" role="grid"></div>
+        </section>
+
+        <!-- Tags -->
+        <section class="rail-block rail-tags-block" aria-label="标签">
+          <div class="rail-heading">
+            <span>标签</span>
+            <button id="btn-clear-tag" class="text-btn-xs" type="button" hidden>清除</button>
+          </div>
+          <div id="tag-list" class="tag-list"></div>
+        </section>
+
+        <!-- Footer Utilities -->
+        <footer class="sidebar-footer">
+          <div class="footer-links">
+            <button id="btn-trash-toggle" class="footer-link" type="button">回收站</button>
+            <button id="btn-export-md" class="footer-link" type="button">导出 Markdown</button>
+            <button id="btn-export-json" class="footer-link" type="button">JSON</button>
+            <a class="footer-link" href="/cdn-cgi/access/logout" target="_top" style="text-decoration:none">退出</a>
+          </div>
+          <div class="footer-meta">
+            <span id="user-email" class="footer-email"></span>
+            <button id="btn-reindex" class="footer-sync" type="button" title="同步未完成的 AI 记忆索引" hidden></button>
+          </div>
+        </footer>
+      </aside>
+
+      <!-- Main Column -->
+      <main class="main">
+        <!-- Top Navigation & Search -->
+        <div class="topbar">
+          <nav class="mode-tabs" role="tablist" aria-label="主视图">
+            <button class="mode-tab is-active" data-view="stream" role="tab" aria-selected="true" type="button">碎片流</button>
+            <button class="mode-tab" data-view="recall" role="tab" aria-selected="false" type="button">AI 回忆</button>
+            <button class="mode-tab" data-view="summary" role="tab" aria-selected="false" type="button">周期总结</button>
+          </nav>
+
+          <form id="search-form" class="search-box" role="search">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="20" y1="20" x2="16.2" y2="16.2" />
+            </svg>
+            <input id="search-input" type="search" placeholder="搜索原文、标签或地点" autocomplete="off" />
+            <button id="search-clear" class="search-clear" type="button" aria-label="清空搜索" hidden>×</button>
+          </form>
+        </div>
+
+        <!-- VIEW 1: Stream -->
+        <section id="view-stream" class="view">
+          <!-- Active filter bar -->
+          <div id="filter-bar" class="filter-bar" hidden>
+            <span id="filter-label" class="filter-label"></span>
+            <button id="btn-clear-filters" class="text-btn-xs" type="button">查看全部</button>
+          </div>
+
+          <!-- Focused Writing Sheet (Composer) -->
+          <div id="composer" class="composer">
+            <textarea
+              id="composer-input"
+              class="composer-textarea"
+              rows="3"
+              placeholder="此刻在想什么？支持 Markdown、#标签，或直接粘贴/拖入原图与视频（≤ 50 MB）"
+            ></textarea>
+
+            <div id="composer-media" class="composer-media" hidden></div>
+
+            <div id="composer-location-bar" class="composer-location" hidden>
+              <svg class="loc-pin-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <input
+                id="composer-location-input"
+                type="text"
+                maxlength="120"
+                placeholder="输入位置名称，或点击右侧自动定位…"
+                autocomplete="off"
+                aria-label="当前位置"
+              />
+              <button id="btn-locate-refresh" class="text-btn-xs" type="button" title="重新获取当前位置">重新定位</button>
+              <button id="btn-locate-clear" class="loc-clear-btn" type="button" aria-label="清除位置" title="清除位置">×</button>
+            </div>
+
+            <div class="composer-bar">
+              <div class="composer-tools">
+                <label class="tool-date" title="记录日期（支持补写）">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                    <rect x="3" y="4" width="18" height="17" rx="2" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                  <input id="composer-date" type="date" aria-label="日记日期" />
+                </label>
+
+                <button id="btn-upload-image" class="tool-btn" type="button" title="上传无损原图或 50 MB 以下视频">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="8.5" cy="9.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 20" />
+                  </svg>
+                  <span>图/视频</span>
+                </button>
+                <input id="file-input" type="file" accept="image/*,video/*" multiple hidden />
+
+                <button id="btn-insert-tag" class="tool-btn" type="button" title="插入标签"># 标签</button>
+
+                <button id="btn-locate" class="tool-btn" type="button" title="添加或自动获取当前位置">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <span id="btn-locate-label">定位</span>
+                </button>
+
+                <span id="upload-status" class="upload-status"></span>
+              </div>
+
+              <div class="composer-submit-group">
+                <span class="shortcut-hint" aria-hidden="true">⌘ Enter</span>
+                <button id="btn-submit-entry" class="primary-btn" type="button">记下来</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- On This Day Quiet Strip -->
+          <section id="on-this-day" class="otd-strip" hidden>
+            <div class="otd-head">
+              <span id="otd-title" class="otd-title">那年今日</span>
+              <button id="btn-otd-dismiss" class="text-btn-xs" type="button">收起</button>
+            </div>
+            <div id="otd-list" class="otd-list"></div>
+          </section>
+
+          <!-- Day-Grouped Stream -->
+          <div id="stream-list" class="stream-list" aria-live="polite"></div>
+
+          <div id="stream-footer" class="stream-footer" hidden>
+            <button id="btn-load-more" class="secondary-btn" type="button">加载更早的记录</button>
+          </div>
+        </section>
+
+        <!-- VIEW 2: AI Recall -->
+        <section id="view-recall" class="view" hidden>
+          <div class="panel-intro">
+            <h1 class="panel-title">问问过去的自己</h1>
+            <p class="panel-desc">通过语义向量检索你的私人记录，并附带原始日期出处。每次提问仅在你的私有数据内进行。</p>
+          </div>
+
+          <form id="recall-form" class="recall-form">
+            <div class="recall-input-wrap">
+              <input
+                id="recall-input"
+                type="text"
+                placeholder="例如：去年冬天让我焦虑的事后来怎么样了？"
+                autocomplete="off"
+              />
+              <select id="recall-year" aria-label="限定年份">
+                <option value="">全部年份</option>
+              </select>
+              <button id="btn-recall-submit" class="primary-btn" type="submit">回忆</button>
+            </div>
+            <div class="recall-prompts" id="recall-prompts">
+              <button type="button" class="prompt-chip" data-q="最近一个月我最常在意的事情是什么？">最近最在意什么</button>
+              <button type="button" class="prompt-chip" data-q="我记录过哪些让我开心的小瞬间？">开心的小瞬间</button>
+              <button type="button" class="prompt-chip" data-q="之前提过哪些想读的书或想看的电影？">提过的书和电影</button>
+              <button type="button" class="prompt-chip" data-q="我最近的生活节奏和睡眠状态如何？">近期生活节奏</button>
+            </div>
+          </form>
+
+          <div id="recall-thread" class="recall-thread"></div>
+        </section>
+
+        <!-- VIEW 3: AI Summaries -->
+        <section id="view-summary" class="view" hidden>
+          <div class="panel-intro">
+            <h1 class="panel-title">周期总结</h1>
+            <p class="panel-desc">按周、按月或自选时间段梳理你的碎片脉络。系统也会在每周日晚与每月初自动归档。</p>
+          </div>
+
+          <div class="summary-controls">
+            <div class="summary-quick">
+              <button id="btn-gen-this-week" class="secondary-btn" type="button">生成本周总结</button>
+              <button id="btn-gen-this-month" class="secondary-btn" type="button">生成本月总结</button>
+            </div>
+            <form id="custom-summary-form" class="summary-custom">
+              <input id="summary-start" type="date" aria-label="开始日期" required />
+              <span class="range-sep">至</span>
+              <input id="summary-end" type="date" aria-label="结束日期" required />
+              <button id="btn-gen-custom" class="primary-btn" type="submit">生成区间总结</button>
+            </form>
+          </div>
+
+          <div id="summary-list" class="summary-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Lossless Media Lightbox -->
+    <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="媒体预览">
+      <button id="lightbox-close" class="lightbox-close" type="button" aria-label="关闭预览">×</button>
+      <img id="lightbox-img" class="lightbox-img" alt="" />
+      <video id="lightbox-video" class="lightbox-video" controls playsinline preload="metadata" hidden></video>
+      <div class="lightbox-meta">
+        <span id="lightbox-info"></span>
+        <a id="lightbox-download" class="lightbox-link" target="_blank" rel="noopener noreferrer" download>下载无损原文件</a>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="/diary/app.js?v=boot1"></script>
+  </body>
+</html>

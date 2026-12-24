@@ -1,0 +1,23 @@
+# Never commit credentials, private records, or local Cloudflare state.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+secrets.json
+worker-metadata.local.json
+.cloudflare/
+.wrangler/
+node_modules/
+dist/
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.pem
+*.key
+*.log
+backups/
+exports/
+.DS_Store

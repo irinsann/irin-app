@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#18181b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>番茄钟 · Irin</title>
+  <link rel="icon" href="/pomodoro/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/pomodoro/manifest.json">
+  <link rel="stylesheet" href="/pomodoro/styles.css?v=1">
+</head>
+<body>
+  <main class="pomo-page">
+    <div class="pomo-heading">
+      <h1>番茄钟</h1>
+      <nav class="pomo-tabs" aria-label="番茄钟功能">
+        <button type="button" class="pomo-tab" data-view="timer" aria-selected="true">专注</button>
+        <button type="button" class="pomo-tab" data-view="history" aria-selected="false">历史</button>
+        <button type="button" class="pomo-tab" data-view="stats" aria-selected="false">统计</button>
+        <button type="button" class="pomo-tab" data-view="settings" aria-selected="false">设置</button>
+      </nav>
+      <span class="pomo-sync" id="sync-label" role="status">正在连接…</span>
+    </div>
+
+    <section id="view-timer" class="pomo-view">
+      <div class="pomo-workspace">
+        <section class="pomo-card timer-card" aria-label="倒计时">
+          <div class="mode-group" role="group" aria-label="计时类型">
+            <button type="button" data-mode="focus" aria-pressed="true">专注</button>
+            <button type="button" data-mode="short_break" aria-pressed="false">短休</button>
+            <button type="button" data-mode="long_break" aria-pressed="false">长休</button>
+          </div>
+          <div class="clock-shell" id="clock-shell">
+            <div class="clock-ring" id="clock-ring" style="--progress:0%">
+              <div class="clock-face">
+                <div class="clock-state" id="clock-state">准备开始</div>
+                <div class="clock-time" id="clock-time" role="timer" aria-live="off">25:00</div>
+                <div class="clock-caption" id="clock-caption">25 分钟专注</div>
+              </div>
+            </div>
+          </div>
+          <div class="cycle-row">
+            <div class="cycle-dots" id="cycle-dots" aria-label="长休周期"></div>
+            <span class="muted" id="cycle-label">第 1 / 4 个番茄</span>
+          </div>
+          <div class="timer-actions">
+            <button type="button" class="pomo-btn primary start-button" id="timer-action"><span class="action-glyph" aria-hidden="true">▶</span> 开始专注</button>
+            <button type="button" class="pomo-btn secondary" id="timer-end" disabled>结束本次</button>
+          </div>
+          <p class="timer-hint" id="timer-hint">离开此页面或刷新，计时仍会按照实际时间继续。</p>
+        </section>
+
+        <div class="side-stack">
+          <section class="pomo-card today-card">
+            <div class="card-heading"><h2>今日目标</h2><span class="muted" id="today-date"></span></div>
+            <div class="today-main"><div><strong id="today-count">0</strong><span class="muted"> / <span id="today-goal">8</span> 个番茄</span></div><div class="goal-percent" id="today-percent">0%</div></div>
+            <div class="progress-track" role="progressbar" aria-label="今日目标完成度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="today-progress"><span></span></div>
+            <div class="today-kpis"><div><span class="muted">专注时长</span><strong id="today-time">0 分钟</strong></div><div><span class="muted">连续专注</span><strong id="today-streak">0 天</strong></div></div>
+          </section>
+
+          <section class="pomo-card note-card">
+            <div class="card-heading"><h2 id="note-title">本次备注</h2><span class="note-status" id="note-status">尚未开始</span></div>
+            <div class="editor-choice" id="editor-choice" hidden>
+              <button type="button" class="pomo-btn tiny" id="edit-active">本次计时</button>
+              <button type="button" class="pomo-btn tiny" id="edit-review">上次复盘</button>
+            </div>
+            <label class="pomo-label" for="note-tag">标签</label>
+            <input id="note-tag" class="pomo-input" list="tag-suggestions" maxlength="80" placeholder="例如：阅读、学习、编码">
+            <label class="pomo-label" for="note-text">备注</label>
+            <textarea id="note-text" class="pomo-input note-text" maxlength="20000" rows="5" placeholder="记录这次专注中的想法，支持 Markdown…"></textarea>
+            <div class="pomo-drop" id="note-drop" tabindex="0" role="button" aria-label="添加原图">
+              <span class="upload-mark" aria-hidden="true">＋</span><div><strong>添加原图</strong><span>点击、拖拽，或粘贴截图</span></div>
+              <input type="file" id="note-files" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif" multiple hidden>
+            </div>
+            <div class="image-grid" id="note-images"></div>
+            <div class="note-footer"><span class="muted">原图存入统一图床 · 直链可公开访问</span><button type="button" id="save-note" class="pomo-btn secondary small">保存</button></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-history" class="pomo-view" hidden>
+      <div class="pomo-card history-tools">
+        <div class="card-heading"><h2>专注记录</h2><button class="pomo-btn secondary small" type="button" id="history-reset">重置筛选</button></div>
+        <form class="history-filters" id="history-filters">
+          <label>开始日期<input type="date" id="filter-from" class="pomo-input"></label>
+          <label>结束日期<input type="date" id="filter-to" class="pomo-input"></label>
+          <label>标签<input id="filter-tag" list="tag-suggestions" class="pomo-input" placeholder="全部标签"></label>
+          <label>类型<select id="filter-type" class="pomo-input"><option value="">全部</option><option value="focus">专注</option><option value="short_break">短休</option><option value="long_break">长休</option></select></label>
+          <button type="submit" class="pomo-btn primary">筛选</button>
+        </form>
+      </div>
+      <div id="history-list" class="history-list" aria-live="polite"></div>
+      <div class="center-row"><button type="button" class="pomo-btn secondary" id="history-more" hidden>加载更多</button></div>
+    </section>
+
+    <section id="view-stats" class="pomo-view" hidden>
+      <div class="metric-grid">
+        <div class="pomo-card metric-card"><span>今日专注</span><strong id="stat-today">0 分钟</strong></div>
+        <div class="pomo-card metric-card"><span>本周专注</span><strong id="stat-week">0 分钟</strong></div>
+        <div class="pomo-card metric-card"><span>本月专注</span><strong id="stat-month">0 分钟</strong></div>
+        <div class="pomo-card metric-card"><span>累计专注</span><strong id="stat-all">0 分钟</strong></div>
+      </div>
+      <section class="pomo-card stats-card">
+        <div class="card-heading"><h2>专注热力图</h2><div class="small-segment" id="heat-range"><button type="button" data-days="182" aria-pressed="true">半年</button><button type="button" data-days="365" aria-pressed="false">一年</button></div></div>
+        <div class="heat-scroll"><div class="heat-wrap"><div class="heat-days" aria-hidden="true"><span>一</span><span>三</span><span>五</span><span>日</span></div><div><div class="heat-months" id="heat-months"></div><div class="heat-grid" id="heat-grid" aria-label="按日期查看专注历史"></div></div></div></div>
+        <div class="heat-footer"><span id="heat-total" class="muted">—</span><div class="heat-legend"><span>少</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>多</span></div></div>
+      </section>
+      <div class="stats-columns">
+        <section class="pomo-card stats-card">
+          <div class="card-heading"><h2>每日专注时长</h2><div class="small-segment" id="trend-range"><button type="button" data-days="7" aria-pressed="true">7 天</button><button type="button" data-days="30" aria-pressed="false">30 天</button></div></div>
+          <div class="chart-caption muted" id="trend-caption">分钟</div><div id="trend-bars" class="trend-bars" aria-label="专注分钟柱状图"></div>
+        </section>
+        <section class="pomo-card stats-card">
+          <div class="card-heading"><h2>标签分布</h2><div class="small-segment" id="tag-range"><button type="button" data-range="7d" aria-pressed="false">7 天</button><button type="button" data-range="30d" aria-pressed="true">30 天</button><button type="button" data-range="all" aria-pressed="false">全部</button></div></div>
+          <div id="tag-bars" class="tag-bars"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-settings" class="pomo-view" hidden>
+      <form class="pomo-card settings-card" id="settings-form">
+        <div class="card-heading"><h2>计时偏好</h2></div>
+        <div class="settings-grid">
+          <label>专注时长（分钟）<input class="pomo-input" type="number" min="1" max="180" required name="focus_minutes"></label>
+          <label>短休时长（分钟）<input class="pomo-input" type="number" min="1" max="180" required name="short_break_minutes"></label>
+          <label>长休时长（分钟）<input class="pomo-input" type="number" min="1" max="180" required name="long_break_minutes"></label>
+          <label>长休间隔（番茄数）<input class="pomo-input" type="number" min="1" max="20" required name="long_break_interval"></label>
+          <label>每日目标（番茄数）<input class="pomo-input" type="number" min="1" max="100" required name="daily_goal_count"></label>
+        </div>
+        <div class="setting-switches">
+          <label class="switch-row"><div><strong>自动开始休息</strong><span>专注完成后自动进入短休或长休</span></div><input type="checkbox" name="auto_start_break" role="switch"></label>
+          <label class="switch-row"><div><strong>提示音</strong><span>计时结束时播放柔和提示音</span></div><input type="checkbox" name="sound_enabled" role="switch"></label>
+        </div>
+        <div class="settings-footer"><span id="settings-status" class="muted"></span><button type="submit" class="pomo-btn primary">保存设置</button></div>
+      </form>
+      <section class="pomo-card settings-card">
+        <div class="card-heading"><h2>设备与数据</h2></div>
+        <div class="device-row"><div><strong>桌面通知</strong><span id="notification-status" class="muted">尚未开启</span></div><button type="button" class="pomo-btn secondary" id="notification-button">授权通知</button></div>
+        <div class="device-row"><div><strong>提示音测试</strong><span class="muted">确认当前设备可以播放提示音</span></div><button type="button" class="pomo-btn secondary" id="sound-test">试听</button></div>
+        <div class="device-row"><div><strong>离线计时</strong><span class="muted" id="offline-status">检查中</span></div><button type="button" class="pomo-btn secondary" id="sync-now">立即同步</button></div>
+        <div class="device-row"><div><strong>导出数据</strong><span class="muted">完整 JSON：设置、记录、备注、原图链接和 SHA-256</span></div><a class="pomo-btn secondary" href="/pomodoro/api/export" download>导出 JSON</a></div>
+      </section>
+    </section>
+  </main>
+  <datalist id="tag-suggestions"></datalist>
+  <dialog id="edit-dialog" class="pomo-dialog">
+    <form method="dialog" class="dialog-head"><h2>编辑番茄记录</h2><button class="pomo-btn icon-button" aria-label="关闭" value="cancel">×</button></form>
+    <div class="dialog-body">
+      <p class="muted" id="edit-meta"></p>
+      <label class="pomo-label" for="edit-tag">标签</label><input id="edit-tag" class="pomo-input" list="tag-suggestions" maxlength="80">
+      <label class="pomo-label" for="edit-text">备注</label><textarea id="edit-text" class="pomo-input note-text" rows="6" maxlength="20000"></textarea>
+      <div class="pomo-drop" id="edit-drop" tabindex="0" role="button" aria-label="追加原图"><span class="upload-mark">＋</span><div><strong>追加原图</strong><span>点击、拖拽或粘贴截图</span></div><input type="file" id="edit-files" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif" multiple hidden></div>
+      <div class="image-grid" id="edit-images"></div>
+      <div class="dialog-actions"><button type="button" class="pomo-btn danger" id="delete-record">删除记录</button><button type="button" class="pomo-btn primary" id="save-record">保存修改</button></div>
+    </div>
+  </dialog>
+  <dialog id="lightbox" class="pomo-dialog lightbox">
+    <form method="dialog" class="dialog-head"><h2 id="lightbox-name">原图</h2><button class="pomo-btn icon-button" aria-label="关闭" value="cancel">×</button></form>
+    <div class="lightbox-image"><img id="lightbox-img" alt="原始图片"></div>
+    <div class="dialog-actions"><a class="pomo-btn secondary" id="lightbox-link" target="_blank" rel="noopener noreferrer">打开原图</a><button type="button" class="pomo-btn primary" id="lightbox-copy">复制直链</button></div>
+  </dialog>
+  <dialog id="confirm-dialog" class="pomo-dialog confirm-dialog"><div class="dialog-body"><h2 id="confirm-title">确认操作</h2><p id="confirm-message" class="muted"></p><form method="dialog" class="dialog-actions"><button class="pomo-btn secondary" value="cancel">取消</button><button class="pomo-btn danger" value="confirm">确认</button></form></div></dialog>
+  <div id="toast-stack" role="status" aria-live="polite"></div>
+  <script type="module" src="/pomodoro/app.js?v=pwa1"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "Irin 工作台",
+  "short_name": "Irin",
+  "description": "全 Cloudflare 托管的私人碎片日记",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#18181b",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "scope": "/"
+}

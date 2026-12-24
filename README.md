@@ -1,1 +1,51 @@
-# irin-app
+# Irin · 个人工作台
+
+一个面向个人使用的轻量工作台，把日常记录、财务、订阅、媒体、专注计时、笔记和文件管理整合到同一个 Web 应用中。原项目：[app.irin.im](https://app.irin.im)（私人站点，不开放访客登录）。
+
+## 功能
+
+| 模块 | 路由 | 能力 |
+| --- | --- | --- |
+| 日迹 | `/diary` | 日记、标签、图片、地点记录、全文与 AI 语义检索、周期回顾 |
+| 记账本 | `/ledger` | 账户、收支流水、分类、分期、储值卡、自然语言和账单图片 AI 解析、备份 |
+| 订阅管理 | `/subscriptions` | 会员订阅、续费、到期计算、多币种 |
+| 图床 | `/pics` | 原始图片和视频上传、标签、媒体管理、PicGo 等客户端 API |
+| 番茄钟 | `/pomodoro` | 专注/休息计时、历史、复盘与习惯统计 |
+| 记事本 | `/notes` | Markdown、自动保存、搜索、历史版本、图片与文件导出 |
+| 云盘 | `/drive` | 目录、文件、分片上传、回收站、可撤销的限时/密码分享 |
+
+统一宋体界面，支持响应式布局、悬浮移动导航、明暗主题、PWA 安装和部分页面离线使用。应用以单一用户访问为设计前提，不是多租户服务。
+
+## 技术结构
+
+- ES Modules + 原生 HTML、CSS、JavaScript；无需前端框架。
+- Cloudflare Workers 统一入口，Workers Static Assets 承载前端。
+- 一个 D1 保存七个模块的结构化数据；一个私有 R2 桶按前缀管理媒体、文件和备份。
+- Workers AI 用于记账解析和日记回顾；Vectorize 保存日记语义检索向量。
+- Cloudflare Access 负责管理端登录保护，Worker 内部验证 Access JWT；图床上传使用独立 API Token。
+- 三个独立主机名逻辑隔离：私有工作台、公开媒体资源、公开云盘分享。不得把私有 R2 桶设为公开桶。
+- 三个 Cron Trigger 执行周期性回顾、备份和清理。
+
+## 仓库内容
+
+```
+src/                         Worker 入口及七个模块的服务端代码
+public/                      页面、样式、脚本、字体、图标和 PWA
+db/schema.sql                全新空 D1 数据库的初始化结构
+docs/historical-migrations/  历史增量迁移，仅供参考
+docs/worker-metadata.example.json  Worker 绑定和变量的脱敏示例
+docs/DEPLOYMENT.md           自建部署指南及安全注意事项
+scripts/configure-domains.py  首次配置自有域名
+```
+
+这份公开源码不包含原站点的数据库记录、R2 文件、向量、Access 凭据、API Token、账号邮箱或生产资源 ID。源代码中的实际域名被换成不可解析的示例地址；部署时需要配置自己的域名和 Cloudflare 资源。
+
+## 自行部署
+
+从 [部署指南](docs/DEPLOYMENT.md) 开始。请使用自己 Cloudflare 帐户中的新资源，不要连接原站数据库。空库结构已进行 SQLite 完整性测试；全新 Cloudflare 账号的端到端部署及 AI 模型可用性需自己验证。
+
+## 许可证
+
+本项目原创代码采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，允许其他适用主体按许可条件使用、修改、分发及商业使用，并对 Anthropic, PBC 及许可证定义的排除方作出限制。该许可证是 source-available（公开源代码）许可，并非 OSI 批准的开源许可证。
+
+第三方字体依各自的 SIL Open Font License 1.1（见 `public/subscriptions/fonts/`）；运行时加载的 Noto Serif SC 也依其原许可证。第三方内容不因本仓库许可证而重新授权。
