@@ -1952,7 +1952,6 @@ function syncAiEntry() {
   $("#btn-ai-image").disabled = state.aiBusy;
   $("#ai-image-remove").disabled = state.aiBusy;
   input.readOnly = state.aiBusy;
-  $$(".ai-examples .chip").forEach(chip => { chip.disabled = state.aiBusy; });
   $("#ai-card").setAttribute("aria-busy", String(state.aiBusy));
   $("#ai-image-preview").hidden = !state.aiImage;
   if (state.aiImage) {
@@ -2111,14 +2110,6 @@ function bindEvents() {
   $("#ai-image-input").addEventListener("change", (e) => {
     const file = e.target.files?.[0]; e.target.value = "";
     if (file) selectAiImage(file);
-  });
-  $$(".ai-examples .chip").forEach(chip => {
-    chip.addEventListener("click", () => {
-      if(state.aiBusy) return;
-      $("#ai-text-input").value = chip.dataset.example;
-      state.aiResult = null; $("#ai-status").textContent = "";
-      syncAiEntry(); $("#ai-text-input").focus();
-    });
   });
   document.addEventListener("paste", (e) => {
     if (!$("#modal-backdrop").hidden || state.tab !== "ledger" || state.aiBusy) return;

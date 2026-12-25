@@ -209,7 +209,6 @@ commentForm.addEventListener('submit',async e=>{
   e.preventDefault();if(commentBusy||commentLoading||!activeEvent)return;
   const content=$('cd-comment-text').value.trim();if(!content&&!photos.length){commentError('请输入评论或选择照片');return;}
   const pending=photos.filter(p=>p.file&&!p.md5);
-  if(pending.length&&!confirm('照片将以原图上传至统一图床，持有直链的人可查看。继续？'))return;
   setCommentBusy(true);commentError('');$('cd-comment-progress').replaceChildren();
   let progress=null,done=0;
   try{

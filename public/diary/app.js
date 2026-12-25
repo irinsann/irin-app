@@ -1547,10 +1547,6 @@ function bindEvents() {
     $("recall-input").value = "";
     runRecall(q);
   });
-  $("recall-prompts").addEventListener("click", (e) => {
-    const chip = e.target.closest(".prompt-chip");
-    if (chip?.dataset.q) runRecall(chip.dataset.q);
-  });
   $("recall-thread").addEventListener("click", (e) => {
     const src = e.target.closest("[data-jump-date]");
     if (src) jumpToDate(src.dataset.jumpDate, src.dataset.jumpId || null);

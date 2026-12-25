@@ -31,6 +31,9 @@
     });
     return registration;
   }
+  // A single tab checks the installation/cache at most once per short session.
+  // Normal navigations no longer start a redundant update and cache fill.
+  const due=(key,interval)=>{try{const now=Date.now(),last=Number(sessionStorage.getItem(key)||0);if(now-last<interval)return false;sessionStorage.setItem(key,String(now));return true;}catch{return true;}};
   window.irinPwaReady=(async()=>{
     if(!('serviceWorker'in navigator)){document.documentElement.dataset.pwaState='unsupported';return null;}
     try{
@@ -38,15 +41,17 @@
       let registration=await navigator.serviceWorker.getRegistration('/');
       if(!registration||new URL(registration.scope).pathname!=='/'||!registration.active){
         registration=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
-      }else if(navigator.onLine){registration.update().catch(()=>{});}
+      }else if(navigator.onLine&&due('irin-sw-update-paper4',300000)){registration.update().catch(()=>{});}
       await activateRoot(registration);
       // Only remove the old Irin module registrations, once the new root
       // worker has activated. Other origins/registrations are unaffected.
-      const older=(await navigator.serviceWorker.getRegistrations()).filter(r=>['/notes','/pomodoro'].includes(new URL(r.scope).pathname.replace(/\/$/,'')));
-      await Promise.allSettled(older.map(r=>r.unregister()));
+      if(due('irin-sw-cleanup-paper4',300000)){
+        const older=(await navigator.serviceWorker.getRegistrations()).filter(r=>['/notes','/pomodoro'].includes(new URL(r.scope).pathname.replace(/\/$/,'')));
+        await Promise.allSettled(older.map(r=>r.unregister()));
+      }
       document.documentElement.dataset.pwaState='ready';
-      if(navigator.onLine)registration.active?.postMessage({type:'IRIN_ENSURE_CACHE'});
-      try{const cache=await caches.open('irin-pwa-shell-20261226-paper3');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
+      if(navigator.onLine&&due('irin-sw-cache-paper4',300000))registration.active?.postMessage({type:'IRIN_ENSURE_CACHE'});
+      try{const cache=await caches.open('irin-pwa-shell-20261226-paper4');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
       return registration;
     }catch(error){document.documentElement.dataset.pwaState='unavailable';document.documentElement.dataset.pwaError=String(error?.name||'Error')+': '+String(error?.message||'').slice(0,250);console.warn('Irin PWA registration:',error?.name,error?.message);return null;}
   })();
@@ -72,8 +77,18 @@
     });
     document.addEventListener('click',event=>{
       const logout=event.target.closest?.('a[href="/cdn-cgi/access/logout"]');
-      if(logout)navigator.serviceWorker?.controller?.postMessage({type:'IRIN_LOGOUT'});
+      if(logout){navigator.serviceWorker?.controller?.postMessage({type:'IRIN_LOGOUT'});try{for(const key of ['irin-sw-update-paper4','irin-sw-cleanup-paper4','irin-sw-cache-paper4'])sessionStorage.removeItem(key)}catch{}return;}
+      const link=event.target.closest?.('a.irin-dock-item,a.irin-sheet-link,.irin-mainnav a,a.irin-brand,a.irin-launch-item');
+      if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.target==='_blank')return;
+      const target=new URL(link.href,location.href);
+      if(target.origin!==location.origin||!/^\/(?:diary|ledger|subscriptions|pics|pomodoro|notes|drive|countdown)?$/.test(target.pathname))return;
+      if(target.pathname===location.pathname&&!location.hash&&!location.search){event.preventDefault();if(sheet?.open)sheet.close();return;}
+      // Immediate feedback; keep normal browser navigation and history intact.
+      document.querySelectorAll('.irin-pending').forEach(el=>el.classList.remove('irin-pending'));
+      document.querySelectorAll('a[href="'+target.pathname+'"]').forEach(el=>{if(el.matches('.irin-dock-item,.irin-sheet-link,.irin-mainnav a,.irin-brand,.irin-launch-item'))el.classList.add('irin-pending')});
+      if(sheet?.open)document.getElementById('irin-more')?.classList.add('irin-pending');
     });
+    window.addEventListener('pageshow',()=>document.querySelectorAll('.irin-pending').forEach(el=>el.classList.remove('irin-pending')));
     if(more&&sheet){
       more.addEventListener('click',()=>{if(!sheet.open){sheet.showModal();more.setAttribute('aria-expanded','true');}});
       close?.addEventListener('click',()=>sheet.close());

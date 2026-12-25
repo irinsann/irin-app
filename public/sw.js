@@ -1,6 +1,7 @@
 // Irin's only app-wide service worker. Never cache API responses, downloads,
 // user images or private files. Only static resources and verified empty shells.
-const CACHE = 'irin-pwa-shell-20261226-paper3';
+const CACHE = 'irin-pwa-shell-20261226-paper4';
+const RELEASE = 'paper4';
 const SHELLS = new Set(['/', '/notes', '/pomodoro', '/countdown']);
 const MODULES = new Set(['diary','ledger','subscriptions','pics','pomodoro','notes','drive','countdown']);
 const OFFLINE = '/pwa/offline.html';
@@ -8,12 +9,20 @@ const STATIC = new Map([
   [OFFLINE, /text\/html/i], ['/manifest.webmanifest', /(?:application\/manifest\+json|application\/json)/i],
   ['/favicon.svg', /image\/svg\+xml/i], ['/pwa/icon-192.png', /image\/png/i], ['/pwa/icon-512.png', /image\/png/i], ['/pwa/maskable-512.png', /image\/png/i], ['/pwa/apple-touch-icon.png', /image\/png/i],
   ['/pics/upload-progress.js?v=1', /javascript|ecmascript/i], ['/pics/upload-progress.css?v=1', /text\/css/i],
-  ['/shared.css?v=compact1', /text\/css/i], ['/ui.css?v=paper3', /text\/css/i], ['/shared.js?v=paper3', /javascript|ecmascript/i],
-  ['/notes/styles.css?v=1', /text\/css/i], ['/notes/app.js?v=upload1', /javascript|ecmascript/i], ['/notes/markdown.js', /javascript|ecmascript/i], ['/notes/storage.js', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
-  ['/countdown/styles.css?v=tap1', /text\/css/i], ['/countdown/app.js?v=comments1', /javascript|ecmascript/i], ['/countdown/dates.js', /javascript|ecmascript/i],
-  ['/pomodoro/styles.css?v=1', /text\/css/i], ['/pomodoro/app.js?v=paper3', /javascript|ecmascript/i], ['/pomodoro/timer-core.js', /javascript|ecmascript/i], ['/pomodoro/tick.js', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
+  ['/shared.css?v=paper4', /text\/css/i], ['/ui.css?v=paper4', /text\/css/i], ['/shared.js?v=paper4', /javascript|ecmascript/i],
+  ['/notes/styles.css?v=paper4', /text\/css/i], ['/notes/app.js?v=paper4', /javascript|ecmascript/i], ['/notes/markdown.js', /javascript|ecmascript/i], ['/notes/storage.js', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
+  ['/countdown/styles.css?v=paper4', /text\/css/i], ['/countdown/app.js?v=paper4', /javascript|ecmascript/i], ['/countdown/dates.js', /javascript|ecmascript/i],
+  ['/pomodoro/styles.css?v=paper4', /text\/css/i], ['/pomodoro/app.js?v=paper4', /javascript|ecmascript/i], ['/pomodoro/timer-core.js', /javascript|ecmascript/i], ['/pomodoro/tick.js', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
 ]);
-function isIrinCache(name) {return name.startsWith('irin-pwa-shell-')||name.startsWith('irin-notes-shell-')||name.startsWith('irin-pomodoro-shell-');}
+ // Only tagged, immutable source files are cache-first. Keep the existing
+ // offline shells network-first and do not cache any additional HTML.
+ const PRECACHE = [...STATIC.keys()];
+ for (const module of MODULES) {
+   STATIC.set('/'+module+'/styles.css?v='+RELEASE,/text\/css/i);
+   STATIC.set('/'+module+'/app.js?v='+RELEASE,/javascript|ecmascript/i);
+ }
+ const CACHE_FIRST = new Set([...STATIC.keys()].filter(k=>k.endsWith('?v='+RELEASE)));
+ function isIrinCache(name) {return name.startsWith('irin-pwa-shell-')||name.startsWith('irin-notes-shell-')||name.startsWith('irin-pomodoro-shell-');}
 function pathForNavigation(path){
   if(path==='/')return '/';
   const match=path.match(/^\/([^/]+)(?:\/|\/view\/?|\/app\.html)?$/);
@@ -27,7 +36,7 @@ function isValid(response,key){
 async function deleteCaches(all=false){await Promise.all((await caches.keys()).filter(k=>isIrinCache(k)&&(all||k!==CACHE)).map(k=>caches.delete(k)));}
 async function precache(missingOnly=false){
   const cache=await caches.open(CACHE);
-  const keys=[...SHELLS,...STATIC.keys()];
+  const keys=[...SHELLS,...PRECACHE];
   const results=await Promise.allSettled(keys.map(async key=>{
     if(missingOnly&&await cache.match(key))return;
     const r=await fetch(key,{credentials:'same-origin',cache:'reload',redirect:'error'});
@@ -39,7 +48,7 @@ async function precache(missingOnly=false){
   return results.flatMap((r,i)=>r.status==='rejected'?[keys[i]]:[]);
 }
 self.addEventListener('install',event=>event.waitUntil((async()=>{try{await precache();}catch{}await self.skipWaiting();})()));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{try{await deleteCaches();}catch{}await self.clients.claim();})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{try{await deleteCaches();}catch{}try{await self.registration.navigationPreload?.enable();}catch{}await self.clients.claim();})()));
 self.addEventListener('message',event=>{
   if(event.data?.type==='IRIN_LOGOUT')event.waitUntil(deleteCaches(true));
   if(event.data?.type==='IRIN_ENSURE_CACHE')event.waitUntil((async()=>{
@@ -53,9 +62,13 @@ self.addEventListener('notificationclick',event=>{
   event.waitUntil((async()=>{const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});const tab=tabs.find(c=>new URL(c.url).pathname.startsWith('/pomodoro'));if(tab)return tab.focus();return self.clients.openWindow('/pomodoro');})());
 });
 function offlineUnavailable(){return new Response('当前离线，请联网后重试。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});}
-async function respond(request,key,navigation){
+async function respond(request,key,navigation,preload){
   try{
-    const response=await fetch(request);
+    if(!navigation&&CACHE_FIRST.has(key)){
+      const cached=await (await caches.open(CACHE)).match(key);
+      if(isValid(cached,key))return cached;
+    }
+    const response=(navigation&&preload?await preload.catch(()=>undefined):undefined)||await fetch(request);
     if(isValid(response,key)){try{await (await caches.open(CACHE)).put(key,response.clone());}catch{}}
     // Never serve a cached authenticated shell on an HTTP error or login redirect.
     return response;
@@ -73,7 +86,7 @@ self.addEventListener('fetch',event=>{
   }
   if(request.mode==='navigate'){
     const key=pathForNavigation(u.pathname);
-    if(key)event.respondWith(respond(request,key,true));
+    if(key)event.respondWith(respond(request,key,true,event.preloadResponse));
     return;
   }
   const key=u.pathname+u.search;
