@@ -102,7 +102,7 @@ body[data-module="subscriptions"] ::selection{background:var(--irin-subtle);colo
   .irin-mobile-title{display:block;flex:1;min-width:0;font:650 17px/1.3 var(--irin-font);letter-spacing:-.3px}
   .irin-action{width:44px;height:44px;min-width:44px}
   .irin-mobile-dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:38;background:var(--irin-surface);border-top:1px solid var(--irin-line);padding:4px max(6px,env(safe-area-inset-left,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px));gap:3px;box-shadow:0 -4px 20px #00000006}
-  .irin-dock-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;padding:4px 0;border:0;border-radius:10px;background:transparent;color:var(--irin-muted);font:500 11px/1.3 var(--irin-font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;white-space:nowrap}
+  .irin-dock-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;padding:4px 0;border:0;border-radius:10px;background:transparent;color:var(--irin-muted);font:500 13px/1.3 var(--irin-font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;white-space:nowrap}
   .irin-dock-item[aria-current=page],.irin-dock-item[data-active=true]{background:var(--irin-subtle);color:var(--irin-text);font-weight:700}
   .irin-dock-item[aria-current=page] svg,.irin-dock-item[data-active=true] svg{stroke-width:2}
   .irin-dock-item:active{background:var(--irin-subtle)}
@@ -257,7 +257,6 @@ body[data-module="subscriptions"] ::selection{background:var(--irin-subtle);colo
 }
 @media(max-width:360px){
   .irin-tile{padding:11px;min-height:138px}
-  .irin-dock-item{font-size:10px}
   body[data-module=drive] .drive-side nav button{font-size:10px}
   body[data-module=drive] .file-row .file-icon{width:24px;height:29px}
 }
@@ -329,7 +328,7 @@ body[data-module="subscriptions"] ::selection{background:var(--irin-subtle);colo
 }
 @media(max-width:360px){
   .irin-mobile-dock{inset-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px))}
-  .irin-dock-item{font-size:10px;gap:3px}
+  .irin-dock-item{gap:3px}
 }
 @media(prefers-reduced-motion:reduce){.irin-dock-item{transition:none}.irin-dock-item:active{transform:none}}
 
@@ -354,7 +353,6 @@ body[data-module] :where(.modal-header h2,.modal-header h3,.dialog-head h2,.dial
 body[data-module] :where(.modal-header button,.dialog-head button,.dialog-title button){flex:none}
 @media(max-width:820px){
   :root{--irin-size-title:20px;--irin-size-section:17px}
-  .irin-mobile-dock .irin-dock-item{font-size:11px}
   body[data-module] :where(.btn,.d-btn,.n-btn,.pomo-btn,.primary-btn,.tool-btn,.mode-tab,.nav-pill,.seg-tab){line-height:1.45;min-width:0}
   body[data-module] :where(.field input,.field textarea,.field select){width:100%;max-width:100%;min-width:0}
   body[data-module] :where(.modal-body,.drawer-body,.dialog-body){min-width:0;overflow-wrap:anywhere}
@@ -379,7 +377,7 @@ body[data-module] :where(.modal-header button,.dialog-head button,.dialog-title 
   body[data-module=drive] .top-actions .d-btn{font-size:13px;white-space:normal}
   body[data-module=notes] .editor-top .n-btn{font-size:12px!important;white-space:normal;line-height:1.45}
 }
-@media(max-width:360px){.irin-mobile-dock .irin-dock-item{font-size:10px}body[data-module=ledger] .filter-bar .select{font-size:14px!important}}
+@media(max-width:360px){body[data-module=ledger] .filter-bar .select{font-size:14px!important}}
 /* The AI form deliberately separates input and actions on every screen. */
 body[data-module=ledger] .ai-card .ai-title{font-size:18px;line-height:1.5;margin:0;font-weight:650}
 body[data-module=ledger] .ai-card .ai-header{margin-bottom:5px}
@@ -415,4 +413,29 @@ body[data-module=ledger] .ai-actions .btn:disabled,body[data-module=ledger] .ai-
   :root{--irin-bar-height:calc(56px + env(safe-area-inset-top,0px))}
   .irin-mainbar{padding-top:env(safe-area-inset-top,0px)}
   .irin-mainbar-inner{padding-inline:max(20px,env(safe-area-inset-left,0px)) max(20px,env(safe-area-inset-right,0px))}
+}
+
+/* Isolate shared navigation from module-global SVG and typography rules.
+   The subscription stylesheet sets all SVGs to 1em, overriding HTML
+   width/height attributes; explicitly size shared icons in CSS. */
+body[data-module] :where(.irin-mainbar,.irin-app-sheet) svg {
+  width:22px;height:22px;flex:none;stroke-width:1.7;
+}
+@media(max-width:820px){
+  body[data-module] .irin-mobile-dock {
+    -webkit-text-size-adjust:100%;text-size-adjust:100%;
+  }
+  body[data-module] .irin-mobile-dock .irin-dock-item {
+    font-size:13px;line-height:1.35;min-height:54px;
+  }
+  body[data-module] .irin-mobile-dock .irin-dock-item > span {
+    display:block;font-size:13px;line-height:1.35;letter-spacing:0;
+    font-weight:inherit;white-space:nowrap;
+  }
+  body[data-module] .irin-mobile-dock .irin-dock-item > svg {
+    display:block;width:24px;height:24px;flex:0 0 24px;stroke-width:1.7;
+  }
+  body[data-module] .irin-mobile-dock .irin-dock-item:is([aria-current=page],[data-active=true]) > svg {
+    stroke-width:2;
+  }
 }
