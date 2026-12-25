@@ -50,7 +50,7 @@ function moduleEnv(env, name) {
     scoped.VEC = env.VEC;
   }
   if (name === 'ledger') scoped.BACKUPS = scopedBucket(env.STORAGE, 'ledger');
-  if (name === 'pomodoro' || name === 'notes') scoped.PICS = { DB: env.DB, BUCKET: scopedBucket(env.STORAGE, 'pics'), CDN_BASE_URL: env.P_CDN_BASE_URL };
+  if (name === 'pomodoro' || name === 'notes' || name === 'countdown') scoped.PICS = { DB: env.DB, BUCKET: scopedBucket(env.STORAGE, 'pics'), CDN_BASE_URL: env.P_CDN_BASE_URL };
   if (name === 'pics') {
     scoped.BUCKET = scopedBucket(env.STORAGE, 'pics');
     scoped.API_TOKEN = env.PICS_API_TOKEN;
@@ -96,7 +96,7 @@ function navigation(active = '') {
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=dock1"><script src="/shared.js?v=pwa4"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=dock1"><script src="/shared.js?v=pwa5"></script>';
 }
 async function pwaAsset(request,env) {
   const url = new URL(request.url);
@@ -111,6 +111,12 @@ async function pwaAsset(request,env) {
 // Home is intentionally a launcher rather than a dashboard of private statistics.
 // Keep the styles scoped to the cached, data-free home shell.
 const HOME_STYLE = `
+/* The launcher fills the visual viewport, not a document plus a spacer.
+   Let the inner launcher scroll only when its content actually overflows. */
+body[data-module=home]{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none}
+html:has(body[data-module=home]){height:100%;overflow:hidden;overscroll-behavior:none}
+body[data-module=home]>.irin-mainbar{flex:none}
+body[data-module=home]>.irin-launcher{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain}
 .irin-home.irin-launcher {max-width:800px;width:100%;margin:0 auto;padding:clamp(40px,7vw,76px) 28px 48px;}
 .irin-launcher .irin-launch-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 24px;min-width:0}
 .irin-launcher .irin-launch-heading h1{font-size:clamp(26px,3vw,34px);line-height:1.35;font-weight:650;letter-spacing:-.7px;margin:0}

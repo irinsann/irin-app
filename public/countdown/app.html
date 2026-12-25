@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>倒数日 · Irin</title>
 <link rel="icon" href="/favicon.svg">
-<link rel="stylesheet" href="/countdown/styles.css?v=1">
-<script type="module" src="/countdown/app.js?v=1"></script>
+<link rel="stylesheet" href="/countdown/styles.css?v=comments1">
+<link rel="stylesheet" href="/pics/upload-progress.css?v=1">
+<script type="module" src="/countdown/app.js?v=comments1"></script>
 </head>
 <body>
 <main class="countdown-main">
@@ -33,6 +34,21 @@
     <label class="cd-check"><input id="cd-pinned" type="checkbox"> 置顶事件</label>
     <p id="cd-form-error" role="alert" hidden></p>
     <footer class="cd-dialog-actions"><button type="button" class="cd-danger" id="cd-delete" hidden>删除</button><button type="button" class="cd-secondary" id="cd-cancel">取消</button><button type="submit" class="cd-primary" id="cd-save">保存</button></footer>
+  </form>
+</dialog>
+<dialog id="cd-comments-dialog" class="cd-dialog cd-comments-dialog" aria-labelledby="cd-comments-title">
+  <header class="cd-dialog-head"><div class="cd-comments-heading"><h2 id="cd-comments-title">评论</h2><p id="cd-comments-event"></p></div><button type="button" class="cd-close" id="cd-comments-close" aria-label="关闭评论">×</button></header>
+  <div id="cd-comments-status" class="cd-comments-status" role="status"></div>
+  <div id="cd-comments-list" class="cd-comments-list" aria-live="polite"></div>
+  <button type="button" class="cd-secondary" id="cd-comments-more" hidden>加载更多</button>
+  <form id="cd-comment-form" class="cd-comment-form">
+    <label class="cd-label"><span id="cd-comment-label">写评论</span><textarea id="cd-comment-text" maxlength="2000" rows="3" placeholder="记录此刻的想法…"></textarea></label>
+    <div id="cd-photo-previews" class="cd-photo-grid"></div>
+    <input type="file" id="cd-comment-files" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif" multiple hidden>
+    <div class="cd-comment-actions"><button type="button" class="cd-secondary" id="cd-photo-add">＋ 照片</button><button type="button" class="cd-secondary" id="cd-comment-cancel" hidden>取消编辑</button><button type="submit" class="cd-primary" id="cd-comment-send">发布</button></div>
+    <p class="cd-comment-hint" id="cd-photo-hint" hidden>照片原图将保存到图床，持有图片链接的人可查看。每张不超过 20 MB，最多 9 张。</p>
+    <div id="cd-comment-progress"></div>
+    <p id="cd-comment-error" role="alert" hidden></p>
   </form>
 </dialog>
 </body>
