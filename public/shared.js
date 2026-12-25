@@ -6,7 +6,7 @@
     localStorage.setItem('irin_theme',theme);
   }catch{theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
   document.documentElement.dataset.theme=theme;
-  const updateThemeColor=()=>document.getElementById('irin-theme-color')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#141417':'#ffffff');
+  const updateThemeColor=()=>document.getElementById('irin-theme-color')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#141815':'#f5f4ef');
   updateThemeColor();
   const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   document.documentElement.dataset.displayMode=standalone()?'standalone':'browser';
@@ -46,7 +46,7 @@
       await Promise.allSettled(older.map(r=>r.unregister()));
       document.documentElement.dataset.pwaState='ready';
       if(navigator.onLine)registration.active?.postMessage({type:'IRIN_ENSURE_CACHE'});
-      try{const cache=await caches.open('irin-pwa-shell-20261225-order1');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
+      try{const cache=await caches.open('irin-pwa-shell-20261226-paper2');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
       return registration;
     }catch(error){document.documentElement.dataset.pwaState='unavailable';document.documentElement.dataset.pwaError=String(error?.name||'Error')+': '+String(error?.message||'').slice(0,250);console.warn('Irin PWA registration:',error?.name,error?.message);return null;}
   })();
@@ -85,9 +85,13 @@
     const mainActions=document.querySelector('.irin-mainactions');
     const sync=document.getElementById('sync-label'),guide=document.getElementById('clientGuideBtn');
     const syncParent=sync?.parentElement,guideParent=guide?.parentElement;
+    const calendar=document.getElementById('btn-mobile-drawer'),calendarParent=calendar?.parentElement;
+    const folder=document.getElementById('new-folder'),folderParent=folder?.parentElement,driveActions=document.querySelector('.drive-main .top-actions');
     const moveControls=()=>{
       if(sync&&syncParent){if(mobile.matches)mainActions.insertBefore(sync,button);else syncParent.append(sync);}
       if(guide&&guideParent){if(mobile.matches)mainActions.insertBefore(guide,button);else guideParent.insertBefore(guide,document.getElementById('themeToggleBtn'));}
+      if(calendar&&calendarParent){if(mobile.matches)mainActions.insertBefore(calendar,button);else calendarParent.prepend(calendar);}
+      if(folder&&folderParent&&driveActions){if(mobile.matches)driveActions.prepend(folder);else folderParent.append(folder);}
     };
     moveControls();mobile.addEventListener?.('change',moveControls);
     // Hide the dock while a touch keyboard occupies the viewport, but never when merely tapping a button.

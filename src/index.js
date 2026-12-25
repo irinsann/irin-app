@@ -96,7 +96,7 @@ function navigation(active = '') {
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=compact1"><script src="/shared.js?v=pwa7"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=compact1"><link rel="stylesheet" href="/ui.css?v=paper2"><script src="/shared.js?v=paper2"></script>';
 }
 async function pwaAsset(request,env) {
   const url = new URL(request.url);
@@ -111,57 +111,21 @@ async function pwaAsset(request,env) {
 // Home is intentionally a launcher rather than a dashboard of private statistics.
 // Keep the styles scoped to the cached, data-free home shell.
 const HOME_STYLE = `
-/* The launcher fills the visual viewport, not a document plus a spacer.
-   Let the inner launcher scroll only when its content actually overflows. */
 body[data-module=home]{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none}
 html:has(body[data-module=home]){height:100%;overflow:hidden;overscroll-behavior:none}
 body[data-module=home]>.irin-mainbar{flex:none}
 body[data-module=home]>.irin-launcher{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain}
-.irin-home.irin-launcher {max-width:800px;width:100%;margin:0 auto;padding:clamp(40px,7vw,76px) 28px 48px;}
-.irin-launcher .irin-launch-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 24px;min-width:0}
-.irin-launcher .irin-launch-heading h1{font-size:clamp(26px,3vw,34px);line-height:1.35;font-weight:650;letter-spacing:-.7px;margin:0}
-.irin-launch-panel{border:1px solid var(--irin-line);border-radius:26px;background:var(--irin-surface);padding:36px 26px 34px;box-shadow:0 8px 26px rgba(24,24,27,.035)}
-.irin-launch-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));column-gap:8px;row-gap:32px;align-items:start;min-width:0}
-.irin-launch-item{grid-column:span 2;min-width:0;min-height:108px;display:flex;align-items:center;flex-direction:column;justify-content:flex-start;gap:12px;padding:4px 0;color:var(--irin-text);text-decoration:none;text-align:center;border-radius:20px;outline-offset:4px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.irin-launch-icon{width:78px;height:78px;display:grid;place-items:center;flex:none;border-radius:23px;background:var(--launch-bg);color:var(--launch-ink);border:1px solid var(--launch-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 8px rgba(24,24,27,.045);transition:transform .18s ease,box-shadow .18s ease}
-.irin-launch-icon svg{width:35px;height:35px;stroke-width:1.65;overflow:visible}
-.irin-launch-label{font-size:16px;line-height:1.35;font-weight:550;min-width:0;max-width:100%;overflow-wrap:anywhere;letter-spacing:0}
-.irin-launch-item[data-app=diary]{--launch-bg:#e9eee8;--launch-border:#dce4da;--launch-ink:#3b5c42}
-.irin-launch-item[data-app=ledger]{--launch-bg:#eee9dd;--launch-border:#e4ddcd;--launch-ink:#69572d}
-.irin-launch-item[data-app=subscriptions]{--launch-bg:#ebe9f1;--launch-border:#e0dce9;--launch-ink:#5b4c78}
-.irin-launch-item[data-app=pics]{--launch-bg:#e5e9ef;--launch-border:#dbe1e9;--launch-ink:#405570}
-.irin-launch-item[data-app=pomodoro]{--launch-bg:#f2e5e2;--launch-border:#ead9d5;--launch-ink:#854b42}
-.irin-launch-item[data-app=notes]{--launch-bg:#efebe5;--launch-border:#e4ded5;--launch-ink:#6a5542}
-.irin-launch-item[data-app=drive]{--launch-bg:#e5ecee;--launch-border:#dbe4e6;--launch-ink:#395d65}
-.irin-launch-item[data-app=countdown]{--launch-bg:#f0e7e9;--launch-border:#e5dce0;--launch-ink:#79505e}
-:root[data-theme=dark] .irin-launch-panel{box-shadow:0 8px 26px rgba(0,0,0,.18)}
-:root[data-theme=dark] .irin-launch-icon{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 3px 10px rgba(0,0,0,.14)}
-:root[data-theme=dark] .irin-launch-item[data-app=diary]{--launch-bg:#29362d;--launch-border:#35463a;--launch-ink:#b8d5be}
-:root[data-theme=dark] .irin-launch-item[data-app=ledger]{--launch-bg:#3b3426;--launch-border:#4c4230;--launch-ink:#e0cba0}
-:root[data-theme=dark] .irin-launch-item[data-app=subscriptions]{--launch-bg:#352c44;--launch-border:#443951;--launch-ink:#d1bee8}
-:root[data-theme=dark] .irin-launch-item[data-app=pics]{--launch-bg:#283342;--launch-border:#364356;--launch-ink:#b9cee8}
-:root[data-theme=dark] .irin-launch-item[data-app=pomodoro]{--launch-bg:#3f2a28;--launch-border:#513632;--launch-ink:#e9b5ad}
-:root[data-theme=dark] .irin-launch-item[data-app=notes]{--launch-bg:#3c3128;--launch-border:#4b3e31;--launch-ink:#ddc8b3}
-:root[data-theme=dark] .irin-launch-item[data-app=drive]{--launch-bg:#27383c;--launch-border:#34494f;--launch-ink:#b5d6dd}
-:root[data-theme=dark] .irin-launch-item[data-app=countdown]{--launch-bg:#3c2c33;--launch-border:#503b44;--launch-ink:#dfbbc9}
-.irin-launch-item:focus-visible{outline:2px solid var(--irin-text)}
-@media (hover:hover) and (pointer:fine){.irin-launch-item:hover .irin-launch-icon{transform:translateY(-3px);box-shadow:0 9px 18px rgba(24,24,27,.10)}.irin-launch-item:hover .irin-launch-label{color:var(--launch-ink)}}
-.irin-launch-item:active .irin-launch-icon{transform:scale(.94)}
+.irin-home.irin-launcher{max-width:980px;width:100%;margin:0 auto;padding:clamp(32px,5vw,66px) 24px 24px}
+.irin-launch-heading{margin:0 0 20px}
+.irin-launch-heading h1{font-size:clamp(24px,3vw,32px);line-height:1.4;font-weight:650;letter-spacing:-.04em;margin:0}
 @media(max-width:820px){
- .irin-home.irin-launcher{max-width:480px;padding:28px max(16px,env(safe-area-inset-right,0px)) 30px max(16px,env(safe-area-inset-left,0px));}
- .irin-launcher .irin-launch-heading{margin-bottom:20px}.irin-launcher .irin-launch-heading h1{font-size:26px}
- .irin-launch-panel{border-radius:24px;padding:22px 10px 24px;box-shadow:var(--irin-shadow)}
- .irin-launch-grid{column-gap:4px;row-gap:25px}
- .irin-launch-item{min-height:91px;gap:9px;padding:3px 0;border-radius:12px}
- .irin-launch-icon{width:clamp(50px,15.4vw,70px);height:clamp(50px,15.4vw,70px);border-radius:clamp(15px,4.7vw,21px)}
- .irin-launch-icon svg{width:clamp(25px,7.6vw,32px);height:clamp(25px,7.6vw,32px)}
- .irin-launch-label{font-size:14px;line-height:1.4;font-weight:550}
+  .irin-home.irin-launcher{max-width:520px;padding:18px var(--ui-gutter) 10px}
+  .irin-launch-heading{margin-bottom:14px}
+  .irin-launch-heading h1{font-size:25px}
 }
-@media(max-width:350px){.irin-home.irin-launcher{padding-inline:10px}.irin-launch-panel{padding-inline:5px}.irin-launch-grid{column-gap:3px}.irin-launch-label{font-size:13px}}
-@media(prefers-reduced-motion:reduce){.irin-launch-icon{transition:none}.irin-launch-item:hover .irin-launch-icon,.irin-launch-item:active .irin-launch-icon{transform:none}}
 `;
 function dashboard() {
-  const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-label">${m.title}</span></a>`).join('');
+  const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-foot"><span class="irin-launch-label">${m.title}</span><span class="irin-launch-arrow" aria-hidden="true">›</span></span></a>`).join('');
   return new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Irin</title><link rel="icon" href="/favicon.svg">${pwaHead()}<style>${HOME_STYLE}</style></head><body data-module="home">${navigation()}<main class="irin-home irin-launcher"><header class="irin-launch-heading"><h1 id="irin-workspace-title">工作台</h1></header><nav class="irin-launch-panel" aria-labelledby="irin-workspace-title"><div class="irin-launch-grid">${apps}</div></nav></main></body></html>`, {headers:PWA_SHELL_HEADER});
 }
 async function modulePage(request, env, name) {
@@ -260,7 +224,7 @@ export default {
     if (url.pathname === '/') return dashboard();
     if(PWA_ASSETS.has(url.pathname)&&['GET','HEAD'].includes(request.method))return pwaAsset(request,env);
     if (url.pathname === '/favicon.svg') return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#18181b"/><path fill="#fafafa" d="M28 25h8v24h-8zm0-11h8v7h-8z"/></svg>',{headers:{'content-type':'image/svg+xml'}});
-    if (url.pathname === '/shared.css'||url.pathname === '/shared.js') return env.ASSETS.fetch(request);
+    if (url.pathname === '/shared.css'||url.pathname === '/shared.js'||url.pathname === '/ui.css') return env.ASSETS.fetch(request);
     const match=url.pathname.match(/^\/([^/]+)(\/.*)?$/);
     const name=match?.[1];
     if(!name||!Object.hasOwn(MODULES,name))return new Response('Not found',{status:404});

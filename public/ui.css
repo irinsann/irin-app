@@ -1,0 +1,390 @@
+/*
+ * Irin · Paper UI
+ * Final presentation layer. The module styles keep their domain-specific
+ * layouts and semantic states; this file owns the common visual language.
+ */
+:root {
+  --irin-bg: #f5f4ef;
+  --irin-surface: #fffefa;
+  --irin-subtle: #eeeee7;
+  --irin-line: #e2e1d8;
+  --irin-line-strong: #cbcfc3;
+  --irin-text: #242a25;
+  --irin-muted: #666d63;
+  --irin-accent: #293a30;
+  --irin-accent-fg: #fffefa;
+  --irin-shadow: 0 2px 6px rgba(37,44,32,.035);
+  --ui-card-radius: 16px;
+  --ui-control-radius: 10px;
+  --ui-control-height: 42px;
+  --ui-gutter: 18px;
+  --ui-card-pad: 18px;
+  --ui-gap: 12px;
+  --ui-selected: #e2e8de;
+  --ui-selected-line: #bdcbb9;
+  --ui-selected-text: #293a30;
+  --ui-input: #fafaf6;
+  --ui-overlay: rgba(31,39,33,.42);
+  --ui-elevated: 0 12px 40px rgba(42,49,35,.12),0 2px 6px rgba(42,49,35,.05);
+  --ui-focus: #758b72;
+  --irin-bar-height: 58px;
+  --irin-control-radius: var(--ui-control-radius);
+  --irin-control-h: var(--ui-control-height);
+  --irin-control-gap: 6px;
+  --irin-control-font: 14px;
+}
+:root[data-theme=dark] {
+  --irin-bg: #141815;
+  --irin-surface: #1c211d;
+  --irin-subtle: #282e29;
+  --irin-line: #343c34;
+  --irin-line-strong: #485249;
+  --irin-text: #ecede6;
+  --irin-muted: #b0b9ad;
+  --irin-accent: #d3e2cf;
+  --irin-accent-fg: #243126;
+  --irin-shadow: 0 2px 6px rgba(0,0,0,.12);
+  --ui-selected: #37463a;
+  --ui-selected-line: #586d58;
+  --ui-selected-text: #e2eedf;
+  --ui-input: #171c18;
+  --ui-overlay: rgba(0,0,0,.58);
+  --ui-elevated: 0 12px 40px rgba(0,0,0,.30),0 2px 6px rgba(0,0,0,.15);
+  --ui-focus: #a4bca1;
+}
+/* Module tokens stay in sync, even where an older module has its own radius
+   or shadows. Keep the semantic success/warning/error colors intact. */
+:root, :root[data-theme=light], :root[data-theme=dark] {
+  --radius: var(--ui-card-radius);
+  --radius-sm: var(--ui-control-radius);
+  --radius-md: var(--ui-control-radius);
+  --radius-lg: var(--ui-card-radius);
+  --radius-xl: 20px;
+  --ring: 0 0 0 3px color-mix(in srgb,var(--ui-focus) 24%,transparent);
+  --shadow: var(--irin-shadow);
+}
+body[data-module] {
+  color: var(--irin-text);
+  background: var(--irin-bg);
+  line-height: 1.65;
+  font-size: 15px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body[data-module] ::selection{background:var(--ui-selected);color:var(--ui-selected-text)}
+body[data-module] :where(h1,h2,h3,h4,p){max-width:100%}
+body[data-module] :where(h1,h2,h3,h4){letter-spacing:-.02em}
+body[data-module] :where(button,select,a,input,textarea,summary):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+body[data-module] :where(button,a,summary,[role=button]){-webkit-tap-highlight-color:transparent}
+body[data-module] :where(button,select){touch-action:manipulation}
+body[data-module] :where(.label,.field-label,.muted,.caption,.stat-meta,.stat-label,.note-item-date,.card-meta,.field label){
+  line-height:1.55;
+}
+body[data-module] :where([hidden]){display:none!important}
+
+/* Main shell and identity */
+.irin-mainbar {
+  background: var(--irin-bg);
+  border-bottom: 1px solid var(--irin-line);
+  box-shadow: none;
+}
+.irin-mainbar-inner {gap:24px;padding-inline:24px}
+.irin-brand {font-size:19px;letter-spacing:-.035em;font-weight:650;gap:10px}
+.irin-brandmark {
+  width:34px;height:34px;border-radius:11px;
+  background:var(--irin-accent);color:var(--irin-accent-fg);
+  font-size:23px;font-weight:700;
+  box-shadow:0 2px 5px rgba(37,44,32,.08);
+}
+.irin-mainnav {gap:4px}
+.irin-mainnav a {color:var(--irin-muted);font-size:14px;padding:8px 11px;border:1px solid transparent;border-radius:var(--ui-control-radius)}
+.irin-mainnav a[aria-current=page] {
+  background:var(--ui-selected);color:var(--ui-selected-text);
+  border-color:var(--ui-selected-line);font-weight:650;
+}
+.irin-mainnav a:hover:not([aria-current=page]){background:var(--irin-subtle)}
+.irin-mainactions{gap:6px;min-width:0}
+.irin-action {border-radius:var(--ui-control-radius);font-size:21px}
+.irin-action:hover{background:var(--irin-subtle);border-color:var(--irin-line)}
+.irin-mainbar .irin-mobile-title{font-size:20px;letter-spacing:-.025em;font-weight:650}
+.irin-sheet-link,.irin-sheet-exit{border-radius:12px}
+.irin-sheet-link[aria-current=page]{background:var(--ui-selected);color:var(--ui-selected-text)}
+.irin-sheet-icon{background:var(--irin-subtle);border:0;border-radius:11px}
+.irin-app-sheet::backdrop{background:var(--ui-overlay)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .irin-mainbar {background:color-mix(in srgb,var(--irin-bg) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+}
+
+/* The workspace uses the same visual spacing as content cards. */
+.irin-launcher .irin-launch-panel{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
+.irin-launcher .irin-launch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ui-gap)}
+.irin-launcher .irin-launch-item{
+  display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;
+  min-height:155px;border:1px solid var(--irin-line);border-radius:var(--ui-card-radius);
+  background:var(--irin-surface);color:var(--irin-text);box-shadow:var(--irin-shadow);
+  padding:18px;gap:15px;
+  transition:border-color .15s,background-color .15s,transform .15s;
+}
+.irin-launcher .irin-launch-icon{
+  width:48px;height:48px;border-radius:13px;
+  display:grid;place-items:center;flex:none;
+  color:var(--ui-selected-text);background:var(--ui-selected);
+  border:1px solid var(--ui-selected-line);box-shadow:none;
+}
+.irin-launcher .irin-launch-icon svg{width:26px;height:26px;stroke-width:1.65}
+.irin-launcher .irin-launch-foot{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.irin-launcher .irin-launch-label{font-size:18px;line-height:1.45;font-weight:650;min-width:0;overflow-wrap:anywhere}
+.irin-launcher .irin-launch-arrow{display:block;color:var(--irin-muted);font-size:20px;line-height:1;flex:none}
+.irin-launcher .irin-launch-item:active{transform:scale(.985);background:var(--irin-subtle);border-color:var(--ui-selected-line)}
+@media(hover:hover) and (pointer:fine){
+  .irin-launcher .irin-launch-item:hover{border-color:var(--ui-selected-line);background:color-mix(in srgb,var(--irin-surface) 94%,var(--ui-selected))}
+}
+
+/* Normal surfaces, forms, and controls */
+body[data-module] :is(.card,.stat-card,.day-group:where(.app-shell *),.prepaid-card-item,.plan-card,.pomo-card,.metric-card,.history-card,.cd-card,.cd-state,.composer,.summary-item,.member-card,.hero-card,.status-panel,.grid-card,.share-row,.note-item,.items:where([data-layout=list])){
+  background-color:var(--irin-surface);
+  border-radius:var(--ui-card-radius);
+  border-color:var(--irin-line);
+  box-shadow:var(--irin-shadow);
+}
+/* Diary entries and notebook list are cards rather than different styles of
+   rows. Selected/batch/overdue states remain differentiated. */
+body[data-module=diary] .entry-item{
+  background:var(--irin-surface);border:1px solid var(--irin-line);border-radius:var(--ui-card-radius);
+  padding:14px 16px;box-shadow:var(--irin-shadow);min-width:0;
+}
+body[data-module=diary] .entry-item.is-highlighted{border-color:var(--ui-focus)}
+body[data-module=diary] .composer{border:1px solid var(--irin-line);padding:16px;margin-bottom:16px}
+body[data-module=diary] .composer:focus-within{border-color:var(--ui-focus)}
+body[data-module=diary] .otd-strip{border-radius:var(--ui-control-radius);border-left-color:var(--ui-focus)}
+body[data-module=notes] .note-item{border:1px solid var(--irin-line);box-shadow:none}
+body[data-module=notes] .note-item[aria-current=true]{border-color:var(--ui-selected-line);background:var(--ui-selected)}
+body[data-module=drive] .grid-card:hover,body[data-module=pics] .card:hover{border-color:var(--ui-selected-line)}
+body[data-module=pics] .card.selected{border-color:var(--ui-focus);box-shadow:0 0 0 2px var(--ui-focus)}
+body[data-module=ledger] .stat-card{padding:14px 16px}
+body[data-module] :is(.empty-state,.empty,.list-empty,.empty-editor,.cd-state) {
+  color:var(--irin-muted);border-radius:var(--ui-card-radius);
+}
+body[data-module] :is(.card-head,.card-heading,.list-head,.status-head) :where(h2,h3,.status-title) {
+  font-size:17px;font-weight:650;line-height:1.45;
+}
+body[data-module] :is(.btn:not(.btn-icon):not(.btn-quiet),.d-btn,.n-btn,.pomo-btn,.primary-btn,.secondary-btn,.cd-primary,.cd-secondary,.cd-danger,.cd-card-edit) {
+  border-radius:var(--ui-control-radius);
+  min-height:var(--ui-control-height);height:auto;max-width:100%;
+  font-size:14px;line-height:1.4;white-space:normal;
+  overflow-wrap:anywhere;box-shadow:none;
+}
+body[data-module] :is(.btn-primary,.primary-btn,.pomo-btn.primary,.d-btn.primary,.n-btn.n-primary,.cd-primary){
+  color:var(--irin-accent-fg)!important;background:var(--irin-accent);
+  border-color:var(--irin-accent);font-weight:650;box-shadow:none;
+}
+body[data-module] :is(.btn-primary,.primary-btn,.pomo-btn.primary,.d-btn.primary,.n-btn.n-primary,.cd-primary):hover:not(:disabled){
+  background:var(--accent-hover);border-color:var(--accent-hover);
+}
+body[data-module] :is(.btn-secondary,.btn-ghost,.secondary-btn,.pomo-btn.secondary,.d-btn:not(.primary):not(.danger),.n-btn:not(.n-primary):not(.danger),.cd-secondary,.cd-card-edit) {
+  background:var(--irin-surface);color:var(--irin-text);border:1px solid var(--irin-line-strong);
+}
+body[data-module] :is(.btn-secondary,.btn-ghost,.secondary-btn,.pomo-btn.secondary,.d-btn:not(.primary):not(.danger),.n-btn:not(.n-primary):not(.danger),.cd-secondary,.cd-card-edit):hover:not(:disabled){background:var(--irin-subtle)}
+body[data-module] :is(.btn-danger,.btn-solid-danger,.pomo-btn.danger,.d-btn.danger,.n-btn.danger,.cd-danger){color:var(--ui-danger,#a6403c);background:transparent;border-color:color-mix(in srgb,currentColor 28%,var(--irin-line))}
+:root[data-theme=dark] {--ui-danger:#f1a8a0}
+body[data-module] :is(.btn-sm,.btn-xs,.pomo-btn.small,.pomo-btn.tiny,.d-btn.small,.n-btn.small,.cd-card-edit){
+  min-height:34px;font-size:13px!important;
+}
+body[data-module] :is(.input,.textarea,.select,.pomo-input, input[type=search],.recall-input-wrap input,.recall-input-wrap select,.summary-custom input,.cd-label input,.cd-label textarea,.cd-label select,.d-dialog input:not([type=checkbox]):not([type=radio]):not([type=file]),.d-dialog textarea,.d-dialog select,.field input:not([type=checkbox]):not([type=radio]):not([type=file]),.field textarea,.field select) {
+  background-color:var(--ui-input);border-color:var(--irin-line-strong);color:var(--irin-text);
+  border-radius:var(--ui-control-radius);box-shadow:none;min-width:0;max-width:100%;
+}
+body[data-module] :is(input[type=search],select,.input:not(textarea),.pomo-input:not(textarea),.field input:not([type=checkbox]):not([type=radio]):not([type=file])){min-height:var(--ui-control-height)}
+body[data-module] :is(.input,.select,.textarea,.pomo-input,input[type=search],.field input,.field textarea,.field select):focus{border-color:var(--ui-focus);box-shadow:var(--ring)}
+body[data-module] :is(.search-wrap,.toolbar .search){background:var(--ui-input);border-color:var(--irin-line-strong);border-radius:var(--ui-control-radius)}
+body[data-module] :is(.search-wrap,.toolbar .search) input{background:transparent;border:0;box-shadow:none}
+body[data-module] :is(.search-wrap,.toolbar .search):focus-within{border-color:var(--ui-focus);box-shadow:var(--ring)}
+body[data-module] :where(input,textarea)::placeholder{color:var(--irin-muted);opacity:.85}
+body[data-module] :is(.toolbar,.filter-bar,.history-filters,.recall-input-wrap,.summary-custom) select,
+body[data-module=pics] .filter-strip select{background-color:var(--ui-input);border-color:var(--irin-line-strong);font-size:14px!important}
+
+/* Local tabs: subtle selected state, primary actions remain visually distinct. */
+body[data-module] :is(.mode-tabs,.desktop-nav,.seg-tabs,.pomo-tabs,.mode-group,.small-segment,.cd-filters,.note-filters,.tags-filter,.view-tabs,.segmented,.view-mode)>button{
+  min-height:var(--ui-control-height);height:auto;border-radius:var(--ui-control-radius);
+  background:var(--irin-surface);border:1px solid var(--irin-line);color:var(--irin-muted);
+  font-size:14px!important;line-height:1.4;font-weight:550;box-shadow:none;
+}
+body[data-module] :is(.mode-tabs,.desktop-nav,.seg-tabs,.pomo-tabs,.mode-group,.small-segment,.cd-filters,.note-filters,.tags-filter,.view-tabs,.segmented,.view-mode)>button:is(.active,.is-active,[aria-current=page],[aria-pressed=true],[aria-selected=true]){
+  color:var(--ui-selected-text);background:var(--ui-selected);border-color:var(--ui-selected-line);font-weight:650;
+}
+body[data-module] :is(.mode-tabs,.desktop-nav,.seg-tabs,.pomo-tabs,.mode-group,.small-segment,.cd-filters,.note-filters,.tags-filter,.view-tabs,.segmented,.view-mode)>button:active{background:var(--irin-subtle)}
+body[data-module=drive] .drive-side nav button{border:1px solid transparent;border-radius:var(--ui-control-radius)}
+body[data-module=drive] .drive-side nav button:is(.active,[aria-current=page],[aria-current=true],[aria-pressed=true]){background:var(--ui-selected);color:var(--ui-selected-text);border-color:var(--ui-selected-line)}
+body[data-module=ledger] .ai-examples .chip,body[data-module=diary] .prompt-chip{border-radius:var(--ui-control-radius);background:var(--irin-subtle);color:var(--irin-text);border:1px solid var(--irin-line);box-shadow:none}
+body[data-module=ledger] .ai-card .ai-title{font-size:18px;line-height:1.45}
+body[data-module=ledger] .ai-card .ai-spark{color:var(--ui-selected-text)}
+body[data-module=ledger] .stat-value{font-size:24px;font-weight:650;line-height:1.45}
+body[data-module=ledger] .stat-meta{color:var(--irin-muted)}
+body[data-module=ledger] .tx-row:hover{background:var(--irin-subtle)}
+body[data-module=diary] .entry-prose{line-height:1.85}
+body[data-module=pomodoro] .clock-face{background:var(--irin-surface)}
+body[data-module=pomodoro] .clock-ring{background:conic-gradient(var(--irin-accent) var(--progress),var(--irin-line) 0%);padding:5px}
+body[data-module=countdown] .cd-value{font-weight:650;font-size:clamp(34px,6vw,48px)}
+body[data-module=pics] .dropzone{background:var(--irin-surface);border-radius:var(--ui-card-radius);border:1px dashed var(--ui-selected-line)}
+body[data-module=pics] .dropzone-icon{border-radius:12px;background:var(--ui-selected);color:var(--ui-selected-text);border:1px solid var(--ui-selected-line)}
+body[data-module=pics] .dropzone-meta{border-top-color:var(--irin-line)}
+body[data-module=pics] .card-media{background-image:none;background-color:var(--irin-subtle)}
+body[data-module=pics] .card-media video{background:#121512}
+body[data-module=pics] .card-title{font-size:14px;font-weight:550}
+body[data-module=pics] .card-meta{font-size:12px}
+body[data-module=subscriptions] .hero-card,
+body[data-module=subscriptions] .status-panel{background:var(--irin-surface);color:var(--irin-text);border:1px solid var(--irin-line);border-radius:var(--ui-card-radius);box-shadow:var(--irin-shadow)}
+body[data-module=subscriptions] .hero-daily{border-left:1px solid var(--irin-line);padding-left:12px}
+body[data-module=subscriptions] .hero-label,body[data-module=subscriptions] .hero-daily-label{color:var(--irin-muted)}
+body[data-module=subscriptions] .hero-value{font-size:clamp(28px,4vw,44px);color:var(--irin-text);line-height:1.2}
+body[data-module=subscriptions] .hero-daily-value{font-size:clamp(20px,3vw,30px);color:var(--irin-text);line-height:1.2}
+body[data-module=subscriptions] .hero-fx{background:var(--irin-subtle);border-color:var(--irin-line);border-radius:var(--ui-control-radius);box-shadow:none}
+body[data-module=subscriptions] .day-stamp{border-radius:var(--ui-control-radius)}
+body[data-module=subscriptions] .member-card{border:1px solid var(--irin-line);box-shadow:var(--irin-shadow)}
+body[data-module=subscriptions] .avatar{background:var(--ui-selected);color:var(--ui-selected-text);border:1px solid var(--ui-selected-line);box-shadow:none}
+body[data-module=notes] :is(.notes-panel,.editor-panel),body[data-module=drive] .drive-side,body[data-module=diary] .sidebar{border-color:var(--irin-line)}
+body[data-module=notes] .editor-toolbar,body[data-module=notes] .editor-top{background:var(--irin-surface)}
+body[data-module=notes] .editor-footer{border-color:var(--irin-line)}
+
+/* Every module uses the same dialog material, header divider and overlay.
+   Existing modal sizing, scrolling, focus and safe-area handling is retained. */
+body[data-module] :is(.modal-panel,.modal-dialog,.pomo-dialog:not(.lightbox),.cd-dialog,.d-dialog,.n-dialog,.drawer-panel){
+  background:var(--irin-surface);color:var(--irin-text);
+  border:1px solid var(--irin-line);border-radius:20px;box-shadow:var(--ui-elevated);
+}
+body[data-module] :is(.modal-header,.dialog-head,.dialog-title,.cd-dialog-head,.drawer-head){
+  border-color:var(--irin-line);
+}
+body[data-module] :is(.modal-footer,.dialog-actions,.cd-dialog-actions,.drawer-foot){border-color:var(--irin-line)}
+body[data-module] :is(.modal-backdrop,.drawer-mask,.drawer-backdrop){background-color:var(--ui-overlay)}
+body[data-module=pics] .modal-backdrop{background:var(--ui-overlay)}
+body[data-module] :is(.pomo-dialog,.cd-dialog,.d-dialog,.n-dialog)::backdrop{background:var(--ui-overlay)}
+body[data-module=pics] #detailModal .meta-list{background:var(--irin-subtle);border-radius:var(--ui-control-radius)}
+body[data-module=pics] #detailModal .modal-detail{border-radius:20px}
+body[data-module=ledger] .app-shell{min-height:calc(100dvh - var(--irin-bar-height));padding-bottom:0}
+
+/* Compact phone layout: no duplicate footer reservation, no horizontal
+   navigation strips, and room for the original floating dock. */
+@media(max-width:820px){
+  :root{
+    --irin-bar-height:calc(54px + env(safe-area-inset-top,0px));
+    --irin-dock-space:calc(80px + env(safe-area-inset-bottom,0px));
+    --ui-gutter:max(12px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+    --ui-card-pad:14px;--ui-gap:10px;--ui-control-height:40px;
+    --irin-dock-glass:rgba(255,254,250,.91);--irin-dock-edge:rgba(255,254,250,.88);
+    --irin-dock-shadow:0 8px 28px rgba(42,49,35,.15),0 2px 6px rgba(42,49,35,.06);
+    --irin-dock-selected:var(--ui-selected);
+  }
+  :root[data-theme=dark]{
+    --irin-dock-glass:rgba(31,38,32,.92);--irin-dock-edge:rgba(112,126,112,.24);
+    --irin-dock-shadow:0 8px 28px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.1);
+    --irin-dock-selected:var(--ui-selected);
+  }
+  .irin-mainbar-inner{gap:9px;padding-inline:var(--ui-gutter)}
+  .irin-brand{min-width:37px}.irin-brandmark{width:34px;height:34px}
+  .irin-mainnav{display:none}
+  .irin-mobile-dock{
+    max-width:440px;min-height:62px;padding:4px;gap:3px;
+    border-radius:27px;border:1px solid var(--irin-dock-edge);
+    inset:auto max(10px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));
+    background:var(--irin-dock-glass);
+  }
+  body[data-module] .irin-mobile-dock .irin-dock-item{min-height:54px;border-radius:22px;gap:3px;color:var(--irin-muted)}
+  body[data-module] .irin-mobile-dock .irin-dock-item:is([aria-current=page],[data-active=true]){background:var(--ui-selected);color:var(--ui-selected-text);box-shadow:none}
+  body[data-module] .irin-mobile-dock .irin-dock-item>svg{width:23px;height:23px;flex-basis:23px}
+  body[data-module] .irin-mobile-dock .irin-dock-item>span{font-size:13px}
+  .irin-app-sheet[open]{border-radius:24px;background:var(--irin-surface);border:1px solid var(--irin-line);box-shadow:var(--ui-elevated)}
+  .irin-sheet-list{gap:2px}.irin-sheet-link{min-height:52px;padding:7px 8px}
+  .irin-launcher .irin-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .irin-launcher .irin-launch-item{min-height:108px;padding:13px;gap:8px}
+  .irin-launcher .irin-launch-icon{width:42px;height:42px;border-radius:12px}
+  .irin-launcher .irin-launch-icon svg{width:23px;height:23px}
+  .irin-launcher .irin-launch-label{font-size:16px}
+  .irin-launcher .irin-launch-arrow{font-size:19px}
+  body[data-module=diary] .main,body[data-module=ledger] .main-container,body[data-module=pics] .container,body[data-module=pomodoro] .pomo-page,body[data-module=countdown] .countdown-main,body[data-module=drive] .drive-main,body[data-module=subscriptions] .page{padding:12px var(--ui-gutter) 10px;min-width:0}
+  body[data-module=ledger] .app-shell{min-height:calc(100dvh - var(--irin-bar-height) - var(--irin-dock-space))}
+  body[data-module=diary] .entry-item{padding:12px}
+  body[data-module=diary] .composer{padding:12px;margin-bottom:12px}
+  body[data-module=diary] .stream-list{gap:14px}
+  body[data-module=diary] .day-group{gap:8px}
+  body[data-module=ledger] .stat-card{padding:10px 12px}
+  body[data-module=ledger] .stat-value{font-size:clamp(18px,5vw,25px)}
+  body[data-module=ledger] .desktop-nav>button{padding-inline:3px;font-size:13px!important}
+  body[data-module=ledger] .ai-card{padding:12px}
+  body[data-module=ledger] .ai-actions .btn{min-height:44px}
+  body[data-module=pomodoro] .pomo-card{padding:14px}
+  body[data-module=pomodoro] .timer-card{min-height:0;padding:14px 12px;gap:10px}
+  body[data-module=countdown] .cd-card{padding:14px;gap:9px}
+  body[data-module=countdown] .cd-head{margin-bottom:10px}
+  body[data-module=countdown] .cd-value{font-size:40px}
+  body[data-module=subscriptions] .hero-card{padding:14px}
+  body[data-module=subscriptions] .hero-value{font-size:clamp(26px,8vw,36px)}
+  body[data-module=subscriptions] .hero-daily-value{font-size:clamp(19px,5.5vw,25px)}
+  body[data-module=subscriptions] .segmented .seg{min-height:var(--ui-control-height);font-size:13px!important}
+  body[data-module=notes] .notes-panel{padding:10px var(--ui-gutter) 8px}
+  body[data-module=drive] .drive-side{padding:8px var(--ui-gutter);gap:6px}
+  body[data-module=pics] .dropzone-main{min-height:66px;gap:9px}
+  body[data-module=pics] .card-body{padding:9px 10px;gap:3px}
+  body[data-module] :is(.modal-panel,.modal-dialog,.d-dialog,.n-dialog,.pomo-dialog:not(.lightbox)){border-radius:20px 20px 0 0}
+  body[data-module=pics] #detailModal .modal-detail{border-radius:20px 20px 0 0}
+  body[data-module] :is(.modal-footer,.dialog-actions,.cd-dialog-actions) button,
+  body[data-module=pics] #detailModal .format-buttons .btn{min-height:40px}
+  body[data-module] :is(.btn-sm,.pomo-btn.small,.d-btn.small,.n-btn.small){min-height:36px}
+  body[data-module=ledger] .topbar-actions .btn-primary,
+  body[data-module=subscriptions] .topbar-actions .btn-primary,
+  body[data-module=notes] .notes-heading .n-btn,
+  body[data-module=drive] .top-actions .d-btn,
+  body[data-module=countdown] .cd-head .cd-primary{min-height:42px}
+}
+@media(max-width:350px){
+  .irin-launcher .irin-launch-item{padding:11px;min-height:100px}
+  .irin-launcher .irin-launch-label{font-size:15px}
+  body[data-module=ledger] .desktop-nav>button{font-size:12px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .irin-launch-item,.irin-dock-item,.irin-action{transition:none!important}
+  .irin-launch-item:active,.irin-dock-item:active{transform:none}
+}
+
+/* Preserve emphasis on toggled toolbar actions and explicit selection. */
+body[data-module] :is(.btn-ghost.active,.btn-ghost[aria-pressed=true],.d-btn.active){background:var(--ui-selected);border-color:var(--ui-selected-line);color:var(--ui-selected-text)}
+body[data-module=diary] .entry-item{margin-bottom:10px}
+body[data-module=diary] .entry-item:last-child{margin-bottom:0}
+body[data-module=subscriptions] .drawer-panel{border-radius:20px 0 0 20px}
+@media(max-width:820px){
+  body[data-module=diary] .mobile-bar:has(#mobile-active-filter:empty){display:none}
+  body[data-module=diary] .irin-mainactions #btn-mobile-drawer{min-height:40px;padding-inline:9px;font-size:13px;border-radius:var(--ui-control-radius)}
+  body[data-module=drive] .top-actions #new-folder{flex:1}
+  body[data-module=drive] .top-actions .d-btn{font-size:13px!important;white-space:normal}
+  body[data-module=pomodoro] .pomo-tabs .pomo-tab,
+  body[data-module=pomodoro] .mode-group button,
+  body[data-module=notes] .note-filters button{min-height:var(--ui-control-height)}
+  body[data-module=subscriptions] .drawer-panel{border-radius:0}
+}
+
+/* Links acting as application tiles are buttons visually; keep text links
+   inside actual diary and note content underlined. */
+.irin-launcher .irin-launch-item{text-decoration:none}
+body[data-module=subscriptions] .hero-fx{color:var(--irin-text)}
+body[data-module=subscriptions] .hero-fx:hover{background:var(--ui-selected);border-color:var(--ui-selected-line)}
+body[data-module=subscriptions] .hero-fx-main,body[data-module=subscriptions] .hero-fx-main svg{color:var(--irin-text)}
+body[data-module=subscriptions] .hero-fx-state{color:var(--irin-muted)}
+body[data-module=subscriptions] .hero-fx-edit{background:var(--irin-surface);color:var(--irin-text);border:1px solid var(--irin-line);font-weight:650}
+body[data-module=subscriptions] .hero-fx.is-stale{background:var(--warn-tint);border-color:var(--warn)}
+body[data-module=subscriptions] .hero-fx.is-stale :is(.hero-fx-main,.hero-fx-main svg,.hero-fx-state,.hero-fx-edit){color:var(--warn)}
+body[data-module=subscriptions] .hero-fx.is-stale .hero-fx-edit{background:var(--irin-surface);border-color:var(--warn)}
+/* Use the site's explicit theme rather than only the OS preference. */
+:root[data-theme=light]{
+  --ok:#28734f;--ok-tint:#e2f1e7;--warn:#94630f;--warn-tint:#f7ecda;
+  --danger:#ac453d;--danger-tint:#f8e6e2;
+}
+:root[data-theme=dark]{
+  --ok:#9ad5ac;--ok-tint:#263b2e;--warn:#e5bc7b;--warn-tint:#3c3323;
+  --danger:#f1a8a0;--danger-tint:#402c29;
+}
+@media(max-width:820px){
+  body[data-module=countdown] .cd-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+}
