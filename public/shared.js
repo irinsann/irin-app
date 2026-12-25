@@ -46,7 +46,7 @@
       await Promise.allSettled(older.map(r=>r.unregister()));
       document.documentElement.dataset.pwaState='ready';
       if(navigator.onLine)registration.active?.postMessage({type:'IRIN_ENSURE_CACHE'});
-      try{const cache=await caches.open('irin-pwa-shell-20261225-countdown1');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
+      try{const cache=await caches.open('irin-pwa-shell-20261225-dock1');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
       return registration;
     }catch(error){document.documentElement.dataset.pwaState='unavailable';document.documentElement.dataset.pwaError=String(error?.name||'Error')+': '+String(error?.message||'').slice(0,250);console.warn('Irin PWA registration:',error?.name,error?.message);return null;}
   })();
