@@ -351,6 +351,7 @@ function openDetail(img) {
   const isVideo = isVideoItem(img);
   $("detailTitle").textContent = img.original_name || img.key;
   const imgEl = $("detailImg");
+  imgEl.alt = img.original_name || img.key || "原图";
   const vidEl = $("detailVideo");
   if (isVideo) {
     imgEl.classList.add("hidden");
@@ -378,7 +379,11 @@ function openDetail(img) {
     <dt>上传时间</dt><dd>${formatDate(img.created_at)}</dd>
   `;
 
-  $("detailModal").classList.remove("hidden");
+  const modal = $("detailModal");
+  modal.classList.remove("hidden");
+  // Reset scrolling when switching from one media item to another.
+  modal.querySelector(".detail-body").scrollTop = 0;
+  modal.querySelector(".modal-header button").focus({preventScroll:true});
 }
 
 function closeModal(id) {
@@ -390,6 +395,7 @@ function closeModal(id) {
       vidEl.removeAttribute("src");
       vidEl.load();
     }
+    $("detailImg").removeAttribute("src");
     state.activeImage = null;
   }
 }
