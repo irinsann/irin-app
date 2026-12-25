@@ -439,3 +439,13 @@ body[data-module] :where(.irin-mainbar,.irin-app-sheet) svg {
     stroke-width:2;
   }
 }
+
+/* Replace mobile WebKit's default bright-blue touch overlay with the
+   application's own pressed states. Keep keyboard focus indications intact. */
+body[data-module],
+body[data-module] :where(a,button,summary,[role=button],[role=tab],label) {
+  -webkit-tap-highlight-color: transparent;
+}
+body[data-module] :where(a,button,summary,[role=button],[role=tab]):focus:not(:focus-visible) {
+  outline: none;
+}
