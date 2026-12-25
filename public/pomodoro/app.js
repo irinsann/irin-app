@@ -129,7 +129,7 @@ function renderClock(now=Date.now()){
   $('timer-end').disabled=!a||uploading>0;
   btn.disabled=uploading>0&&!a;
   document.querySelectorAll('[data-mode]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=!!a;});
-  $('timer-hint').textContent=a&&a.runUntil?'预计 '+formatClockDate(a.runUntil)+' 结束 · 刷新或切换模块不会重置计时':a?'暂停期间不计入专注时长。':'离开此页面或刷新，计时仍会按照实际时间继续。';
+  $('timer-hint').textContent=a&&a.runUntil?'预计 '+formatClockDate(a.runUntil)+' 结束':a?'已暂停':'';
   if(a)document.title=time+' · '+MODES[mode]+' · Irin';else document.title='番茄钟 · Irin';
 }
 function renderCycle(){

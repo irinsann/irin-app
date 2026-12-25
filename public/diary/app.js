@@ -513,8 +513,8 @@ function renderStream() {
       ? "删除的碎片会先暂存在这里，可以随时恢复。"
       : state.filterDate
         ? `可以直接在上方输入框为 ${state.filterDate} 补写一条。`
-        : "写下今天的第一段思绪，或直接粘贴一张原图。";
-    container.innerHTML = `<div class="empty-state"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(desc)}</p></div>`;
+        : "";
+    container.innerHTML = `<div class="empty-state"><h2>${escapeHtml(title)}</h2>${desc ? `<p>${escapeHtml(desc)}</p>` : ""}</div>`;
     return;
   }
 
@@ -533,12 +533,12 @@ function renderStream() {
     .map((g) => {
       const dp = parseDateParts(g.date);
       const showYear = state.today && String(dp.year) !== state.today.slice(0, 4);
-      const metaText = showYear ? `${dp.year} ${dp.monthName}\n${dp.weekday}` : `${dp.monthName}\n${dp.weekday}`;
+      const dateTitle = `${showYear ? dp.year + "年" : ""}${dp.month}月${dp.day}日`;
       return `
         <section class="day-group">
           <button type="button" class="day-anchor" data-jump-date="${escapeHtml(g.date)}" title="只看 ${escapeHtml(g.date)}">
-            <span class="day-num">${pad2(dp.day)}</span>
-            <span class="day-meta">${escapeHtml(metaText).replace("\n", "<br />")}</span>
+            <span class="day-num">${escapeHtml(dateTitle)}</span>
+            <span class="day-meta">${escapeHtml(dp.weekday)}</span>
           </button>
           <div class="day-entries">
             ${g.items.map((e) => renderEntryHtml(e)).join("")}
@@ -665,8 +665,9 @@ function renderEntryHtml(entry) {
           }
           ${entry.pinned && !state.trashMode ? `<span class="entry-pin-badge">置顶</span>` : ""}
         </div>
-        <div class="entry-actions">${actionsHtml}</div>
+        <button type="button" class="entry-menu-toggle" aria-label="日记操作" aria-expanded="false" aria-controls="entry-actions-${escapeHtml(entry.id)}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
       </div>
+      <div id="entry-actions-${escapeHtml(entry.id)}" class="entry-actions" hidden>${actionsHtml}</div>
       ${entry.content ? `<div class="entry-prose">${renderMarkdown(entry.content)}</div>` : ""}
       ${galleryHtml}
       ${relatedHtml}
@@ -676,7 +677,7 @@ function renderEntryHtml(entry) {
 function renderRecall() {
   const el = $("recall-thread");
   if (!state.recallHistory.length) {
-    el.innerHTML = `<div class="empty-state"><h2>从一个模糊的印象开始</h2><p>输入关键词、情绪、地点或事件线索，AI 会从你的私人碎片中整理答案。</p></div>`;
+    el.innerHTML = `<div class="empty-state"><h2>暂无回忆</h2></div>`;
     return;
   }
 
@@ -715,7 +716,7 @@ function renderRecall() {
 function renderSummaries() {
   const el = $("summary-list");
   if (!state.summaries.length) {
-    el.innerHTML = `<div class="empty-state"><h2>还没有生成的周期总结</h2><p>点击上方“生成本周总结”或自选日期范围，让 AI 为你整理阶段脉络。</p></div>`;
+    el.innerHTML = `<div class="empty-state"><h2>暂无总结</h2></div>`;
     return;
   }
 
@@ -1386,6 +1387,22 @@ function bindEvents() {
 
   // Stream delegated actions
   $("stream-list").addEventListener("click", async (e) => {
+    // Keep at most one action row open, without covering diary content.
+    const menuToggle = e.target.closest(".entry-menu-toggle");
+    if (menuToggle) {
+      const wasOpen = menuToggle.getAttribute("aria-expanded") === "true";
+      document.querySelectorAll(".entry-menu-toggle[aria-expanded=true]").forEach((button) => {
+        button.setAttribute("aria-expanded", "false");
+        const menu = document.getElementById(button.getAttribute("aria-controls"));
+        if (menu) menu.hidden = true;
+      });
+      if (!wasOpen) {
+        menuToggle.setAttribute("aria-expanded", "true");
+        const menu = document.getElementById(menuToggle.getAttribute("aria-controls"));
+        if (menu) menu.hidden = false;
+      }
+      return;
+    }
     // Inline tag click
     const inlineTag = e.target.closest(".inline-tag");
     if (inlineTag?.dataset.tag) {
@@ -1431,6 +1448,11 @@ function bindEvents() {
     if (!actBtn) return;
     const act = actBtn.dataset.act;
     const id = actBtn.dataset.id;
+    const actionRow = actBtn.closest(".entry-actions");
+    if (actionRow) {
+      actionRow.hidden = true;
+      actionRow.closest(".entry-item")?.querySelector(".entry-menu-toggle")?.setAttribute("aria-expanded", "false");
+    }
 
     if (act === "edit") {
       state.editingId = id;

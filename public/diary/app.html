@@ -9,7 +9,7 @@
     <link rel="icon" type="image/svg+xml" href="/diary/icon.svg" />
     <link rel="manifest" href="/diary/manifest.json" />
     <link rel="stylesheet" href="/diary/styles.css?v=boot1" />
-    <link rel="modulepreload" href="/diary/app.js?v=compact1" />
+    <link rel="modulepreload" href="/diary/app.js?v=paper3" />
   <link rel="stylesheet" href="/pics/upload-progress.css?v=1">
 </head>
   <body>
@@ -163,7 +163,8 @@
               id="composer-input"
               class="composer-textarea"
               rows="3"
-              placeholder="此刻在想什么？支持 Markdown、#标签，或直接粘贴/拖入原图与视频（≤ 50 MB）"
+              aria-label="日记正文"
+              placeholder="此刻在想什么？"
             ></textarea>
 
             <div id="composer-media" class="composer-media" hidden></div>
@@ -177,7 +178,7 @@
                 id="composer-location-input"
                 type="text"
                 maxlength="120"
-                placeholder="输入位置名称，或点击右侧自动定位…"
+                placeholder="填写地点"
                 autocomplete="off"
                 aria-label="当前位置"
               />
@@ -203,7 +204,7 @@
                     <circle cx="8.5" cy="9.5" r="1.5" />
                     <polyline points="21 15 16 10 5 20" />
                   </svg>
-                  <span>图/视频</span>
+                  <span>照片/视频</span>
                 </button>
                 <input id="file-input" type="file" accept="image/*,video/*" multiple hidden />
 
@@ -247,17 +248,14 @@
 
         <!-- VIEW 2: AI Recall -->
         <section id="view-recall" class="view" hidden>
-          <div class="panel-intro">
-            <h1 class="panel-title">问问过去的自己</h1>
-            <p class="panel-desc">通过语义向量检索你的私人记录，并附带原始日期出处。每次提问仅在你的私有数据内进行。</p>
-          </div>
+          
 
           <form id="recall-form" class="recall-form">
             <div class="recall-input-wrap">
               <input
                 id="recall-input"
                 type="text"
-                placeholder="例如：去年冬天让我焦虑的事后来怎么样了？"
+                placeholder="想回忆什么？" aria-label="回忆问题"
                 autocomplete="off"
               />
               <select id="recall-year" aria-label="限定年份">
@@ -278,21 +276,18 @@
 
         <!-- VIEW 3: AI Summaries -->
         <section id="view-summary" class="view" hidden>
-          <div class="panel-intro">
-            <h1 class="panel-title">周期总结</h1>
-            <p class="panel-desc">按周、按月或自选时间段梳理你的碎片脉络。系统也会在每周日晚与每月初自动归档。</p>
-          </div>
+          
 
           <div class="summary-controls">
             <div class="summary-quick">
-              <button id="btn-gen-this-week" class="secondary-btn" type="button">生成本周总结</button>
-              <button id="btn-gen-this-month" class="secondary-btn" type="button">生成本月总结</button>
+              <button id="btn-gen-this-week" class="secondary-btn" type="button">本周总结</button>
+              <button id="btn-gen-this-month" class="secondary-btn" type="button">本月总结</button>
             </div>
             <form id="custom-summary-form" class="summary-custom">
               <input id="summary-start" type="date" aria-label="开始日期" required />
               <span class="range-sep">至</span>
               <input id="summary-end" type="date" aria-label="结束日期" required />
-              <button id="btn-gen-custom" class="primary-btn" type="submit">生成区间总结</button>
+              <button id="btn-gen-custom" class="primary-btn" type="submit">生成总结</button>
             </form>
           </div>
 
@@ -315,6 +310,6 @@
     <!-- Toast -->
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-    <script type="module" src="/diary/app.js?v=compact1"></script>
+    <script type="module" src="/diary/app.js?v=paper3"></script>
   </body>
 </html>

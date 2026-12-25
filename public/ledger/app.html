@@ -55,10 +55,10 @@
           <div class="ai-header">
             <h2 class="ai-title" id="ai-title"><span class="ai-spark" aria-hidden="true">✦</span>AI 极速记账</h2>
           </div>
-          <p class="ai-hint">输入消费内容，或选择账单截图。解析后确认，不会自动记账。</p>
+          <p class="ai-hint">解析后确认，不会自动记账。</p>
           <div class="ai-input-row">
             <label class="sr-only" for="ai-text-input">记账描述或截图补充说明</label>
-            <textarea id="ai-text-input" class="input ai-text-input" rows="3" maxlength="500" placeholder="例如：晚餐 38 元 微信&#10;也可以补充账单截图中的交易说明"></textarea>
+            <textarea id="ai-text-input" class="input ai-text-input" rows="3" maxlength="500" placeholder="例如：晚餐 38 元 微信"></textarea>
             <div class="ai-image-preview" id="ai-image-preview" hidden>
               <img id="ai-image-thumb" alt="已选择账单截图">
               <div><strong id="ai-image-name"></strong><small id="ai-image-meta"></small></div>
@@ -135,7 +135,7 @@
         <div class="section-header">
           <div>
             <h2>储值卡</h2>
-            <p class="muted">充值实付金额直接计入当月支出；刷卡消费记录为「储值卡减免」，不重复计支出。支持上传实体卡照片。</p>
+            <p class="muted">充值计支出，刷卡消费不重复计支出。</p>
           </div>
           <button class="btn btn-primary" id="btn-new-card">+ 新增储值卡</button>
         </div>
@@ -149,7 +149,7 @@
         <div class="section-header">
           <div>
             <h2>债务与分期账单</h2>
-            <p class="muted">直观查看当前总欠款与未来每月待还金额；当期还款计入当月支出。支持挂载商品图片。</p>
+            <p class="muted">当期还款计入当月支出。</p>
           </div>
           <button class="btn btn-primary" id="btn-new-installment">+ 新增分期</button>
         </div>
@@ -188,7 +188,7 @@
         <div class="section-header">
           <div>
             <h2>统计与资产总览</h2>
-            <p class="muted">按选定月份分析支出构成、储值卡实际去向、年度趋势与个人净资产。</p>
+            
           </div>
         </div>
 
@@ -236,7 +236,7 @@
         <div class="section-header">
           <div>
             <h2>定时备份与系统设置</h2>
-            <p class="muted">D1 数据库每天北京时间 04:00 自动备份至私有 R2 存储桶（保留最近 30 份），也可随时手动备份或导出。</p>
+            <p class="muted">每日 04:00（北京时间）自动备份，保留最近 30 份。</p>
           </div>
         </div>
 
@@ -244,7 +244,7 @@
           <div class="card-head">
             <div>
               <h3>数据备份与导出</h3>
-              <p class="muted small">原图统一存储于 图床（R2 无压缩原图），账本结构化数据定时快照到独立私有 R2 桶。</p>
+              
             </div>
             <div class="btn-group">
               <button class="btn btn-primary btn-sm" id="btn-run-backup">立即备份到 R2</button>

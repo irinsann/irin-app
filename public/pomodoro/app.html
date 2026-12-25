@@ -49,7 +49,7 @@
             <button type="button" class="pomo-btn primary start-button" id="timer-action"><span class="action-glyph" aria-hidden="true">▶</span> 开始专注</button>
             <button type="button" class="pomo-btn secondary" id="timer-end" disabled>结束本次</button>
           </div>
-          <p class="timer-hint" id="timer-hint">离开此页面或刷新，计时仍会按照实际时间继续。</p>
+          <p class="timer-hint" id="timer-hint"></p>
         </section>
 
         <div class="side-stack">
@@ -69,13 +69,13 @@
             <label class="pomo-label" for="note-tag">标签</label>
             <input id="note-tag" class="pomo-input" list="tag-suggestions" maxlength="80" placeholder="例如：阅读、学习、编码">
             <label class="pomo-label" for="note-text">备注</label>
-            <textarea id="note-text" class="pomo-input note-text" maxlength="20000" rows="5" placeholder="记录这次专注中的想法，支持 Markdown…"></textarea>
+            <textarea id="note-text" class="pomo-input note-text" maxlength="20000" rows="5" placeholder="专注笔记…"></textarea>
             <div class="pomo-drop" id="note-drop" tabindex="0" role="button" aria-label="添加原图">
               <span class="upload-mark" aria-hidden="true">＋</span><div><strong>添加原图</strong><span>点击、拖拽，或粘贴截图</span></div>
               <input type="file" id="note-files" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif" multiple hidden>
             </div>
             <div class="image-grid" id="note-images"></div>
-            <div class="note-footer"><span class="muted">原图存入统一图床 · 直链可公开访问</span><button type="button" id="save-note" class="pomo-btn secondary small">保存</button></div>
+            <div class="note-footer"><span class="muted">图片链接可公开访问</span><button type="button" id="save-note" class="pomo-btn secondary small">保存</button></div>
           </section>
         </div>
       </div>
@@ -139,9 +139,9 @@
       <section class="pomo-card settings-card">
         <div class="card-heading"><h2>设备与数据</h2></div>
         <div class="device-row"><div><strong>桌面通知</strong><span id="notification-status" class="muted">尚未开启</span></div><button type="button" class="pomo-btn secondary" id="notification-button">授权通知</button></div>
-        <div class="device-row"><div><strong>提示音测试</strong><span class="muted">确认当前设备可以播放提示音</span></div><button type="button" class="pomo-btn secondary" id="sound-test">试听</button></div>
+        <div class="device-row"><div><strong>提示音测试</strong></div><button type="button" class="pomo-btn secondary" id="sound-test">试听</button></div>
         <div class="device-row"><div><strong>离线计时</strong><span class="muted" id="offline-status">检查中</span></div><button type="button" class="pomo-btn secondary" id="sync-now">立即同步</button></div>
-        <div class="device-row"><div><strong>导出数据</strong><span class="muted">完整 JSON：设置、记录、备注、原图链接和 SHA-256</span></div><a class="pomo-btn secondary" href="/pomodoro/api/export" download>导出 JSON</a></div>
+        <div class="device-row"><div><strong>导出数据</strong><span class="muted">设置、记录及备注</span></div><a class="pomo-btn secondary" href="/pomodoro/api/export" download>导出 JSON</a></div>
       </section>
     </section>
   </main>
@@ -164,6 +164,6 @@
   </dialog>
   <dialog id="confirm-dialog" class="pomo-dialog confirm-dialog"><div class="dialog-body"><h2 id="confirm-title">确认操作</h2><p id="confirm-message" class="muted"></p><form method="dialog" class="dialog-actions"><button class="pomo-btn secondary" value="cancel">取消</button><button class="pomo-btn danger" value="confirm">确认</button></form></div></dialog>
   <div id="toast-stack" role="status" aria-live="polite"></div>
-  <script type="module" src="/pomodoro/app.js?v=upload1"></script>
+  <script type="module" src="/pomodoro/app.js?v=paper3"></script>
 </body>
 </html>
