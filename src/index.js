@@ -11,12 +11,12 @@ import { authenticateRequest } from './diary/auth.js';
 const MODULES = {
   diary: { title: '日迹', desc: '记录生活，回顾记忆', key: 'D', worker: diary, icon: '日' },
   ledger: { title: '记账本', desc: '账户、流水与账单', key: 'L', worker: ledger, icon: '账' },
-  subscriptions: { title: '订阅管理', desc: '会员、续费与到期时间', key: 'S', worker: subscriptions, icon: '订' },
-  pics: { title: '图床', desc: '图片与视频无损存储', key: 'P', worker: pics, icon: '图' },
   pomodoro: { title: '番茄钟', desc: '专注计时、复盘与习惯统计', key: 'T', worker: pomodoro, icon: '专' },
+  countdown: { title: '倒数日', desc: '记录重要日期', key: 'C', worker: countdown, icon: '日' },
   notes: { title: '记事本', desc: 'Markdown 笔记、搜索与灵感记录', key: 'N', worker: notes, icon: '记' },
   drive: { title: '云盘', desc: '私有文件、目录和安全分享', key: 'G', worker: drive, icon: '盘' },
-  countdown: { title: '倒数日', desc: '记录重要日期', key: 'C', worker: countdown, icon: '日' },
+  pics: { title: '图床', desc: '图片与视频无损存储', key: 'P', worker: pics, icon: '图' },
+  subscriptions: { title: '订阅管理', desc: '会员、续费与到期时间', key: 'S', worker: subscriptions, icon: '订' },
 };
 const NAMES = {
   D: ['ACCESS_TEAM_DOMAIN', 'CHAT_MODEL', 'EMBEDDING_MODEL', 'FALLBACK_CHAT_MODEL', 'PICS_CDN_BASE_URL', 'PICS_DEFAULT_TAG', 'TIMEZONE_OFFSET_MINUTES'],
@@ -87,7 +87,7 @@ const navPaths = {
 function navIcon(name){return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${navPaths[name]||navPaths.home}</svg>`;}
 function navigation(active = '') {
   const links = [{key:'home',title:'首页',href:'/'},...Object.entries(MODULES).map(([key,m])=>({key,title:m.title,href:'/'+key}))];
-  const current=active||'home',primary=['home','diary','ledger','pics'],overflow=links.filter(l=>!primary.includes(l.key));
+  const current=active||'home',primary=['home','diary','ledger','pomodoro'],overflow=links.filter(l=>!primary.includes(l.key));
   const dock=primary.map(key=>{const l=links.find(x=>x.key===key);return `<a class="irin-dock-item" href="${l.href}" ${current===key?'aria-current="page"':''}>${navIcon(key)}<span>${l.title}</span></a>`;}).join('');
   return `<header class="irin-mainbar"><div class="irin-mainbar-inner"><a class="irin-brand" href="/" aria-label="Irin 首页"><span class="irin-brandmark">i</span><span class="irin-brandname">Irin</span></a><span class="irin-mobile-title">${active?MODULES[active]?.title||'Irin':'Irin'}</span><nav class="irin-mainnav" aria-label="应用导航">${links.map(l=>`<a href="${l.href}" ${current===l.key?'aria-current="page"':''}>${l.title}</a>`).join('')}</nav><div class="irin-mainactions"><button type="button" class="irin-action" id="irin-theme" aria-label="切换主题" title="切换主题">◐</button><a class="irin-action irin-signout" href="/cdn-cgi/access/logout" title="退出登录" aria-label="退出登录">${navIcon('exit')}</a></div></div></header>
   <nav class="irin-mobile-dock" aria-label="应用导航">${dock}<button type="button" class="irin-dock-item" id="irin-more" aria-haspopup="dialog" aria-controls="irin-app-sheet" aria-expanded="false" ${overflow.some(l=>l.key===current)?'data-active="true"':''}>${navIcon('more')}<span>更多</span></button></nav>
@@ -96,7 +96,7 @@ function navigation(active = '') {
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=tap1"><script src="/shared.js?v=pwa6"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=order1"><script src="/shared.js?v=pwa7"></script>';
 }
 async function pwaAsset(request,env) {
   const url = new URL(request.url);
