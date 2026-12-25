@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>倒数日 · Irin</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/countdown/styles.css?v=1">
+<script type="module" src="/countdown/app.js?v=1"></script>
+</head>
+<body>
+<main class="countdown-main">
+  <header class="cd-head">
+    <div><h1>倒数日</h1><p id="cd-today"></p></div>
+    <button class="cd-primary" id="cd-add" type="button" disabled><span aria-hidden="true">＋</span> 新建</button>
+  </header>
+  <div class="cd-filters" role="group" aria-label="筛选事件">
+    <button type="button" data-filter="all" aria-pressed="true">全部</button>
+    <button type="button" data-filter="upcoming" aria-pressed="false">即将到来</button>
+    <button type="button" data-filter="past" aria-pressed="false">已过去</button>
+  </div>
+  <p id="cd-message" role="status" aria-live="polite" hidden></p>
+  <div id="cd-list" class="cd-list" aria-live="polite" aria-busy="true"></div>
+  <div id="cd-state" class="cd-state" role="status">正在加载…</div>
+</main>
+<dialog id="cd-dialog" class="cd-dialog" aria-labelledby="cd-dialog-title">
+  <form id="cd-form">
+    <header class="cd-dialog-head"><h2 id="cd-dialog-title">新建倒数日</h2><button type="button" class="cd-close" id="cd-close" aria-label="关闭">×</button></header>
+    <label class="cd-label">事件名称<input id="cd-title" name="title" type="text" maxlength="100" required placeholder="例如：生日、考试、旅行"></label>
+    <label class="cd-label">目标日期<input id="cd-date" name="target_date" type="date" min="1900-01-01" max="9999-12-31" required></label>
+    <label class="cd-label">重复方式<select id="cd-repeat" name="repeat"><option value="none">不重复</option><option value="yearly">每年重复</option></select></label>
+    <label class="cd-label">备注（选填）<textarea id="cd-note" name="note" maxlength="1000" rows="3" placeholder="写下想记住的事情"></textarea></label>
+    <label class="cd-check"><input id="cd-pinned" type="checkbox"> 置顶事件</label>
+    <p id="cd-form-error" role="alert" hidden></p>
+    <footer class="cd-dialog-actions"><button type="button" class="cd-danger" id="cd-delete" hidden>删除</button><button type="button" class="cd-secondary" id="cd-cancel">取消</button><button type="submit" class="cd-primary" id="cd-save">保存</button></footer>
+  </form>
+</dialog>
+</body>
+</html>

@@ -5,6 +5,7 @@ import pics from './pics/worker.mjs';
 import pomodoro from './pomodoro/worker.js';
 import notes from './notes/worker.js';
 import drive from './drive/worker.js';
+import countdown from './countdown/worker.js';
 import { authenticateRequest } from './diary/auth.js';
 
 const MODULES = {
@@ -15,6 +16,7 @@ const MODULES = {
   pomodoro: { title: '番茄钟', desc: '专注计时、复盘与习惯统计', key: 'T', worker: pomodoro, icon: '专' },
   notes: { title: '记事本', desc: 'Markdown 笔记、搜索与灵感记录', key: 'N', worker: notes, icon: '记' },
   drive: { title: '云盘', desc: '私有文件、目录和安全分享', key: 'G', worker: drive, icon: '盘' },
+  countdown: { title: '倒数日', desc: '记录重要日期', key: 'C', worker: countdown, icon: '日' },
 };
 const NAMES = {
   D: ['ACCESS_TEAM_DOMAIN', 'CHAT_MODEL', 'EMBEDDING_MODEL', 'FALLBACK_CHAT_MODEL', 'PICS_CDN_BASE_URL', 'PICS_DEFAULT_TAG', 'TIMEZONE_OFFSET_MINUTES'],
@@ -24,6 +26,7 @@ const NAMES = {
   T: [],
   N: [],
   G: [],
+  C: [],
 };
 function scopedBucket(bucket, prefix) {
   const key = k => prefix + '/' + k;
@@ -76,6 +79,7 @@ const navPaths = {
   pomodoro:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3M18 5l2 2"/>',
   notes:'<path d="M6 3h8l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h5M8 13h7M8 17h5"/>',
   drive:'<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/>',
+  countdown:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2M8 18h2"/>',
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   install:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
   exit:'<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M15 8l4 4-4 4M19 12H8"/>',
@@ -92,7 +96,7 @@ function navigation(active = '') {
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=pwa1"><script src="/shared.js?v=pwa2"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=pwa1"><script src="/shared.js?v=pwa3"></script>';
 }
 async function pwaAsset(request,env) {
   const url = new URL(request.url);
@@ -113,7 +117,6 @@ const HOME_STYLE = `
 .irin-launch-panel{border:1px solid var(--irin-line);border-radius:26px;background:var(--irin-surface);padding:36px 26px 34px;box-shadow:0 8px 26px rgba(24,24,27,.035)}
 .irin-launch-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));column-gap:8px;row-gap:32px;align-items:start;min-width:0}
 .irin-launch-item{grid-column:span 2;min-width:0;min-height:108px;display:flex;align-items:center;flex-direction:column;justify-content:flex-start;gap:12px;padding:4px 0;color:var(--irin-text);text-decoration:none;text-align:center;border-radius:20px;outline-offset:4px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.irin-launch-item:nth-child(5){grid-column:2/span 2}.irin-launch-item:nth-child(6){grid-column:4/span 2}.irin-launch-item:nth-child(7){grid-column:6/span 2}
 .irin-launch-icon{width:78px;height:78px;display:grid;place-items:center;flex:none;border-radius:23px;background:var(--launch-bg);color:var(--launch-ink);border:1px solid var(--launch-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 8px rgba(24,24,27,.045);transition:transform .18s ease,box-shadow .18s ease}
 .irin-launch-icon svg{width:35px;height:35px;stroke-width:1.65;overflow:visible}
 .irin-launch-label{font-size:16px;line-height:1.35;font-weight:550;min-width:0;max-width:100%;overflow-wrap:anywhere;letter-spacing:0}
@@ -124,6 +127,7 @@ const HOME_STYLE = `
 .irin-launch-item[data-app=pomodoro]{--launch-bg:#f2e5e2;--launch-border:#ead9d5;--launch-ink:#854b42}
 .irin-launch-item[data-app=notes]{--launch-bg:#efebe5;--launch-border:#e4ded5;--launch-ink:#6a5542}
 .irin-launch-item[data-app=drive]{--launch-bg:#e5ecee;--launch-border:#dbe4e6;--launch-ink:#395d65}
+.irin-launch-item[data-app=countdown]{--launch-bg:#f0e7e9;--launch-border:#e5dce0;--launch-ink:#79505e}
 :root[data-theme=dark] .irin-launch-panel{box-shadow:0 8px 26px rgba(0,0,0,.18)}
 :root[data-theme=dark] .irin-launch-icon{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 3px 10px rgba(0,0,0,.14)}
 :root[data-theme=dark] .irin-launch-item[data-app=diary]{--launch-bg:#29362d;--launch-border:#35463a;--launch-ink:#b8d5be}
@@ -133,6 +137,7 @@ const HOME_STYLE = `
 :root[data-theme=dark] .irin-launch-item[data-app=pomodoro]{--launch-bg:#3f2a28;--launch-border:#513632;--launch-ink:#e9b5ad}
 :root[data-theme=dark] .irin-launch-item[data-app=notes]{--launch-bg:#3c3128;--launch-border:#4b3e31;--launch-ink:#ddc8b3}
 :root[data-theme=dark] .irin-launch-item[data-app=drive]{--launch-bg:#27383c;--launch-border:#34494f;--launch-ink:#b5d6dd}
+:root[data-theme=dark] .irin-launch-item[data-app=countdown]{--launch-bg:#3c2c33;--launch-border:#503b44;--launch-ink:#dfbbc9}
 .irin-launch-item:focus-visible{outline:2px solid var(--irin-text)}
 @media (hover:hover) and (pointer:fine){.irin-launch-item:hover .irin-launch-icon{transform:translateY(-3px);box-shadow:0 9px 18px rgba(24,24,27,.10)}.irin-launch-item:hover .irin-launch-label{color:var(--launch-ink)}}
 .irin-launch-item:active .irin-launch-icon{transform:scale(.94)}
@@ -163,7 +168,7 @@ async function modulePage(request, env, name) {
     .replace(/<meta\b[^>]*\bname=["'](?:theme-color|mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title)["'][^>]*>/gi, '')
     .replace('</head>', pwaHead()+'</head>')
     .replace(/<body([^>]*)>/i, '<body$1 data-module="'+name+'">'+navigation(name));
-  return new Response(request.method==='HEAD'?null:html, {headers:(name==='notes'||name==='pomodoro')?PWA_SHELL_HEADER:headers});
+  return new Response(request.method==='HEAD'?null:html, {headers:(['notes','pomodoro','countdown'].includes(name))?PWA_SHELL_HEADER:headers});
 }
 // Noto Serif SC is OFL-licensed. Fetch only the fixed font family via this origin;
 // no browser cookies, user data or arbitrary upstream URL can be forwarded.
