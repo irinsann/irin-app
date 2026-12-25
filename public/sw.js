@@ -1,6 +1,6 @@
 // Irin's only app-wide service worker. Never cache API responses, downloads,
 // user images or private files. Only static resources and verified empty shells.
-const CACHE = 'irin-pwa-shell-20261225-order1';
+const CACHE = 'irin-pwa-shell-20261225-compact1';
 const SHELLS = new Set(['/', '/notes', '/pomodoro', '/countdown']);
 const MODULES = new Set(['diary','ledger','subscriptions','pics','pomodoro','notes','drive','countdown']);
 const OFFLINE = '/pwa/offline.html';
@@ -8,7 +8,7 @@ const STATIC = new Map([
   [OFFLINE, /text\/html/i], ['/manifest.webmanifest', /(?:application\/manifest\+json|application\/json)/i],
   ['/favicon.svg', /image\/svg\+xml/i], ['/pwa/icon-192.png', /image\/png/i], ['/pwa/icon-512.png', /image\/png/i], ['/pwa/maskable-512.png', /image\/png/i], ['/pwa/apple-touch-icon.png', /image\/png/i],
   ['/pics/upload-progress.js?v=1', /javascript|ecmascript/i], ['/pics/upload-progress.css?v=1', /text\/css/i],
-  ['/shared.css?v=order1', /text\/css/i], ['/shared.js?v=pwa7', /javascript|ecmascript/i],
+  ['/shared.css?v=compact1', /text\/css/i], ['/shared.js?v=pwa7', /javascript|ecmascript/i],
   ['/notes/styles.css?v=1', /text\/css/i], ['/notes/app.js?v=upload1', /javascript|ecmascript/i], ['/notes/markdown.js', /javascript|ecmascript/i], ['/notes/storage.js', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
   ['/countdown/styles.css?v=tap1', /text\/css/i], ['/countdown/app.js?v=comments1', /javascript|ecmascript/i], ['/countdown/dates.js', /javascript|ecmascript/i],
   ['/pomodoro/styles.css?v=1', /text\/css/i], ['/pomodoro/app.js?v=upload1', /javascript|ecmascript/i], ['/pomodoro/timer-core.js', /javascript|ecmascript/i], ['/pomodoro/tick.js', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],

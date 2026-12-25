@@ -170,32 +170,16 @@ async function loadImages(reset = true) {
 
 // --- Rendering ---
 function renderFilters() {
-  const extWrap = $("extFilters");
-  const tagWrap = $("tagFilters");
-
-  const extHtml = [
-    `<button class="pill${!state.ext ? " active" : ""}" data-ext="">全部格式</button>`,
-    ...state.exts.map(
-      (e) =>
-        `<button class="pill${state.ext === e.ext ? " active" : ""}" data-ext="${escapeHtml(e.ext)}">${escapeHtml(
-          e.ext.toUpperCase()
-        )}<span class="pill-count">${e.count}</span></button>`
-    ),
-  ].join("");
-  extWrap.innerHTML = extHtml;
-
-  if (state.tags.length > 0) {
-    tagWrap.innerHTML = state.tags
-      .map(
-        (t) =>
-          `<button class="pill${state.tag.toLowerCase() === t.name.toLowerCase() ? " active" : ""}" data-tag="${escapeHtml(
-            t.name
-          )}"># ${escapeHtml(t.name)}<span class="pill-count">${t.count}</span></button>`
-      )
-      .join("");
-  } else {
-    tagWrap.innerHTML = "";
-  }
+  const update = (id, allLabel, items, selected) => {
+    const select = $(id);
+    const options = [new Option(allLabel, ""), ...items.map(({ value, label }) => new Option(label, value))];
+    // Keep an active filter visible even if the last matching item was removed.
+    if (selected && !options.some(o => o.value === selected)) options.push(new Option(selected, selected));
+    select.replaceChildren(...options);
+    select.value = selected;
+  };
+  update("extFilters", "全部格式", state.exts.map(e => ({value:e.ext, label:e.ext.toUpperCase()+" · "+e.count})), state.ext);
+  update("tagFilters", "全部标签", state.tags.map(t => ({value:t.name, label:"# "+t.name+" · "+t.count})), state.tag);
 }
 
 function renderGallery() {
@@ -350,22 +334,17 @@ function openDetail(img) {
   state.activeImage = img;
   const isVideo = isVideoItem(img);
   $("detailTitle").textContent = img.original_name || img.key;
-  const imgEl = $("detailImg");
-  imgEl.alt = img.original_name || img.key || "原图";
   const vidEl = $("detailVideo");
-  if (isVideo) {
-    imgEl.classList.add("hidden");
-    imgEl.removeAttribute("src");
-    vidEl.src = img.url;
-    vidEl.classList.remove("hidden");
-  } else {
-    vidEl.pause();
-    vidEl.removeAttribute("src");
-    vidEl.load();
-    vidEl.classList.add("hidden");
-    imgEl.src = img.url;
-    imgEl.classList.remove("hidden");
-  }
+  const preview = vidEl.closest(".detail-preview");
+  const body = preview.closest(".detail-body");
+  // Image details are metadata-first. Only videos have an inline player.
+  preview.hidden = !isVideo;
+  body.classList.toggle("metadata-only", !isVideo);
+  vidEl.pause();
+  vidEl.removeAttribute("src");
+  vidEl.load();
+  vidEl.classList.toggle("hidden", !isVideo);
+  if (isVideo) vidEl.src = img.url;
   $("detailOpenLink").href = img.url;
   $("detailUrlInput").value = img.url;
   $("detailTagsInput").value = (img.tags || []).join(", ");
@@ -395,7 +374,7 @@ function closeModal(id) {
       vidEl.removeAttribute("src");
       vidEl.load();
     }
-    $("detailImg").removeAttribute("src");
+    $(id).querySelector(".detail-preview").hidden = true;
     state.activeImage = null;
   }
 }
@@ -472,20 +451,13 @@ function bindEvents() {
   });
 
   // Filters
-  $("extFilters").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-ext]");
-    if (!btn) return;
-    state.ext = btn.dataset.ext;
-    renderFilters();
+  $("extFilters").addEventListener("change", (e) => {
+    state.ext = e.target.value;
     loadImages(true);
   });
 
-  $("tagFilters").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-tag]");
-    if (!btn) return;
-    const clicked = btn.dataset.tag;
-    state.tag = state.tag.toLowerCase() === clicked.toLowerCase() ? "" : clicked;
-    renderFilters();
+  $("tagFilters").addEventListener("change", (e) => {
+    state.tag = e.target.value;
     loadImages(true);
   });
 

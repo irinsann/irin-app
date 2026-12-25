@@ -976,3 +976,19 @@ body[data-module=pics]:has(#detailModal:not(.hidden)){overflow:hidden;overscroll
   #detailModal .copy-row .btn,#detailModal .format-buttons .btn,#detailModal .detail-footer .btn{min-height:44px}
   #detailModal .detail-footer{gap:8px;flex-wrap:wrap;padding-bottom:4px}
 }
+
+/* Metadata-first details. Preserve the inline video player and the original-file link. */
+#detailModal .detail-preview[hidden]{display:none!important}
+#detailModal .detail-body.metadata-only{grid-template-columns:minmax(0,1fr)}
+#detailModal:has(.metadata-only) .modal-detail{max-width:560px}
+#detailModal .detail-preview{grid-template-rows:minmax(0,1fr)}
+#detailModal .detail-copy-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#detailModal .detail-copy-head a{min-height:36px;white-space:nowrap}
+#detailModal .detail-side{gap:12px}
+@media(max-width:820px){
+  body[data-module=pics] #detailModal:has(.metadata-only) .modal-detail{max-width:100%}
+  #detailModal .detail-side{padding:12px;gap:10px}
+  #detailModal .detail-copy-head a{min-height:40px}
+  #detailModal .meta-list{padding:10px;gap:5px 10px}
+  #detailModal .edit-form{gap:8px}
+}

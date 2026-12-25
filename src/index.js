@@ -96,7 +96,7 @@ function navigation(active = '') {
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=order1"><script src="/shared.js?v=pwa7"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=compact1"><script src="/shared.js?v=pwa7"></script>';
 }
 async function pwaAsset(request,env) {
   const url = new URL(request.url);

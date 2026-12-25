@@ -767,7 +767,8 @@ function switchView(view) {
 
   if (view === "recall") {
     renderRecall();
-    $("recall-input").focus();
+    // Opening AI recall must not summon the mobile software keyboard.
+    // Focus stays on the tab until the user explicitly taps the input.
   } else if (view === "summary") {
     if (!state.summariesLoaded) loadSummaries();
     else renderSummaries();

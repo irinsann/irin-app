@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>图床 · Irin</title>
   <link rel="icon" type="image/svg+xml" href="/pics/favicon.svg" />
-  <link rel="stylesheet" href="/pics/styles.css?v=detail2" />
+  <link rel="stylesheet" href="/pics/styles.css?v=compact1" />
 <link rel="stylesheet" href="/pics/upload-progress.css?v=1">
 </head>
 <body>
@@ -65,8 +65,8 @@
         </div>
 
         <div class="filter-strip">
-          <div id="extFilters" class="pill-group"></div>
-          <div id="tagFilters" class="pill-group"></div>
+          <select id="extFilters" aria-label="文件格式"><option value="">全部格式</option></select>
+          <select id="tagFilters" aria-label="标签筛选"><option value="">全部标签</option></select>
         </div>
 
         <div id="batchBar" class="batch-bar hidden">
@@ -104,14 +104,12 @@
         <button class="btn btn-icon" type="button" data-close-modal="detailModal" aria-label="关闭">✕</button>
       </div>
       <div class="detail-body">
-        <div class="detail-preview">
-          <img id="detailImg" alt="" />
+        <div class="detail-preview" hidden>
           <video id="detailVideo" class="hidden" controls playsinline preload="metadata"></video>
-          <a id="detailOpenLink" class="detail-open-btn" target="_blank" rel="noreferrer">新标签打开原文件 ↗</a>
         </div>
         <div class="detail-side">
           <div class="copy-block">
-            <div class="field-label">快捷复制</div>
+            <div class="detail-copy-head"><span class="field-label">快捷复制</span><a id="detailOpenLink" class="btn btn-ghost btn-sm" target="_blank" rel="noreferrer">打开原文件 ↗</a></div>
             <div class="copy-row">
               <input id="detailUrlInput" class="input input-mono input-sm" type="text" readonly />
               <button class="btn btn-primary btn-sm" type="button" data-copy-format="url">复制 URL</button>
@@ -173,6 +171,6 @@
 
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
-  <script src="/pics/app.js?v=detail2" type="module"></script>
+  <script src="/pics/app.js?v=compact1" type="module"></script>
 </body>
 </html>
