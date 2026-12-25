@@ -84,21 +84,22 @@ const navPaths = {
   install:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
   exit:'<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M15 8l4 4-4 4M19 12H8"/>',
 };
+function brandLogo(){return `<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#293a30"/><circle cx="20.5" cy="17.5" r="4.3" fill="#bdd1b7"/><g fill="none" stroke="#fffdf4" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 29V47"/><path d="M35 47V34C35 26 40 22.5 48 22.5"/></g></svg>`;}
 function navIcon(name){return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${navPaths[name]||navPaths.home}</svg>`;}
 function navigation(active = '') {
   const links = [{key:'home',title:'首页',href:'/'},...Object.entries(MODULES).map(([key,m])=>({key,title:m.title,href:'/'+key}))];
-  const current=active||'home',primary=['home','diary','ledger','pomodoro'],overflow=links.filter(l=>!primary.includes(l.key));
-  const dock=primary.map(key=>{const l=links.find(x=>x.key===key);return `<a class="irin-dock-item" href="${l.href}" ${current===key?'aria-current="page"':''}>${navIcon(key)}<span>${l.title}</span></a>`;}).join('');
-  return `<header class="irin-mainbar"><div class="irin-mainbar-inner"><a class="irin-brand" href="/" aria-label="Irin工作台首页"><span class="irin-brandmark">i</span><span class="irin-brandname">Irin工作台</span></a><span class="irin-mobile-title">${active?MODULES[active]?.title||'Irin工作台':'Irin工作台'}</span><nav class="irin-mainnav" aria-label="应用导航">${links.map(l=>`<a href="${l.href}" ${current===l.key?'aria-current="page"':''}>${l.title}</a>`).join('')}</nav><div class="irin-mainactions"><button type="button" class="irin-action" id="irin-theme" aria-label="切换主题" title="切换主题">◐</button><a class="irin-action irin-signout" href="/cdn-cgi/access/logout" title="退出登录" aria-label="退出登录">${navIcon('exit')}</a></div></div></header>
+  const current=active||'home',primary=['diary','ledger','home','pomodoro'],overflow=links.filter(l=>!primary.includes(l.key));
+  const dock=primary.map(key=>{const l=links.find(x=>x.key===key);return `<a class="irin-dock-item${key==='home'?' irin-dock-home':''}" href="${l.href}" ${key==='home'?'aria-label="首页" title="首页"':''} ${current===key?'aria-current="page"':''}>${navIcon(key)}${key==='home'?'':`<span>${l.title}</span>`}</a>`;}).join('');
+  return `<header class="irin-mainbar"><div class="irin-mainbar-inner"><a class="irin-brand" href="/" aria-label="Irin工作台首页"><span class="irin-brandmark" aria-hidden="true">${brandLogo()}</span><span class="irin-brandname">Irin工作台</span></a><span class="irin-mobile-title">${active?MODULES[active]?.title||'Irin工作台':'Irin工作台'}</span><nav class="irin-mainnav" aria-label="应用导航">${links.map(l=>`<a href="${l.href}" ${current===l.key?'aria-current="page"':''}>${l.title}</a>`).join('')}</nav><div class="irin-mainactions"><button type="button" class="irin-action" id="irin-theme" aria-label="切换主题" title="切换主题">◐</button><a class="irin-action irin-signout" href="/cdn-cgi/access/logout" title="退出登录" aria-label="退出登录">${navIcon('exit')}</a></div></div></header>
   <nav class="irin-mobile-dock" aria-label="应用导航">${dock}<button type="button" class="irin-dock-item" id="irin-more" aria-haspopup="dialog" aria-controls="irin-app-sheet" aria-expanded="false" ${overflow.some(l=>l.key===current)?'data-active="true"':''}>${navIcon('more')}<span>更多</span></button></nav>
   <dialog class="irin-app-sheet" id="irin-app-sheet" aria-labelledby="irin-sheet-title"><div class="irin-sheet-grip" aria-hidden="true"></div><header class="irin-sheet-head"><h2 id="irin-sheet-title">更多应用</h2><button class="irin-action" type="button" id="irin-sheet-close" aria-label="关闭">×</button></header><div class="irin-sheet-list">${overflow.map(l=>`<a href="${l.href}" class="irin-sheet-link" ${current===l.key?'aria-current="page"':''}><span class="irin-sheet-icon">${navIcon(l.key)}</span><span>${l.title}</span><span aria-hidden="true" class="irin-sheet-chevron">›</span></a>`).join('')}</div><button type="button" class="irin-sheet-link irin-install" id="irin-install" hidden><span class="irin-sheet-icon" aria-hidden="true">${navIcon('install')}</span><span>安装 Irin</span></button><a class="irin-sheet-exit" href="/cdn-cgi/access/logout">${navIcon('exit')}<span>退出登录</span></a></dialog>`;
 }
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
-const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
+const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/favicon.svg','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png"><link rel="preconnect" href="https://assets.example.invalid" crossorigin="anonymous"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=paper4"><link rel="stylesheet" href="/ui.css?v=paper4"><script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script><script defer src="/shared.js?v=paper4"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.example.invalid" crossorigin="anonymous"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=paper5"><link rel="stylesheet" href="/ui.css?v=paper5"><script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script><script defer src="/shared.js?v=paper5"></script>';
 }
-const PROGRAM_REV = 'paper4';
+const PROGRAM_REV = 'paper5';
 async function staticProgram(request,env) {
   const url = new URL(request.url);
   const response = await env.ASSETS.fetch(request);
@@ -138,7 +139,7 @@ body[data-module=home]>.irin-launcher{flex:1;min-height:0;overflow-y:auto;overfl
 `;
 function dashboard() {
   const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-foot"><span class="irin-launch-label">${m.title}</span><span class="irin-launch-arrow" aria-hidden="true">›</span></span></a>`).join('');
-  return new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Irin工作台</title><link rel="icon" href="/favicon.svg">${pwaHead()}<style>${HOME_STYLE}</style></head><body data-module="home">${navigation()}<main class="irin-home irin-launcher"><nav class="irin-launch-panel" aria-label="Irin工作台"><div class="irin-launch-grid">${apps}</div></nav></main></body></html>`, {headers:PWA_SHELL_HEADER});
+  return new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Irin工作台</title>${pwaHead()}<style>${HOME_STYLE}</style></head><body data-module="home">${navigation()}<main class="irin-home irin-launcher"><nav class="irin-launch-panel" aria-label="Irin工作台"><div class="irin-launch-grid">${apps}</div></nav></main></body></html>`, {headers:PWA_SHELL_HEADER});
 }
 async function modulePage(request, env, name) {
   const url = new URL(request.url);
@@ -146,11 +147,11 @@ async function modulePage(request, env, name) {
   const asset = await env.ASSETS.fetch(new Request(url, {method:'GET'}));
   if (!asset.ok) return asset;
   const html = (await asset.text())
-    .replace(/<link\b[^>]*\brel=["']manifest["'][^>]*>/gi, '')
+    .replace(/<link\b[^>]*\brel=["'](?:manifest|icon|shortcut icon)["'][^>]*>/gi, '')
     .replace(/<meta\b[^>]*\bname=["'](?:theme-color|mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title)["'][^>]*>/gi, '')
     // A release URL pins only public static program files, never API data.
-    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=paper4'+quote)
-    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=paper4">`)+pwaHead()+'</head>')
+    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=paper5'+quote)
+    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=paper5">`)+pwaHead()+'</head>')
     .replace(/<body([^>]*)>/i, '<body$1 data-module="'+name+'">'+navigation(name));
   return new Response(request.method==='HEAD'?null:html, {headers:(['notes','pomodoro','countdown'].includes(name))?PWA_SHELL_HEADER:headers});
 }
@@ -237,7 +238,6 @@ export default {
     }
     if (url.pathname === '/') return dashboard();
     if(PWA_ASSETS.has(url.pathname)&&['GET','HEAD'].includes(request.method))return pwaAsset(request,env);
-    if (url.pathname === '/favicon.svg') return new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#18181b"/><path fill="#fafafa" d="M28 25h8v24h-8zm0-11h8v7h-8z"/></svg>',{headers:{'content-type':'image/svg+xml'}});
     if (url.pathname === '/shared.css'||url.pathname === '/shared.js'||url.pathname === '/ui.css') return staticProgram(request,env);
     const match=url.pathname.match(/^\/([^/]+)(\/.*)?$/);
     const name=match?.[1];
