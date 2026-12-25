@@ -1,3 +1,4 @@
+import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 const state = {
   items: [],
   page: 1,
@@ -262,89 +263,86 @@ function updateBatchBar() {
 }
 
 // --- Upload Flow ---
+// Serialize uploads (including repeated selections). Each request contains one
+// file, preventing bulk photo/video selections from exceeding Worker limits.
+let uploadQueue = Promise.resolve();
+
+function showUploadResult(item, progress) {
+  const isVideo = isVideoItem(item);
+  const thumbHtml = isVideo
+    ? `<video class="upload-item-thumb" src="${escapeHtml(item.url)}#t=0.1" muted playsinline preload="metadata"></video>`
+    : `<img class="upload-item-thumb" src="${escapeHtml(item.url)}" alt="" />`;
+  const row = document.createElement("div");
+  row.className = "upload-item";
+  row.innerHTML = `
+    ${thumbHtml}
+    <div class="upload-item-info">
+      <div class="upload-item-url">${escapeHtml(item.url)}</div>
+      <div class="upload-item-sub">
+        <span>${formatBytes(item.size)}</span>
+        ${item.width && item.height ? `<span>${item.width}×${item.height}</span>` : ""}
+        ${isVideo ? `<span class="badge-video">${escapeHtml(item.ext.toUpperCase())} 视频</span>` : ""}
+        ${item.duplicated ? `<span class="badge-dup">MD5 去重秒传</span>` : ""}
+      </div>
+    </div>
+    <div class="upload-item-actions">
+      <button class="btn btn-primary btn-sm" type="button">URL</button>
+      <button class="btn btn-ghost btn-sm" type="button">${isVideo ? "HTML" : "MD"}</button>
+    </div>
+  `;
+  const [urlBtn, altBtn] = row.querySelectorAll("button");
+  urlBtn.addEventListener("click", () => copyText(item.url, "直链"));
+  altBtn.addEventListener("click", () =>
+    copyText(isVideo ? item.formats.html : item.formats.markdown, isVideo ? "HTML" : "Markdown")
+  );
+  progress.element.insertAdjacentElement("afterend", row);
+}
+
 async function uploadFiles(fileList) {
-  const all = Array.from(fileList || []).filter((f) => f && f.size > 0);
-  if (!all.length) return;
-
-  const files = [];
-  for (const f of all) {
-    if (f.size > MAX_FILE_SIZE) {
-      toast(`${f.name || "文件"} 超过 50 MB 限制`, true);
-    } else {
-      files.push(f);
-    }
-  }
+  const all = Array.from(fileList || []).filter(f => f && f.size > 0);
+  const files = all.filter(f => {
+    if (f.size <= MAX_FILE_SIZE) return true;
+    toast((f.name || "文件") + " 超过 50 MB 限制", true);
+    return false;
+  });
   if (!files.length) return;
-
   const resultsBox = $("uploadResults");
   resultsBox.classList.remove("hidden");
-
-  const statusEl = document.createElement("div");
-  statusEl.className = "upload-item";
-  statusEl.innerHTML = `<div class="upload-item-info">正在上传 ${files.length} 个文件…</div>`;
-  resultsBox.prepend(statusEl);
-
-  const fd = new FormData();
-  for (const f of files) {
-    fd.append("files", f, f.name || `paste-${Date.now()}.png`);
-  }
+  const progress = mediaProgress(resultsBox, {total: files.length, processing: "正在校验并保存原文件…"});
+  progress.prepare(files[0], 1, "等待上传…");
   const tags = $("uploadTagsInput").value.trim();
   const note = $("uploadNoteInput").value.trim();
-  if (tags) fd.append("tags", tags);
-  if (note) fd.append("note", note);
-
-  try {
-    const data = await api("/pics/api/upload", { method: "POST", body: fd });
-    statusEl.remove();
-
-    for (const item of data.items || []) {
-      const isVideo = isVideoItem(item);
-      const thumbHtml = isVideo
-        ? `<video class="upload-item-thumb" src="${escapeHtml(item.url)}#t=0.1" muted playsinline preload="metadata"></video>`
-        : `<img class="upload-item-thumb" src="${escapeHtml(item.url)}" alt="" />`;
-      const row = document.createElement("div");
-      row.className = "upload-item";
-      row.innerHTML = `
-        ${thumbHtml}
-        <div class="upload-item-info">
-          <div class="upload-item-url">${escapeHtml(item.url)}</div>
-          <div class="upload-item-sub">
-            <span>${formatBytes(item.size)}</span>
-            ${item.width && item.height ? `<span>${item.width}×${item.height}</span>` : ""}
-            ${isVideo ? `<span class="badge-video">${escapeHtml(item.ext.toUpperCase())} 视频</span>` : ""}
-            ${item.duplicated ? `<span class="badge-dup">MD5 去重秒传</span>` : ""}
-          </div>
-        </div>
-        <div class="upload-item-actions">
-          <button class="btn btn-primary btn-sm" type="button">URL</button>
-          <button class="btn btn-ghost btn-sm" type="button">${isVideo ? "HTML" : "MD"}</button>
-        </div>
-      `;
-      const [urlBtn, altBtn] = row.querySelectorAll("button");
-      urlBtn.addEventListener("click", () => copyText(item.url, "直链"));
-      altBtn.addEventListener("click", () =>
-        copyText(isVideo ? item.formats.html : item.formats.markdown, isVideo ? "HTML" : "Markdown")
-      );
-      resultsBox.prepend(row);
-    }
-
-    if (data.errors?.length) {
-      for (const e of data.errors) {
-        toast(`${e.name}: ${e.error}`, true);
+  const run = async () => {
+    const items = [];
+    let failed = 0;
+    for (const [index, file] of files.entries()) {
+      progress.prepare(file, index + 1);
+      const fd = new FormData();
+      fd.append("files", file, file.name || `paste-${Date.now()}.png`);
+      if (tags) fd.append("tags", tags);
+      if (note) fd.append("note", note);
+      try {
+        const data = await uploadJson("/pics/api/upload", {method:"POST", body:fd}, progress.update);
+        const item = data.items?.[0];
+        if (!item) throw new Error(data.errors?.[0]?.error || "服务器未确认保存");
+        showUploadResult(item, progress);
+        items.push(item);
+      } catch (error) {
+        failed++;
+        toast(`${file.name || "文件"}：${error.message}`, true);
       }
     }
-
-    if (data.items?.length === 1) {
-      await copyText(data.items[0].url, data.items[0].duplicated ? "直链（已存在去重）" : "直链");
-    } else if (data.items?.length > 1) {
-      toast(`已上传 ${data.items.length} 个文件`);
-    }
-
-    await Promise.all([loadImages(true), loadFilters()]);
-  } catch (err) {
-    statusEl.remove();
-    toast(err.message, true);
-  }
+    progress.finish(items.length, failed);
+    if (items.length === 1 && files.length === 1) {
+      await copyText(items[0].url, items[0].duplicated ? "直链（已存在去重）" : "直链");
+    } else if (items.length > 0) toast(`已上传 ${items.length} 项`);
+    if (items.length) await Promise.all([loadImages(true), loadFilters()]);
+  };
+  uploadQueue = uploadQueue.then(run).catch(error => {
+    progress.finish(0, files.length, "上传遇到错误");
+    toast(error.message, true);
+  });
+  return uploadQueue;
 }
 
 // --- Detail Modal ---

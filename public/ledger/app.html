@@ -11,6 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="/ledger/icon.svg" />
   <link rel="manifest" href="/ledger/manifest.json" />
   <link rel="stylesheet" href="/ledger/styles.css?v=song1" />
+<link rel="stylesheet" href="/pics/upload-progress.css?v=1">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -63,7 +64,7 @@
               <div><strong id="ai-image-name"></strong><small id="ai-image-meta"></small></div>
               <button type="button" class="btn btn-ghost" id="ai-image-remove" aria-label="移除已选截图">移除</button>
             </div>
-            <div class="ai-entry-meta"><span id="ai-status" class="ai-status" role="status" aria-live="polite"></span><span id="ai-char-count">0/500</span></div>
+            <div id="ai-upload-progress"></div><div class="ai-entry-meta"><span id="ai-status" class="ai-status" role="status" aria-live="polite"></span><span id="ai-char-count">0/500</span></div>
             <div class="ai-actions">
               <button class="btn btn-secondary ai-img-btn" id="btn-ai-image" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg><span>选择截图</span></button>
               <input type="file" id="ai-image-input" accept="image/*" hidden />
@@ -309,6 +310,6 @@
   <!-- Toast Container -->
   <div class="toast-stack" id="toast-stack"></div>
 
-  <script type="module" src="/ledger/app.js?v=song1"></script>
+  <script type="module" src="/ledger/app.js?v=upload1"></script>
 </body>
 </html>

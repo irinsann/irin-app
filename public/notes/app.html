@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#18181b"><title>记事本 · Irin</title>
 <link rel="icon" href="/notes/icon.svg" type="image/svg+xml"><link rel="manifest" href="/notes/manifest.json"><link rel="stylesheet" href="/notes/styles.css?v=1">
+<link rel="stylesheet" href="/pics/upload-progress.css?v=1">
 </head>
 <body>
 <main id="notes-shell" class="notes-shell">
@@ -34,5 +35,5 @@
 <dialog id="history-dialog" class="n-dialog"><div class="dialog-title"><h2>版本历史</h2><button class="n-btn" id="history-close">关闭</button></div><div class="history-body"><div id="revision-list"></div><div class="revision-detail"><p id="revision-info">选择一个版本</p><div class="compare" id="compare" hidden><div><h3>历史版本</h3><div id="revision-preview" class="markdown"></div></div><div><h3>当前版本</h3><div id="current-preview" class="markdown"></div></div></div><button id="restore-revision" class="n-btn n-primary" hidden>恢复此版本</button></div></div></dialog>
 <dialog id="conflict-dialog" class="n-dialog conflict"><div class="dialog-title"><h2>检测到多端编辑冲突</h2></div><p>云端笔记已更新。本地草稿仍然保留，请选择如何处理。</p><div id="conflict-preview" class="compare"><div><h3>本地</h3><pre id="local-conflict"></pre></div><div><h3>云端</h3><pre id="remote-conflict"></pre></div></div><div class="conflict-actions"><button class="n-btn n-primary" id="conflict-copy">另存为新笔记</button><button class="n-btn" id="conflict-cloud">使用云端版本</button><button class="n-btn danger" id="conflict-local">覆盖云端</button><button class="n-btn" id="conflict-later">稍后处理</button></div></dialog>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="/notes/app.js?v=pwa1"></script>
+<script type="module" src="/notes/app.js?v=upload1"></script>
 </body></html>

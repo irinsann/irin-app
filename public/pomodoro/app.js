@@ -1,3 +1,4 @@
+import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 import {DEFAULT_SETTINGS,MODES,localDate,shiftDate,planSeconds,remainingMs,actualSeconds,pauseTimer,resumeTimer,timeString,durationString,nextMode,uuid7} from './timer-core.js';
 
 const $=id=>document.getElementById(id);
@@ -258,20 +259,23 @@ async function uploadFiles(files,where){
   const id=target.id,list=Array.from(files).slice(0,20);
   if(!list.length)return;
   uploading++;renderEditor();$('edit-drop').setAttribute('aria-disabled','true');$('edit-files').disabled=true;
+  const progress=mediaProgress($(where==='edit'?'edit-drop':'note-drop'),{after:true,total:list.length,processing:'正在保存并校验原图…'});
+  let done=0,failed=0;progress.prepare(list[0],1,'正在同步记录…');
   try{
     if(where==='note')await ensureTargetSaved(id);
     if(where==='edit')await saveEditedFields(false);
-    for(const file of list){
-      if(!file.size||file.size>20*1024*1024){toast((file.name||'图片')+' 超过 20 MB 或为空',true);continue;}
+    for(const [index,file] of list.entries()){
+      progress.prepare(file,index+1,'正在计算原图校验值…');
+      if(!file.size||file.size>20*1024*1024){failed++;toast((file.name||'图片')+' 超过 20 MB 或为空',true);continue;}
       try{
         const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
-        const result=await api('/sessions/'+id+'/images?filename='+encodeURIComponent(file.name||'截图.png'),{method:'POST',headers:{'content-type':file.type||'application/octet-stream'},body:file});
+        const result=await uploadJson(BASE+'/sessions/'+id+'/images?filename='+encodeURIComponent(file.name||'截图.png'),{method:'POST',headers:{'content-type':file.type||'application/octet-stream'},body:file},progress.update);
         applyImageUpdate(id,result.image);
-        if(sha!==result.image.sha256)toast('上传校验异常，请检查图片',true);else toast('原图已保存至图床');
-      }catch(e){toast(e.message,true);}
+        if(sha!==result.image.sha256){failed++;toast('上传校验异常，请检查图片',true);}else {done++;toast('原图已保存至图床');}
+      }catch(e){failed++;toast(e.message,true);}
     }
-  }catch(e){toast(e.message,true);}
-  finally{uploading--;renderEditor();$('edit-drop').setAttribute('aria-disabled','false');$('edit-files').disabled=false;if(view==='history')void loadHistory(true);}
+  }catch(e){failed++;toast(e.message,true);}
+  finally{progress.finish(done,failed);uploading--;renderEditor();$('edit-drop').setAttribute('aria-disabled','false');$('edit-files').disabled=false;if(view==='history')void loadHistory(true);}
 }
 async function unlinkImage(id,img,where){
   if(!await confirmAction('移除附件？','仅解除与这次番茄记录的关联，原图仍保留在统一图床。'))return;

@@ -1,3 +1,4 @@
+import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 // Frontend SPA for 日迹 (Riji) personal diary
 import { escapeHtml, renderMarkdown } from "./markdown.js";
 
@@ -824,9 +825,10 @@ async function uploadLosslessFiles(files) {
   if (!list.length) return;
 
   state.uploadingCount += list.length;
-  $("upload-status").textContent = `正在无损上传 ${state.uploadingCount} 个媒体文件…`;
-
-  for (const file of list) {
+  const progress = mediaProgress($("upload-progress-list"), {total:list.length});
+  let done = 0, failed = 0;
+  for (const [index, file] of list.entries()) {
+    progress.prepare(file,index+1,"正在准备原文件…");
     try {
       const dims = await readMediaDimensions(file);
       const form = new FormData();
@@ -834,22 +836,23 @@ async function uploadLosslessFiles(files) {
       if (dims.width) form.append("width", String(dims.width));
       if (dims.height) form.append("height", String(dims.height));
 
-      const data = await api("/diary/api/media/upload", { method: "POST", body: form });
+      const data = await uploadJson("/diary/api/media/upload", { method: "POST", body: form },progress.update);
       const m = data.media;
       if (!state.pendingMedia.some((x) => x.md5 === m.md5)) {
         state.pendingMedia.push(m);
       }
       renderComposerMedia();
+      done++;
       if (m.deduplicated) {
         showToast(`文件已存在（MD5 ${m.md5.slice(0, 8)}），已自动复用`);
       }
     } catch (err) {
-      showToast(err.message);
+      failed++; showToast(err.message);
     } finally {
       state.uploadingCount = Math.max(0, state.uploadingCount - 1);
-      $("upload-status").textContent = state.uploadingCount > 0 ? `正在无损上传 ${state.uploadingCount} 个媒体文件…` : "";
     }
   }
+  progress.finish(done,failed);
 }
 
 function persistLocationDraft() {

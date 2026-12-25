@@ -9,8 +9,9 @@
     <link rel="icon" type="image/svg+xml" href="/diary/icon.svg" />
     <link rel="manifest" href="/diary/manifest.json" />
     <link rel="stylesheet" href="/diary/styles.css?v=boot1" />
-    <link rel="modulepreload" href="/diary/app.js?v=boot1" />
-  </head>
+    <link rel="modulepreload" href="/diary/app.js?v=upload1" />
+  <link rel="stylesheet" href="/pics/upload-progress.css?v=1">
+</head>
   <body>
     <div id="app" class="shell" data-boot="loading">
       <section id="diary-boot" class="diary-boot" aria-label="日迹加载状态">
@@ -216,7 +217,7 @@
                   <span id="btn-locate-label">定位</span>
                 </button>
 
-                <span id="upload-status" class="upload-status"></span>
+
               </div>
 
               <div class="composer-submit-group">
@@ -224,6 +225,7 @@
                 <button id="btn-submit-entry" class="primary-btn" type="button">记下来</button>
               </div>
             </div>
+            <div id="upload-progress-list"></div>
           </div>
 
           <!-- On This Day Quiet Strip -->

@@ -1,3 +1,4 @@
+import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 // Ledger (app.example.invalid) Zero-Build SPA Frontend
 
 const state = {
@@ -207,6 +208,7 @@ function mountUploader(container, initialAttachments = [], defaultKind = "bill")
           </label>
           <span class="muted small" data-up-status>支持多图，原图直传不压缩</span>
         </div>
+        <div data-up-progress></div>
         <div class="uploader-preview-list" data-up-list>
           ${list
             .map(
@@ -224,30 +226,34 @@ function mountUploader(container, initialAttachments = [], defaultKind = "bill")
 
     const fileInput = $("[data-up-file]", container);
     const kindSelect = $("[data-up-kind]", container);
-    const statusEl = $("[data-up-status]", container);
 
     fileInput.addEventListener("change", async () => {
       const files = Array.from(fileInput.files || []);
       if (!files.length) return;
       const kind = kindSelect.value;
       defaultKind = kind;
-      statusEl.textContent = `上传中 (0/${files.length})...`;
-      let done = 0;
-      for (const f of files) {
+      fileInput.disabled = true; kindSelect.disabled = true;
+      container.querySelectorAll("[data-remove-idx]").forEach(b=>b.disabled=true);
+      const progress = mediaProgress($("[data-up-progress]",container), {total:files.length});
+      let done = 0, failed = 0;
+      for (const [index, f] of files.entries()) {
+        progress.prepare(f,index+1);
         try {
           const fd = new FormData();
           fd.append("file", f);
           fd.append("image_kind", kind);
-          const res = await api("/ledger/api/uploads", { method: "POST", body: fd });
+          const res = await uploadJson("/ledger/api/uploads", { method: "POST", body: fd }, progress.update);
           list.push(res.attachment);
           done++;
-          statusEl.textContent = `上传中 (${done}/${files.length})...`;
+
         } catch (err) {
-          toast(`上传失败：${err.message}`, "error");
+          failed++; toast(`上传失败：${err.message}`, "error");
         }
       }
       render();
-      toast(`已上传 ${done} 张原图到 图床`, "success");
+      const resultHost = $("[data-up-progress]",container);
+      if(resultHost){ resultHost.append(progress.element); progress.finish(done,failed); }
+      if(done) toast(`已上传 ${done} 张原图到 图床`, "success");
     });
 
     $$("[data-remove-idx]", container).forEach((btn) => {
@@ -1994,6 +2000,7 @@ async function handleAiParseText() {
   state.aiBusy = true; syncAiEntry();
   button.textContent = image ? "识图中…" : "解析中…";
   statusEl.textContent = image ? "正在准备截图，原图将无损存入图床" : "正在提取金额、日期、类型与账户…";
+  let imageProgress = null;
   try {
     let res;
     if (state.aiResult?.text === text && state.aiResult?.image === image) {
@@ -2005,8 +2012,11 @@ async function handleAiParseText() {
       if (text) fd.append("hint", text);
       const aiPreview = await buildAiPreviewBlob(image);
       if (aiPreview) fd.append("ai_image", aiPreview, "ai-preview.jpg");
-      statusEl.textContent = "正在上传原图并识别账单…";
-      res = await api("/ledger/api/ai/parse-image", { method: "POST", body: fd });
+      statusEl.textContent = "";
+      imageProgress = mediaProgress($("#ai-upload-progress"), {processing:"正在识别账单…"});
+      imageProgress.prepare(image,1);
+      res = await uploadJson("/ledger/api/ai/parse-image", { method: "POST", body: fd }, imageProgress.update);
+      imageProgress.finish(1,0,"截图已上传并解析");
     } else {
       res = await api("/ledger/api/ai/parse-text", { method: "POST", body: { text } });
     }
@@ -2026,6 +2036,7 @@ async function handleAiParseText() {
       onSaved: () => { input.value = ""; clearAiImage(); syncAiEntry(); }
     });
   } catch (err) {
+    imageProgress?.finish(0,1,"识图请求失败，请重试");
     statusEl.textContent = `解析失败：${err.message}，可直接重试`;
     toast("解析失败，输入和截图已保留", "error");
   } finally {
