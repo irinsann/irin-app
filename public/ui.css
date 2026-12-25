@@ -573,3 +573,129 @@ body[data-module] .irin-mainbar .irin-brandmark>svg{
   }
   body[data-module] .irin-mobile-dock .irin-dock-home[aria-current=page]>svg{stroke-width:2}
 }
+
+/* Shared interaction system — home tiles, navigation, and every module.
+   Use native :active (including keyboard activation), not a click delay or
+   a layout-changing border. Compact controls retain their form/layout roles. */
+:root {
+  --ui-control-height:42px;
+  --ui-control-compact:36px;
+  --ui-control-icon:40px;
+  --ui-action-gap:8px;
+  --ui-tight-gap:6px;
+  --ui-control-inset:12px;
+  --ui-press-scale:.975;
+  --ui-press-wash:rgba(38,52,40,.12);
+  --ui-press-duration:65ms;
+  --ui-release-duration:150ms;
+  --irin-control-gap:var(--ui-action-gap);
+}
+:root[data-theme=dark]{--ui-press-wash:rgba(230,242,223,.13)}
+@media(max-width:820px) {
+  :root{
+    --ui-control-height:42px;
+    --ui-control-compact:38px;
+    --ui-control-icon:40px;
+    --ui-control-inset:10px;
+  }
+}
+
+/* All button-like controls share the same short, quiet press response.
+   Text links inside documents and custom checkbox/range inputs are excluded. */
+body[data-module] :is(button,input[type=button],input[type=submit],summary,[role=button],[role=tab],a.btn,a.d-btn,a.n-btn,a.pomo-btn,.irin-launch-item,.irin-mainnav a,.irin-action,.irin-dock-item,.irin-sheet-link,.irin-sheet-exit,.member-card,.hero-fx,.grid-card) {
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  transition:scale var(--ui-release-duration) cubic-bezier(.2,.7,.3,1),
+    box-shadow var(--ui-release-duration) ease-out,
+    background-color var(--ui-release-duration) ease-out,
+    border-color var(--ui-release-duration) ease-out,
+    color var(--ui-release-duration) ease-out;
+}
+body[data-module] :is(button,input[type=button],input[type=submit],summary,[role=button],[role=tab],a.btn,a.d-btn,a.n-btn,a.pomo-btn,.irin-launch-item,.irin-mainnav a,.irin-action,.irin-dock-item,.irin-sheet-link,.irin-sheet-exit,.member-card,.hero-fx,.grid-card):not(:disabled,[aria-disabled=true],[hidden]):active:not(:has(:is(button,a,input,[role=button]):active)) {
+  scale:var(--ui-press-scale);
+  box-shadow:inset 0 0 0 1000px var(--ui-press-wash);
+  transition-duration:var(--ui-press-duration);
+}
+/* Remove the conflicting transforms from older module-specific press rules,
+   while leaving positioning transforms on dialogs and overlays untouched. */
+body[data-module] :is(.irin-launch-item,.irin-dock-item,.btn,.hero-fx,.member-card):active{transform:none}
+body[data-module] :is(.btn-primary,.primary-btn,.pomo-btn.primary,.d-btn.primary,.n-btn.n-primary,.cd-primary){
+  --ui-press-wash:rgba(0,0,0,.16);
+}
+:root[data-theme=dark] body[data-module] :is(.btn-primary,.primary-btn,.pomo-btn.primary,.d-btn.primary,.n-btn.n-primary,.cd-primary){
+  --ui-press-wash:rgba(36,49,38,.16);
+}
+body[data-module] :is(button,input[type=button],input[type=submit],summary,[role=button],[role=tab],a.btn,a.d-btn,a.n-btn,a.pomo-btn,.irin-launch-item,.irin-mainnav a,.irin-action,.irin-dock-item,.irin-sheet-link,.irin-sheet-exit):focus-visible{
+  outline:2px solid var(--ui-focus);outline-offset:2px;
+}
+
+/* Shared layout rhythm. Full-sized actions and filter controls align; the
+   smaller buttons in dense record rows do not turn into oversized cards. */
+body[data-module] :is(.btn:not(.btn-icon):not(.btn-quiet),.d-btn,.n-btn,.pomo-btn,.primary-btn,.secondary-btn,.cd-primary,.cd-secondary,.cd-danger,.cd-card-edit,.tool-btn,.entry-act-btn){
+  min-height:var(--ui-control-height);
+  padding-block:7px;
+  padding-inline:var(--ui-control-inset);
+  gap:var(--ui-tight-gap);
+  border-radius:var(--ui-control-radius);
+  line-height:1.4;
+}
+body[data-module] :is(.btn-sm,.btn-xs,.pomo-btn.small,.pomo-btn.tiny,.d-btn.small,.n-btn.small,.cd-card-edit,.entry-act-btn){
+  min-height:var(--ui-control-compact);
+  padding:6px 9px;
+  font-size:13px!important;
+}
+body[data-module] :is(.icon-btn,.btn-icon,.entry-menu-toggle,.irin-action,.cd-close,.pomo-btn.icon-button){
+  min-width:var(--ui-control-icon);min-height:var(--ui-control-icon);
+  border-radius:var(--ui-control-radius);
+  flex-shrink:0;
+}
+body[data-module] :is(.mode-tabs,.desktop-nav,.seg-tabs,.pomo-tabs,.mode-group,.small-segment,.cd-filters,.note-filters,.tags-filter,.view-tabs,.segmented,.view-mode) > button{
+  min-height:var(--ui-control-height);
+  gap:var(--ui-tight-gap);
+}
+body[data-module] :is(.toolbar,.toolbar-row,.toolbar-right,.filter-bar,.filter-strip,.history-filters,.topbar-actions,.top-actions,.ai-actions,.btn-group,.timer-actions,.batch-actions,.format-buttons,.editor-actions,.dialog-actions,.modal-footer,.cd-dialog-actions,.cd-comment-actions,.conflict-actions,.inline-editor-actions,.settings-footer,.note-footer,.recall-input-wrap){
+  gap:var(--ui-action-gap);
+}
+body[data-module] :is(.mode-tabs,.desktop-nav,.seg-tabs,.pomo-tabs,.mode-group,.small-segment,.cd-filters,.note-filters,.tags-filter,.view-tabs,.segmented,.view-mode,.format-tools,.card-quick,.entry-actions,.composer-tools,.irin-mainactions){
+  gap:var(--ui-tight-gap);
+}
+body[data-module] :is(.toolbar,.filter-bar,.filter-strip,.history-filters,.recall-input-wrap) :is(select,input[type=search],.select){
+  min-height:var(--ui-control-height);
+}
+body[data-module] :is(.toolbar,.toolbar-right,.topbar-actions,.top-actions,.ai-actions,.dialog-actions,.modal-footer,.cd-dialog-actions,.format-buttons) :is(.btn:not(.btn-icon),.d-btn,.n-btn,.pomo-btn,.cd-primary,.cd-secondary,.cd-danger){
+  min-height:var(--ui-control-height);
+}
+body[data-module] :is(.irin-sheet-list){gap:var(--ui-tight-gap)}
+body[data-module] .irin-mainnav{gap:var(--ui-tight-gap)}
+body[data-module] .irin-mainnav a{min-height:var(--ui-control-compact);display:inline-flex;align-items:center}
+body[data-module] .irin-launch-grid{gap:var(--ui-gap)}
+
+/* Keep the tight grids usable at 360–420 CSS px and avoid artificial
+   vertical whitespace. Don't increase the dock's vertical reservation. */
+@media(max-width:880px){
+  body[data-module=diary] .composer-bar,
+  body[data-module=diary] .summary-quick,
+  body[data-module=diary] .summary-custom{gap:var(--ui-tight-gap)}
+  body[data-module=diary] .composer-bar :is(.tool-date,.tool-btn,#btn-submit-entry),
+  body[data-module=diary] .mode-tabs button{min-height:var(--ui-control-height)}
+  body[data-module=diary] .composer-bar .tool-btn{padding-inline:3px}
+  body[data-module=diary] #btn-submit-entry{padding-inline:4px}
+}
+@media(max-width:820px){
+  body[data-module] .irin-mobile-dock{gap:4px}
+  body[data-module] .irin-mobile-dock .irin-dock-item{min-height:54px}
+  body[data-module] .irin-mobile-dock .irin-dock-home{gap:0}
+  body[data-module=ledger] .desktop-nav{gap:4px}
+  body[data-module=ledger] .desktop-nav>button{padding-inline:2px}
+  body[data-module=drive] .toolbar{gap:var(--ui-tight-gap)}
+  body[data-module=drive] .toolbar :is(select,#refresh,.view-mode button){min-height:var(--ui-control-height)}
+  body[data-module=drive] .toolbar .view-mode{gap:4px}
+  body[data-module=drive] .toolbar .view-mode button{min-width:38px;padding-inline:5px}
+  body[data-module=notes] .format-tools button{min-width:var(--ui-control-compact);min-height:var(--ui-control-compact)}
+  body[data-module=pics] .card-quick button{min-width:var(--ui-control-compact);min-height:var(--ui-control-compact)}
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-module] :is(button,input[type=button],input[type=submit],summary,[role=button],[role=tab],a.btn,a.d-btn,a.n-btn,a.pomo-btn,.irin-launch-item,.irin-mainnav a,.irin-action,.irin-dock-item,.irin-sheet-link,.irin-sheet-exit,.member-card,.hero-fx,.grid-card){
+    transition:none!important;scale:none!important;
+  }
+}
