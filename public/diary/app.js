@@ -1,6 +1,10 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 // Frontend SPA for 日迹 (Riji) personal diary
-import { escapeHtml, renderMarkdown } from "./markdown.js?v=paper11";
+import { escapeHtml, renderMarkdown } from "./markdown.js?v=paper13";
+
+export function mount(ctx){
+const {document,window,history,location,matchMedia}=ctx;
+
 
 const DRAFT_KEY = "riji_draft_v1";
 const DRAFT_LOC_KEY = "riji_draft_loc_v1";
@@ -1648,3 +1652,7 @@ async function init() {
 }
 
 init();
+
+}
+// Direct-document fallback for a previously cached shell.
+if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});

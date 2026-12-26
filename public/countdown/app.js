@@ -1,5 +1,9 @@
-import {todayDate,eventDays,compareEvents} from './dates.js?v=paper11';
+import {todayDate,eventDays,compareEvents} from './dates.js?v=paper13';
 import {uploadJson,mediaProgress} from '/pics/upload-progress.js?v=1';
+
+export function mount(ctx){
+const {document,window,history,location,matchMedia}=ctx;
+
 const $=id=>document.getElementById(id);
 const list=$('cd-list'), state=$('cd-state'), dialog=$('cd-dialog'),form=$('cd-form');
 let events=[],filter='all',today=todayDate(),loaded=false,editing=null,saving=false;
@@ -232,3 +236,9 @@ setInterval(refreshDay,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay();});
 window.addEventListener('online',()=>{if(!loaded)load();});
 updateToday();load();
+
+
+return {activate(){refreshDay();}};
+}
+// Direct-document fallback for a previously cached shell.
+if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});

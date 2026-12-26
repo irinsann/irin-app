@@ -1,3 +1,7 @@
+
+
+export function mount(ctx){
+const {document,window,history,location,matchMedia}=ctx;
 const $=i=>document.getElementById(i),API='/drive/api';
 const viewLabels={files:'全部文件',recent:'最近文件',starred:'收藏',shares:'我的分享',trash:'回收站'};
 const state={view:'files',parent:null,path:[],items:[],next:null,query:'',type:'',sort:'name',layout:'list',selected:new Set(),shares:[],stats:null,serial:0};
@@ -69,3 +73,7 @@ const compactDrive=matchMedia('(max-width:820px)');
 const placeDriveControls=()=>{const btn=$('new-folder'),head=document.querySelector('.side-head'),actions=document.querySelector('.top-actions');if(compactDrive.matches){actions.insertBefore(btn,$('upload-folder'));}else{head.append(btn);}};
 placeDriveControls();compactDrive.addEventListener?.('change',placeDriveControls);
 if(compactDrive.matches){$('upload-list').hidden=true;$('upload-toggle').textContent='展开';$('upload-toggle').setAttribute('aria-expanded','false');}
+
+}
+// Direct-document fallback for a previously cached shell.
+if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});

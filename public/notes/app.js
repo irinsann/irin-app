@@ -1,6 +1,10 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
-import {renderMarkdown} from './markdown.js?v=paper11';
-import * as db from './storage.js?v=paper11';
+import {renderMarkdown} from './markdown.js?v=paper13';
+import * as db from './storage.js?v=paper13';
+
+export function mount(ctx){
+const {document,window,history,location,matchMedia}=ctx;
+
 const $=id=>document.getElementById(id),api='/notes/api',docs=new Map(),timers=new Map();
 let active=null,rows=[],tags=[],filter='active',tag='',query='',offset=null,listSerial=0,mode='edit',toastTimer,network=true,revision=null,revisionNote=null;
 const uuid=()=>crypto.randomUUID();
@@ -56,3 +60,9 @@ document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 window.addEventListener('online',()=>{network=true;for(const d of docs.values())if(d.dirty&&!d.conflict)save(d);refreshList();poll();});window.addEventListener('offline',()=>{network=false;status();renderList();});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){poll();refreshList();}else if(local()?.dirty)stash(local());});setInterval(poll,4500);setInterval(()=>{if(document.visibilityState==='visible'&&navigator.onLine)refreshList();},18000);
 async function init(){for(const k of (await db.keys().catch(()=>[])||[])){if(typeof k!=='string'||!k.startsWith('note:'))continue;const d=await db.get(k).catch(()=>null);if(d&&(d.dirty||d.pending||d.conflict))docs.set(d.id,normalize(d,{...d,saving:false}));}const deep=new URL(location.href).searchParams.get('note');await refreshList();if(deep)await openNote(deep);for(const d of docs.values())if(d.dirty&&!d.conflict)schedule(d,50);}
 init().catch(e=>toast(e.message));
+
+
+return {activate({deepChanged}){if(!deepChanged)return;const id=new URL(location.href).searchParams.get('note');if(id&&id!==active)void openNote(id);else if(!id&&active){if(local()?.dirty&&!local().conflict)save(local());active=null;renderEditor();}}};
+}
+// Direct-document fallback for a previously cached shell.
+if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});

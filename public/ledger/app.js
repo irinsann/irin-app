@@ -1,4 +1,8 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
+
+export function mount(ctx){
+const {document,window,history,location,matchMedia}=ctx;
+
 // Ledger (app.example.invalid) Zero-Build SPA Frontend
 
 const state = {
@@ -2209,3 +2213,7 @@ async function boot() {
 }
 
 boot();
+
+}
+// Direct-document fallback for a previously cached shell.
+if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});

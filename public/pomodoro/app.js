@@ -1,5 +1,9 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
-import {DEFAULT_SETTINGS,MODES,localDate,shiftDate,planSeconds,remainingMs,actualSeconds,pauseTimer,resumeTimer,timeString,durationString,nextMode,uuid7} from './timer-core.js?v=paper11';
+import {DEFAULT_SETTINGS,MODES,localDate,shiftDate,planSeconds,remainingMs,actualSeconds,pauseTimer,resumeTimer,timeString,durationString,nextMode,uuid7} from './timer-core.js?v=paper13';
+
+export function mount(ctx){
+const {document,window,history,location,matchMedia}=ctx;
+
 
 const $=id=>document.getElementById(id);
 const BASE='/pomodoro/api';
@@ -151,7 +155,7 @@ function createActive(mode,now=Date.now(),keepReview=false){
 }
 function tickStart(){
   if(!tickWorker&&typeof Worker!=='undefined'){
-    try{tickWorker=new Worker('/pomodoro/tick.js?v=paper11');tickWorker.onmessage=e=>tick(e.data);tickWorker.onerror=()=>{try{tickWorker.terminate();}catch{}tickWorker=null;};}catch{}
+    try{tickWorker=new Worker('/pomodoro/tick.js?v=paper13');tickWorker.onmessage=e=>tick(e.data);tickWorker.onerror=()=>{try{tickWorker.terminate();}catch{}tickWorker=null;};}catch{}
   }
   if(tickWorker)tickWorker.postMessage('start');
   if(!localTick)localTick=setInterval(()=>tick(Date.now()),500);
@@ -519,3 +523,9 @@ async function initOffline(){
 renderTimer();renderSummary();renderSettings();renderSync();attachEvents();
 if(state.active?.runUntil){tickStart();tick();}
 void loadSettings();void loadSummary();void flushQueue();void initOffline();
+
+
+return {activate(){tick();renderSync();}};
+}
+// Direct-document fallback for a previously cached shell.
+if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});

@@ -713,7 +713,7 @@ body[data-module] .irin-launch-grid{gap:var(--ui-gap)}
     padding-bottom:var(--irin-dock-space);
   }
   body[data-module=drive]>.irin-mainbar{flex:none}
-  body[data-module=drive]>.drive-shell{
+  body[data-module=drive]>.drive-shell,body[data-module=drive]>.irin-route-view>.drive-shell{
     flex:1 1 0;min-height:0;width:100%;margin:0 auto;
     overflow-y:auto;overflow-x:hidden;
     overscroll-behavior-y:none;
@@ -818,3 +818,11 @@ html[data-irin-route-transition] body[data-module] :is(.irin-launcher,.view,.pom
   @view-transition{navigation:none}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 }
+/* Same-document route switching keeps the header and dock in place. */
+.irin-route-error{
+  position:fixed;z-index:10000;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:10px 16px;
+  border:1px solid var(--irin-border,#ddd);border-radius:14px;background:var(--irin-surface,#fff);
+  color:var(--irin-text,#222);box-shadow:0 6px 24px #0002;font-size:14px;
+}
+.irin-route-error[hidden]{display:none}

@@ -11,7 +11,11 @@ import {
   isValidDate,
   monthlyCost,
   dailyCost,
-} from './lib/dates.js?v=paper11';
+} from './lib/dates.js?v=paper13';
+
+export function mount(ctx){
+const {document,window,history,location,matchMedia}=ctx;
+
 
 const PERIOD_LABELS = {
   day: '按天',
@@ -262,7 +266,7 @@ function showLogin() {
   $('#view-main').classList.add('hidden');
   $('#view-login').classList.remove('hidden');
   closeDrawer({ restoreFocus: false });
-  document.body.style.overflow = '';
+  ctx.setBodyOverflow('');
   $('#login-form')?.reset();
   $('#login-form input[name=password]')?.focus();
 }
@@ -671,7 +675,7 @@ function openDrawer(id) {
   renderDrawer(id);
   drawer.classList.remove('hidden');
   drawer.setAttribute('aria-hidden', 'false');
-  document.body.style.overflow = 'hidden';
+  ctx.setBodyOverflow('hidden');
   focusDrawerPanel();
 }
 
@@ -683,7 +687,7 @@ function closeDrawer({ restoreFocus = true } = {}) {
   state.detailId = null;
   drawer.classList.add('hidden');
   drawer.setAttribute('aria-hidden', 'true');
-  if (!modalCloser) document.body.style.overflow = '';
+  if (!modalCloser) ctx.setBodyOverflow('');
   if (restoreFocus) {
     const target =
       previous && previous.isConnected && previous.getClientRects().length > 0
@@ -1001,7 +1005,7 @@ function openModal(html, { guardDirty = false, returnFocus = null, onClose = nul
     modalState = null;
     modalCloser = null;
     root.innerHTML = '';
-    if (!state.detailId) document.body.style.overflow = '';
+    if (!state.detailId) ctx.setBodyOverflow('');
     if (closing && typeof closing.onClose === 'function') closing.onClose();
     // 焦点归还：先看显式指定的选择器，再回到触发按钮，最后落在抽屉面板上
     let target = null;
@@ -1018,7 +1022,7 @@ function openModal(html, { guardDirty = false, returnFocus = null, onClose = nul
       }
     }
   };
-  document.body.style.overflow = 'hidden';
+  ctx.setBodyOverflow('hidden');
   const modal = root.querySelector('.modal');
   modal.tabIndex = -1;
   const errorEl = modal.querySelector('.form-error');
@@ -1958,3 +1962,7 @@ init().catch((err) => {
   el.textContent = err.message || '无法连接到服务';
   el.classList.remove('hidden');
 });
+
+}
+// Direct-document fallback for a previously cached shell.
+if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});

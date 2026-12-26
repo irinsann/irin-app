@@ -1,7 +1,7 @@
 // Irin's only app-wide service worker. Never cache API responses, downloads,
 // user images or private files. Only static resources and verified empty shells.
-const CACHE = 'irin-pwa-shell-20261226-paper11';
-const RELEASE = 'paper11';
+const CACHE = 'irin-pwa-shell-20261226-paper13';
+const RELEASE = 'paper13';
 const SHELLS = new Set(['/', '/notes', '/pomodoro', '/countdown']);
 const MODULES = new Set(['diary','ledger','subscriptions','pics','pomodoro','notes','drive','countdown']);
 const OFFLINE = '/pwa/offline.html';
@@ -9,14 +9,15 @@ const STATIC = new Map([
   [OFFLINE, /text\/html/i], ['/manifest.webmanifest?v=ink1', /(?:application\/manifest\+json|application\/json)/i],
   ['/favicon.svg?v=ink1', /image\/svg\+xml/i], ['/pwa/icon-192.png?v=ink1', /image\/png/i], ['/pwa/icon-512.png?v=ink1', /image\/png/i], ['/pwa/maskable-512.png?v=ink1', /image\/png/i], ['/pwa/apple-touch-icon.png?v=ink1', /image\/png/i],
   ['/pics/upload-progress.js?v=1', /javascript|ecmascript/i], ['/pics/upload-progress.css?v=1', /text\/css/i],
-  ['/shared.css?v=paper11', /text\/css/i], ['/ui.css?v=paper11', /text\/css/i], ['/shared.js?v=paper11', /javascript|ecmascript/i],
-  ['/notes/styles.css?v=paper11', /text\/css/i], ['/notes/app.js?v=paper11', /javascript|ecmascript/i], ['/notes/markdown.js?v=paper11', /javascript|ecmascript/i], ['/notes/storage.js?v=paper11', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
-  ['/countdown/styles.css?v=paper11', /text\/css/i], ['/countdown/app.js?v=paper11', /javascript|ecmascript/i], ['/countdown/dates.js?v=paper11', /javascript|ecmascript/i],
-  ['/pomodoro/styles.css?v=paper11', /text\/css/i], ['/pomodoro/app.js?v=paper11', /javascript|ecmascript/i], ['/pomodoro/timer-core.js?v=paper11', /javascript|ecmascript/i], ['/pomodoro/tick.js?v=paper11', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
+  ['/router.js?v=paper13', /javascript|ecmascript/i], ['/shared.css?v=paper13', /text\/css/i], ['/ui.css?v=paper13', /text\/css/i], ['/shared.js?v=paper13', /javascript|ecmascript/i],
+  ['/notes/styles.css?v=paper13', /text\/css/i], ['/notes/app.js?v=paper13', /javascript|ecmascript/i], ['/notes/markdown.js?v=paper13', /javascript|ecmascript/i], ['/notes/storage.js?v=paper13', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
+  ['/countdown/styles.css?v=paper13', /text\/css/i], ['/countdown/app.js?v=paper13', /javascript|ecmascript/i], ['/countdown/dates.js?v=paper13', /javascript|ecmascript/i],
+  ['/pomodoro/styles.css?v=paper13', /text\/css/i], ['/pomodoro/app.js?v=paper13', /javascript|ecmascript/i], ['/pomodoro/timer-core.js?v=paper13', /javascript|ecmascript/i], ['/pomodoro/tick.js?v=paper13', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
 ]);
  // Only tagged, immutable source files are cache-first. Keep the existing
  // offline shells network-first and do not cache any additional HTML.
- const PRECACHE = [...STATIC.keys()];
+ for(const module of MODULES)STATIC.set('/'+module+'/fragment?v='+RELEASE,/text\/html/i);
+ const PRECACHE = [...STATIC.keys()].filter(k=>!k.includes('/fragment?')||['notes','countdown','pomodoro'].some(m=>k.startsWith('/'+m+'/')));
  for (const module of MODULES) {
    STATIC.set('/'+module+'/styles.css?v='+RELEASE,/text\/css/i);
    STATIC.set('/'+module+'/app.js?v='+RELEASE,/javascript|ecmascript/i);
@@ -48,7 +49,7 @@ const STATIC = new Map([
  async function warmRoute(module){
    if(!MODULES.has(module))return;
    const cache=await caches.open(CACHE);
-   const paths=['styles.css','app.js',...(HELPERS[module]||[])];
+   const paths=['fragment','styles.css','app.js',...(HELPERS[module]||[])];
    // Two at a time: do not flood the network or Workers account on tap.
    for(let i=0;i<paths.length;i+=2){
      await Promise.all(paths.slice(i,i+2).map(p=>warmAsset(cache,'/'+module+'/'+p+'?v='+RELEASE)));
@@ -63,6 +64,7 @@ function pathForNavigation(path){
 function isValid(response,key){
   if(!response||!response.ok||response.redirected||response.type==='opaque'||response.type==='opaqueredirect')return false;
   const ct=response.headers.get('content-type')||'';
+  if(key.includes('/fragment?'))return ct.includes('text/html')&&response.headers.get('X-Irin-Fragment')===key.split('/')[1];
   return SHELLS.has(key)?ct.includes('text/html')&&response.headers.get('X-Irin-PWA-Shell')==='1':!!STATIC.get(key)?.test(ct);
 }
 async function deleteCaches(all=false){await Promise.all((await caches.keys()).filter(k=>isIrinCache(k)&&(all||k!==CACHE)).map(k=>caches.delete(k)));}
@@ -107,7 +109,7 @@ async function respond(request,key,navigation,preload){
     return response;
   }catch{
     let cache;try{cache=await caches.open(CACHE);}catch{return offlineUnavailable();}
-    if((!navigation||SHELLS.has(key))){const cached=await cache.match(key);if(cached)return cached;}
+    if((!navigation||SHELLS.has(key))){const cached=await cache.match(key);if(isValid(cached,key))return cached;}
     return navigation?(await cache.match(OFFLINE)||offlineUnavailable()):offlineUnavailable();
   }
 }
