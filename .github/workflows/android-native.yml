@@ -26,13 +26,13 @@ jobs:
           set -euo pipefail
           curl -fsS --max-time 25 https://app.irin.im/.well-known/oauth-authorization-server -o "$RUNNER_TEMP/metadata.json"
           python3 - "$RUNNER_TEMP/metadata.json" "$RUNNER_TEMP/client.json" <<'PY'
-          import json, sys, urllib.parse, urllib.request, urllib.error
+          import json, sys, urllib.parse, urllib.request, urllib.error, time
           m=json.load(open(sys.argv[1]))
           assert "S256" in m["code_challenge_methods_supported"]
           origin="https://app.irin.im"
           endpoint=m["registration_endpoint"]
           assert urllib.parse.urlparse(endpoint).hostname.endswith(".cloudflareaccess.com")
-          data={"client_name":"Irin Android Native","redirect_uris":[origin+"/oauth/native-callback"],"grant_types":["authorization_code","refresh_token"],"response_types":["code"],"token_endpoint_auth_method":"none"}
+          data={"client_name":"Irin Android Native","redirect_uris":[origin+"/oauth/native-callback"],"grant_types":["authorization_code","refresh_token","urn:ietf:params:oauth:grant-type:device_code"],"response_types":["code"],"token_endpoint_auth_method":"none"}
           req=urllib.request.Request(endpoint+"?"+urllib.parse.urlencode({"resource":origin}),data=json.dumps(data).encode(),headers={"Content-Type":"application/json","Accept":"application/json"})
           try:
             with urllib.request.urlopen(req,timeout=25) as res: reply=json.load(res)
@@ -44,8 +44,36 @@ jobs:
           assert not reply.get("client_secret"),"Expected a public client without a client secret"
           json.dump({"client_id": reply["client_id"]},open(sys.argv[2],"w"))
           print("OAuth public client registration succeeded.")
+          for key in ["device_authorization_endpoint","token_endpoint"]:
+            assert urllib.parse.urlparse(m[key]).hostname==urllib.parse.urlparse(m["issuer"]).hostname
+          def form(url, params):
+            req=urllib.request.Request(url,data=urllib.parse.urlencode(params).encode(),headers={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"})
+            with urllib.request.urlopen(req,timeout=25) as res: return json.load(res)
+          try:
+            d=form(m["device_authorization_endpoint"],{"client_id": reply["client_id"],"resource":origin})
+          except urllib.error.HTTPError as ex:
+            msg=json.loads(ex.read())
+            print("Device authorization rejected:",msg.get("error"),msg.get("error_description"))
+            raise SystemExit(1)
+          assert d.get("device_code") and d.get("user_code") and d.get("expires_in")
+          assert urllib.parse.urlparse(d.get("verification_uri_complete") or d["verification_uri"]).hostname==urllib.parse.urlparse(m["issuer"]).hostname
+          print("Cloudflare device authorization initiation succeeded.")
+          time.sleep(max(5,d.get("interval",5)))
+          try:
+            form(m["token_endpoint"],{"client_id":reply["client_id"],"grant_type":"urn:ietf:params:oauth:grant-type:device_code","device_code":d["device_code"]})
+            raise SystemExit("Unexpected token without approval")
+          except urllib.error.HTTPError as ex:
+            assert json.loads(ex.read()).get("error")=="authorization_pending"
+            print("Cloudflare correctly requires authorization before issuing a token.")
           PY
           echo "IRIN_OAUTH_CLIENT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["client_id"])' "$RUNNER_TEMP/client.json")" >> "$GITHUB_ENV"
+      - name: Prepare ARM64 NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          fi
       - name: Compile native UI
         working-directory: android-native
         run: gradle --no-daemon :app:assembleRelease -PirinOrigin=https://app.irin.im -PirinOauthClient="$IRIN_OAUTH_CLIENT"
@@ -53,36 +81,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p native-build
-          cp android-native/app/build/outputs/apk/release/app-release-unsigned.apk native-build/Irin-2.0.0-unsigned.apk
+          cp android-native/app/build/outputs/apk/release/app-release-unsigned.apk native-build/Irin-2.0.1-unsigned.apk
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" native-build/apksigner.jar
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging native-build/Irin-2.0.0-unsigned.apk > native-build/package-info.txt
-          grep -E "package: name=|minSdkVersion|targetSdkVersion|launchable-activity" native-build/package-info.txt
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 native-build/Irin-2.0.0-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging native-build/Irin-2.0.1-unsigned.apk > native-build/package-info.txt
+          grep -E "package: name=|minSdkVersion|targetSdkVersion|launchable-activity|native-code" native-build/package-info.txt
+          grep -Fx "minSdkVersion:'34'" native-build/package-info.txt
+          grep -Fx "native-code: 'arm64-v8a'" native-build/package-info.txt
+          python3 - <<'PY'
+          import zipfile, struct
+          with zipfile.ZipFile("native-build/Irin-2.0.1-unsigned.apk") as z:
+            names=[n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
+            assert names==["lib/arm64-v8a/libirin_runtime.so"],names
+            elf=z.read(names[0])
+            assert elf[:4]==b"\x7fELF" and elf[4]==2 and struct.unpack_from("<H",elf,18)[0]==183
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 native-build/Irin-2.0.1-unsigned.apk
           (cd native-build && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: Irin-Native-Unsigned
+          name: Irin-Native-Unsigned-2.0.1
           path: native-build/*
-          retention-days: 7
-          if-no-files-found: error
-  local-mac-signer-runtime:
-    runs-on: macos-15
-    timeout-minutes: 12
-    steps:
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Build temporary local ARM64 signing runtime
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = arm64
-          "$JAVA_HOME/bin/jlink" --add-modules java.base,java.logging,java.xml,java.naming,java.management,java.security.jgss,jdk.crypto.ec,jdk.zipfs --strip-debug --no-header-files --no-man-pages --compress=2 --output "$RUNNER_TEMP/irin-jre"
-          "$RUNNER_TEMP/irin-jre/bin/java" -version
-          tar -czf irin-jre-macos-arm64.tar.gz -C "$RUNNER_TEMP" irin-jre
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Irin-Signer-Runtime-Mac-ARM64
-          path: irin-jre-macos-arm64.tar.gz
           retention-days: 7
           if-no-files-found: error
