@@ -20,53 +20,70 @@ jobs:
         with:
           gradle-version: '8.13'
           cache-read-only: true
-      - name: Validate Cloudflare OAuth discovery and register public client
+      - name: Validate standard Access CLI login and API protection
         shell: bash
+        env:
+          IRIN_ACCESS_AUD: '581057e2e28e4425ee31887169f23cf45da0341313cddbfff22a40c8d5ff5623'
+          IRIN_ACCESS_ISSUER: 'https://irin-auth.cloudflareaccess.com'
         run: |
           set -euo pipefail
-          curl -fsS --max-time 25 https://app.irin.im/.well-known/oauth-authorization-server -o "$RUNNER_TEMP/metadata.json"
-          python3 - "$RUNNER_TEMP/metadata.json" "$RUNNER_TEMP/client.json" <<'PY'
-          import json, sys, urllib.parse, urllib.request, urllib.error, time
-          m=json.load(open(sys.argv[1]))
-          assert "S256" in m["code_challenge_methods_supported"]
+          python3 - <<'PY'
+          import base64, json, os, re, subprocess, urllib.parse as u, urllib.request as q, urllib.error as e, http.cookiejar
           origin="https://app.irin.im"
-          endpoint=m["registration_endpoint"]
-          assert urllib.parse.urlparse(endpoint).hostname.endswith(".cloudflareaccess.com")
-          data={"client_name":"Irin Android Native","redirect_uris":[origin+"/oauth/native-callback"],"grant_types":["authorization_code","refresh_token","urn:ietf:params:oauth:grant-type:device_code"],"response_types":["code"],"token_endpoint_auth_method":"none"}
-          req=urllib.request.Request(endpoint+"?"+urllib.parse.urlencode({"resource":origin}),data=json.dumps(data).encode(),headers={"Content-Type":"application/json","Accept":"application/json"})
+          issuer=os.environ["IRIN_ACCESS_ISSUER"]
+          audience=os.environ["IRIN_ACCESS_AUD"]
+          # Public metadata only; the expected audience/issuer are pinned to this deployment.
+          head=subprocess.check_output(["curl","-sS","--max-time","20","-I","-H","cf-access-metadata-request: true",origin+"/"]).decode()
+          match=re.search(r"^cf-access-metadata:\s*(\S+)",head,re.I|re.M)
+          if match:
+              jwt=match.group(1).split(".")
+              claims=json.loads(base64.urlsafe_b64decode(jwt[1]+"="*(-len(jwt[1])%4)))
+              assert claims.get("aud")==audience
+              assert claims.get("hostname")=="app.irin.im"
+              print("Access application metadata matches configured audience.")
+          else:
+              print("No metadata header; validating pinned app using the browser path.")
+          secret=subprocess.check_output(["openssl","genpkey","-algorithm","X25519"])
+          public=subprocess.check_output(["openssl","pkey","-pubout","-outform","DER"],input=secret)[-32:]
+          capability=base64.urlsafe_b64encode(public).decode()
+          params={"token":capability,"aud":audience}
+          redirect=origin+"/?"+u.urlencode(params)
+          url=origin+"/cdn-cgi/access/cli?"+u.urlencode(dict(params,redirect_url=redirect,send_org_token="true",edge_token_transfer="true"))
+          class NoRedirect(q.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):return None
+          opener=q.build_opener(q.HTTPCookieProcessor(http.cookiejar.CookieJar()),NoRedirect())
+          ua="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+          def get(url,accept,timeout=20,header=None):
+              try:return opener.open(q.Request(url,headers={"User-Agent":ua,"Accept":accept,**(header or {})}),timeout=timeout)
+              except e.HTTPError as ex:return ex
+          reached=False
+          for i in range(8):
+              host=u.urlparse(url).hostname
+              assert host in ["app.irin.im",u.urlparse(issuer).hostname], "Unexpected login domain"
+              with get(url,"text/html,application/xhtml+xml") as res:
+                  body=res.read(1000000).decode("utf-8","replace")
+                  print("Access CLI browser:",res.code,host,u.urlparse(url).path)
+                  nxt=res.headers.get("Location")
+                  if nxt:
+                      url=u.urljoin(url,nxt);continue
+                  assert res.code==200 and "sign in" in body.lower() and "connection request has expired" not in body.lower()
+                  reached=True;break
+          assert reached,"Could not reach ordinary Access sign-in page"
+          # A fresh unauthenticated API request must be rejected.
+          with get(origin+"/api/v1/session","application/json",header={"CF-Access-Token":"invalid-test-token"}) as res:
+              assert res.code in (302,401,403), "Authentication boundary not enforced"
+              print("Invalid application credential rejected:",res.code)
+          # An unauthenticated transfer must not yield a credential.
+          relay="https://login.cloudflareaccess.org/transfer/"+u.quote(capability,safe="")
           try:
-            with urllib.request.urlopen(req,timeout=25) as res: reply=json.load(res)
-          except urllib.error.HTTPError as ex:
-            msg=json.loads(ex.read())
-            print("OAuth registration rejected:",msg.get("error"),msg.get("error_description"))
-            raise SystemExit(1)
-          assert isinstance(reply.get("client_id"),str) and reply["client_id"]
-          assert not reply.get("client_secret"),"Expected a public client without a client secret"
-          json.dump({"client_id": reply["client_id"]},open(sys.argv[2],"w"))
-          print("OAuth public client registration succeeded.")
-          for key in ["device_authorization_endpoint","token_endpoint"]:
-            assert urllib.parse.urlparse(m[key]).hostname==urllib.parse.urlparse(m["issuer"]).hostname
-          def form(url, params):
-            req=urllib.request.Request(url,data=urllib.parse.urlencode(params).encode(),headers={"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"})
-            with urllib.request.urlopen(req,timeout=25) as res: return json.load(res)
-          try:
-            d=form(m["device_authorization_endpoint"],{"client_id": reply["client_id"],"resource":origin})
-          except urllib.error.HTTPError as ex:
-            msg=json.loads(ex.read())
-            print("Device authorization rejected:",msg.get("error"),msg.get("error_description"))
-            raise SystemExit(1)
-          assert d.get("device_code") and d.get("user_code") and d.get("expires_in")
-          assert urllib.parse.urlparse(d.get("verification_uri_complete") or d["verification_uri"]).hostname==urllib.parse.urlparse(m["issuer"]).hostname
-          print("Cloudflare device authorization initiation succeeded.")
-          time.sleep(max(5,d.get("interval",5)))
-          try:
-            form(m["token_endpoint"],{"client_id":reply["client_id"],"grant_type":"urn:ietf:params:oauth:grant-type:device_code","device_code":d["device_code"]})
-            raise SystemExit("Unexpected token without approval")
-          except urllib.error.HTTPError as ex:
-            assert json.loads(ex.read()).get("error")=="authorization_pending"
-            print("Cloudflare correctly requires authorization before issuing a token.")
+              with get(relay,"application/octet-stream",6,{"User-Agent":"Irin-Android/2.0.2"}) as res:
+                  assert res.code!=200 or not res.read(1),"Unexpected credential before user authorization"
+                  print("Transfer awaits browser approval:",res.code)
+          except (TimeoutError, OSError):
+              print("Transfer long-poll awaits approval (no credential returned).")
           PY
-          echo "IRIN_OAUTH_CLIENT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["client_id"])' "$RUNNER_TEMP/client.json")" >> "$GITHUB_ENV"
+          echo "IRIN_ACCESS_AUD=$IRIN_ACCESS_AUD" >> "$GITHUB_ENV"
+          echo "IRIN_ACCESS_ISSUER=$IRIN_ACCESS_ISSUER" >> "$GITHUB_ENV"
       - name: Prepare ARM64 NDK
         shell: bash
         run: |
@@ -76,30 +93,30 @@ jobs:
           fi
       - name: Compile native UI
         working-directory: android-native
-        run: gradle --no-daemon :app:assembleRelease -PirinOrigin=https://app.irin.im -PirinOauthClient="$IRIN_OAUTH_CLIENT"
+        run: gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease -PirinOrigin=https://app.irin.im -PirinAccessAudience="$IRIN_ACCESS_AUD" -PirinAccessIssuer="$IRIN_ACCESS_ISSUER"
       - name: Prepare unsigned APK and Android signing tools
         run: |
           set -euo pipefail
           mkdir -p native-build
-          cp android-native/app/build/outputs/apk/release/app-release-unsigned.apk native-build/Irin-2.0.1-unsigned.apk
+          cp android-native/app/build/outputs/apk/release/app-release-unsigned.apk native-build/Irin-2.0.2-unsigned.apk
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" native-build/apksigner.jar
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging native-build/Irin-2.0.1-unsigned.apk > native-build/package-info.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging native-build/Irin-2.0.2-unsigned.apk > native-build/package-info.txt
           grep -E "package: name=|minSdkVersion|targetSdkVersion|launchable-activity|native-code" native-build/package-info.txt
           grep -Fx "minSdkVersion:'34'" native-build/package-info.txt
           grep -Fx "native-code: 'arm64-v8a'" native-build/package-info.txt
           python3 - <<'PY'
           import zipfile, struct
-          with zipfile.ZipFile("native-build/Irin-2.0.1-unsigned.apk") as z:
+          with zipfile.ZipFile("native-build/Irin-2.0.2-unsigned.apk") as z:
             names=[n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
             assert names==["lib/arm64-v8a/libirin_runtime.so"],names
             elf=z.read(names[0])
             assert elf[:4]==b"\x7fELF" and elf[4]==2 and struct.unpack_from("<H",elf,18)[0]==183
           PY
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 native-build/Irin-2.0.1-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 native-build/Irin-2.0.2-unsigned.apk
           (cd native-build && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: Irin-Native-Unsigned-2.0.1
+          name: Irin-Native-Unsigned-2.0.2
           path: native-build/*
           retention-days: 7
           if-no-files-found: error

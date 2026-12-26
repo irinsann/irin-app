@@ -57,26 +57,27 @@ public final class MainActivity extends Activity {
  void more(){ArrayList<String> labels=new ArrayList<>(Arrays.asList(TITLES));labels.add("退出登录");new AlertDialog.Builder(this).setTitle("应用").setItems(labels.toArray(new String[0]),(d,n)->{if(n==KEYS.length)confirm("退出登录？",()->run(()->{api.logout();return true;},x->loginPage()));else navigate(KEYS[n]);}).show();}
  void navigate(String key){if(!api.loggedIn()){loginPage();return;}if("share".equals(key)){sharePage();return;}current=key;int index=Arrays.asList(KEYS).indexOf(key);page(index<0?"Apps":TITLES[index]);if(index<0){home();return;}modules.show(key);}
  void home(){for(int i=0;i<KEYS.length;i+=2){LinearLayout r=row();for(int j=i;j<Math.min(i+2,KEYS.length);j++){final String key=KEYS[j];LinearLayout tile=col();tile.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);tile.setPadding(dp(18),dp(16),dp(18),dp(16));tap(tile,surface,19,true);TextView icon=text(MARKS[j],26,accent,true);tile.addView(icon);gap(tile,9);tile.addView(text(TITLES[j],19,ink,true));tile.setMinimumHeight(dp(116));tile.setOnClickListener(v->navigate(key));tile.setFocusable(true);weight(r,tile);if(j==i)hgap(r,10);}body.addView(r);gap(body,10);}if(!inbox.items().isEmpty())action(body,"继续上传 "+inbox.items().size()+" 个文件",true,this::sharePage);}
- private java.util.concurrent.atomic.AtomicBoolean deviceCancel;
- private AlertDialog deviceDialog;
+ private java.util.concurrent.atomic.AtomicBoolean loginCancel;
+ private AlertDialog loginDialog;
  private boolean loginStarting;
- void openBrowser(String url){Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));startActivity(i);}
- void loginPage(){current="home";page("Irin");LinearLayout c=card(body);gap(c,15);heading(c,"登录工作台");line(c,"使用现有 Cloudflare Access 账号授权。",15,false);gap(c,12);action(c,"验证码登录",true,this::deviceLogin);action(c,"使用浏览器登录",false,()->{if(loginStarting||deviceDialog!=null)return;loginStarting=true;run(api::authorize,url->{loginStarting=false;openBrowser(url);toast("完成浏览器授权后将返回 Irin");},()->loginStarting=false);});if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
- void deviceLogin(){
-  if(loginStarting||deviceDialog!=null)return;loginStarting=true;
-  run(api::beginDevice,d->{
-   loginStarting=false;java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean(false);deviceCancel=cancel;
-   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("在浏览器中授权").setMessage("请确认浏览器显示的验证码与下方一致：\n\n"+d.userCode+"\n\n授权成功后返回 Irin。").setPositiveButton("打开授权网页",null).setNegativeButton("取消",(x,n)->cancel.set(true)).create();
-   deviceDialog=dialog;dialog.setOnCancelListener(x->cancel.set(true));dialog.setOnDismissListener(x->{cancel.set(true);if(deviceDialog==dialog){deviceDialog=null;deviceCancel=null;}});dialog.show();
-   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{openBrowser(d.verification);}catch(Exception e){alert("无法打开浏览器",message(e));}});
+ void openBrowser(String url){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
+ void loginPage(){current="home";page("Irin");LinearLayout c=card(body);gap(c,15);heading(c,"登录工作台");line(c,"使用 Cloudflare Access 账号登录。",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
+ void accessLogin(){
+  if(loginStarting||loginDialog!=null)return;loginStarting=true;
+  run(api::beginAccess,d->{
+   loginStarting=false;java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean(false);loginCancel=cancel;
+   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("正在等待安全登录").setMessage("在浏览器中使用原有账号完成验证，成功后返回 Irin。").setPositiveButton("打开登录网页",null).setNegativeButton("取消",(x,n)->cancel.set(true)).create();
+   loginDialog=dialog;dialog.setOnCancelListener(x->cancel.set(true));dialog.setOnDismissListener(x->{cancel.set(true);if(loginDialog==dialog){loginDialog=null;loginCancel=null;}});dialog.show();
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{openBrowser(d.browserUrl);}catch(Exception e){alert("无法打开浏览器",message(e));}});
+   try{openBrowser(d.browserUrl);}catch(Exception e){toast("请点打开登录网页");}
    pool.execute(()->{try{
-    boolean ok=api.pollDevice(d,cancel);
-    handler.post(()->{if(isDestroyed()||cancel.get()||deviceDialog!=dialog)return;dialog.dismiss();if(ok){toast("登录成功");if(!inbox.items().isEmpty())sharePage();else navigate("home");}});
-   }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||deviceDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
+    boolean ok=api.pollAccess(d,cancel);
+    handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();if(ok){toast("登录成功");if(!inbox.items().isEmpty())sharePage();else navigate("home");}});
+   }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
   },()->loginStarting=false);
  }
- @Override protected void onDestroy(){if(deviceCancel!=null)deviceCancel.set(true);pool.shutdownNow();super.onDestroy();}
- void handle(Intent intent){if(intent==null)return;String action=intent.getAction();Uri u=intent.getData();if(Intent.ACTION_VIEW.equals(action)&&u!=null&&u.toString().startsWith(Api.CALLBACK+"?")){if(deviceDialog!=null)deviceDialog.dismiss();setIntent(new Intent(this,MainActivity.class));run(()->{api.finish(u);return api.get("/session");},d->{toast("登录成功");if(!inbox.items().isEmpty())sharePage();else navigate("home");});return;}
+ @Override protected void onDestroy(){if(loginCancel!=null)loginCancel.set(true);pool.shutdownNow();super.onDestroy();}
+ void handle(Intent intent){if(intent==null)return;String action=intent.getAction();
   if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> all=new ArrayList<>();if(Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> many=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(many!=null)all.addAll(many);}else{Uri one=intent.getParcelableExtra(Intent.EXTRA_STREAM);if(one!=null)all.add(one);}ClipData clip=intent.getClipData();if(clip!=null)for(int j=0;j<clip.getItemCount();j++){Uri uri=clip.getItemAt(j).getUri();if(uri!=null&&!all.contains(uri))all.add(uri);}String t=intent.getStringExtra(Intent.EXTRA_TEXT);setIntent(new Intent(this,MainActivity.class));stage(all,t);}
  }
  void stage(List<Uri> uris,String txt){if(staging||uploading){toast("请先完成当前上传");return;}if(uris.isEmpty()&&(txt==null||txt.isEmpty())){toast("未收到可上传文件");return;}staging=true;sharePage();run(()->{ArrayList<String> errors=new ArrayList<>();if(uris.isEmpty()){try{inbox.stageText(txt,this::progress);}catch(Exception e){errors.add(message(e));}}else for(Uri u:uris){try{inbox.stage(u,this::progress);}catch(Exception e){errors.add(message(e));}}return errors;},errors->{staging=false;sharePage();if(!errors.isEmpty())alert("部分文件未读取",String.join("\n",errors));},()->{staging=false;sharePage();});}

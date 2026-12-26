@@ -12,16 +12,24 @@ android {
         minSdk 34
         ndk { abiFilters "arm64-v8a" }
         targetSdk 35
-        versionCode 3
-        versionName '2.0.1'
-        manifestPlaceholders = [irinHost: parsed.host]
-        def publicClient = providers.gradleProperty('irinOauthClient').orElse('').get()
-        if (!publicClient.matches('[A-Za-z0-9._~:-]*')) throw new GradleException('Invalid public OAuth client id')
-        buildConfigField 'String', 'OAUTH_CLIENT_ID', '"' + publicClient + '"'
+        versionCode 4
+        versionName '2.0.2'
+        def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
+        def accessIssuer = providers.gradleProperty('irinAccessIssuer').orElse('').get()
+        if (!accessAudience.matches('[a-fA-F0-9]{64}')) throw new GradleException('Cloudflare Access application audience required')
+        if (!accessIssuer.matches('https://[a-zA-Z0-9-]+[.]cloudflareaccess[.]com')) throw new GradleException('Cloudflare Access issuer required')
+        buildConfigField 'String', 'ACCESS_AUDIENCE', '"' + accessAudience.toLowerCase(java.util.Locale.ROOT) + '"'
+        buildConfigField 'String', 'ACCESS_ISSUER', '"' + accessIssuer + '"'
         buildConfigField 'String', 'IRIN_ORIGIN', '"https://' + parsed.host + '"'
     }
+    packaging { resources { excludes += ['META-INF/versions/**/module-info.class', 'META-INF/INDEX.LIST'] } }
     buildFeatures { buildConfig true }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'org.bouncycastle:bcprov-jdk15to18:1.83'
+    testImplementation 'junit:junit:4.13.2'
+}
+

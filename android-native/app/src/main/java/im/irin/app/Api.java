@@ -18,121 +18,97 @@ import javax.crypto.spec.GCMParameterSpec;
 import java.nio.charset.StandardCharsets;
 
 final class Api {
- static final String ORIGIN=BuildConfig.IRIN_ORIGIN, CALLBACK=ORIGIN+"/oauth/native-callback";
+ static final String ORIGIN=BuildConfig.IRIN_ORIGIN, ACCESS_AUD=BuildConfig.ACCESS_AUDIENCE, ACCESS_ISSUER=BuildConfig.ACCESS_ISSUER;
  static final MediaType JSON=MediaType.parse("application/json; charset=utf-8"), BIN=MediaType.parse("application/octet-stream");
  final OkHttpClient http=new OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(100,TimeUnit.SECONDS).writeTimeout(180,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
  final Vault vault;
- volatile JSONObject token; JSONObject pending;
- private JSONObject metadata;
- Api(Context c){vault=new Vault(c);token=vault.get("token");pending=vault.get("pending");}
+ volatile JSONObject token;
+ final OkHttpClient relayHttp=http.newBuilder().callTimeout(70,TimeUnit.SECONDS).readTimeout(65,TimeUnit.SECONDS).build();
+ Api(Context c){vault=new Vault(c);token=vault.get("access_session_v3");vault.delete("token");vault.delete("pending");vault.delete("client");}
  static JSONObject obj(Object... a){JSONObject o=new JSONObject();try{for(int i=0;i<a.length;i+=2)o.put((String)a[i],a[i+1]==null?JSONObject.NULL:a[i+1]);}catch(JSONException e){throw new IllegalArgumentException(e);}return o;}
  static JSONArray array(JSONObject o,String k){JSONArray a=o.optJSONArray(k);return a==null?new JSONArray():a;}
  static JSONObject item(JSONObject o,String k){JSONObject a=o.optJSONObject(k);return a==null?new JSONObject():a;}
  static String str(JSONObject o,String k){return o.isNull(k)?"":o.optString(k,"");}
  static String path(String s){return Uri.encode(s);}
- static String random(){byte[] b=new byte[32];new SecureRandom().nextBytes(b);return Base64.encodeToString(b,Base64.URL_SAFE|Base64.NO_PADDING|Base64.NO_WRAP);}
- static String hash(String s)throws Exception{return Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.US_ASCII)),Base64.URL_SAFE|Base64.NO_PADDING|Base64.NO_WRAP);}
- static class Failure extends IOException{final int status;final String oauthError;Failure(int s,String m){this(s,m,"");}Failure(int s,String m,String code){super(m);status=s;oauthError=code;}}
- boolean loggedIn(){return token!=null&&!str(token,"access_token").isEmpty();}
- synchronized void clear(){token=null;pending=null;vault.delete("token");vault.delete("pending");}
+ static class Failure extends IOException{final int status;Failure(int s,String m){super(m);status=s;}}
+ boolean loggedIn(){JSONObject t=token;return t!=null&&!str(t,"access_token").isEmpty()&&t.optLong("expires_at")>System.currentTimeMillis();}
+ synchronized void clear(){token=null;vault.delete("access_session_v3");}
  private JSONObject raw(Request r)throws Exception {
   try(Response res=http.newCall(r).execute()){
    String body=res.body()==null?"":res.body().string(); JSONObject o;
-   try{o=new JSONObject(body);}catch(Exception e){throw new Failure(res.code(),res.code()==401||res.code()==302?"请先登录":"服务器返回异常 ("+res.code()+")");}
-   if(!res.isSuccessful()){JSONObject err=o.optJSONObject("error");String msg=err==null?o.optString("error_description",str(o,"error")):str(err,"message");throw new Failure(res.code(),msg.isEmpty()?"请求失败 ("+res.code()+")":msg,err==null?str(o,"error"):"");}
+   try{o=new JSONObject(body);}catch(Exception e){throw new Failure(res.code()==302?401:res.code(),res.code()==401||res.code()==302?"请先登录":"服务器返回异常 ("+res.code()+")");}
+   if(!res.isSuccessful()){JSONObject err=o.optJSONObject("error");String msg=err==null?o.optString("error_description",str(o,"error")):str(err,"message");throw new Failure(res.code()==302?401:res.code(),msg.isEmpty()?"请求失败 ("+res.code()+")":msg);}
    return o;
   }
  }
- private JSONObject discover()throws Exception{
-  if(metadata!=null)return metadata;
-  JSONObject m=raw(new Request.Builder().url(ORIGIN+"/.well-known/oauth-authorization-server").header("Accept","application/json").build());
-  URI issuer=URI.create(str(m,"issuer"));if(!"https".equals(issuer.getScheme())||issuer.getHost()==null||!issuer.getHost().endsWith(".cloudflareaccess.com")||issuer.getUserInfo()!=null||issuer.getPort()!=-1)throw new IOException("OAuth 签发方不可信");
-  for(String key:new String[]{"authorization_endpoint","token_endpoint","registration_endpoint","revocation_endpoint","device_authorization_endpoint"}){
-   URI u=URI.create(str(m,key));if(!"https".equals(u.getScheme())||!issuer.getHost().equals(u.getHost())||u.getUserInfo()!=null||u.getPort()!=-1)throw new IOException("OAuth 端点不可信");
-  }
-  metadata=m;return m;
- }
- private synchronized String clientId()throws Exception{
-  JSONObject m=discover();
-  JSONObject reg=vault.get("client");String client=!BuildConfig.OAUTH_CLIENT_ID.isEmpty()?BuildConfig.OAUTH_CLIENT_ID:(reg==null?"":str(reg,"client_id"));
-  if(client.isEmpty()){
-   JSONObject payload=obj("client_name","Irin Android","redirect_uris",new JSONArray().put(CALLBACK),"grant_types",new JSONArray().put("authorization_code").put("refresh_token").put(DEVICE_GRANT),"response_types",new JSONArray().put("code"),"token_endpoint_auth_method","none");
-   HttpUrl url=HttpUrl.get(str(m,"registration_endpoint")).newBuilder().addQueryParameter("resource",ORIGIN).build();
-   JSONObject registration=raw(new Request.Builder().url(url).post(RequestBody.create(payload.toString(),JSON)).header("Accept","application/json").build());
-   client=str(registration,"client_id");if(client.isEmpty())throw new IOException("OAuth 客户端注册失败");
-   vault.put("client",obj("client_id",client));
-  }
-  return client;
- }
- synchronized String authorize()throws Exception{
-  JSONObject m=discover();String client=clientId();
-  String verifier=random(),state=random();pending=obj("verifier",verifier,"state",state,"client_id",client,"created",System.currentTimeMillis());vault.put("pending",pending);
-  return HttpUrl.get(str(m,"authorization_endpoint")).newBuilder().addQueryParameter("response_type","code").addQueryParameter("client_id",client).addQueryParameter("redirect_uri",CALLBACK).addQueryParameter("resource",ORIGIN).addQueryParameter("code_challenge",hash(verifier)).addQueryParameter("code_challenge_method","S256").addQueryParameter("state",state).build().toString();
- }
- static final String DEVICE_GRANT="urn:ietf:params:oauth:grant-type:device_code";
- static final class DeviceLogin{
-  final String client,deviceCode,userCode,verification,tokenEndpoint;final long expires;int interval;
-  DeviceLogin(String client,String tokenEndpoint,JSONObject o)throws Exception{
-   this.client=client;this.tokenEndpoint=tokenEndpoint;
-   deviceCode=str(o,"device_code");userCode=str(o,"user_code");
-   String uri=str(o,"verification_uri_complete");verification=uri.isEmpty()?str(o,"verification_uri"):uri;
-   URI u=URI.create(verification), issuer=URI.create(tokenEndpoint);
-   if(deviceCode.isEmpty()||userCode.isEmpty()||!"https".equals(u.getScheme())||!issuer.getHost().equals(u.getHost())||u.getUserInfo()!=null||u.getPort()!=-1)throw new IOException("无效的验证码登录响应");
-   interval=Math.max(5,o.optInt("interval",5));expires=android.os.SystemClock.elapsedRealtime()+1000L*Math.min(1800,Math.max(1,o.optLong("expires_in",300)));
+ /** Standard Access CLI browser login (no Managed OAuth grant or callback). */
+ static final class AccessLogin {
+  final AccessBox box=new AccessBox();
+  final String browserUrl,relayUrl;
+  final long expires=android.os.SystemClock.elapsedRealtime()+600000L;
+  AccessLogin() {
+   String capability=box.capability();
+   HttpUrl redirect=HttpUrl.get(ORIGIN).newBuilder().addQueryParameter("token",capability).addQueryParameter("aud",ACCESS_AUD).build();
+   browserUrl=HttpUrl.get(ORIGIN+"/cdn-cgi/access/cli").newBuilder().addQueryParameter("token",capability).addQueryParameter("aud",ACCESS_AUD).addQueryParameter("redirect_url",redirect.toString()).addQueryParameter("send_org_token","true").addQueryParameter("edge_token_transfer","true").build().toString();
+   relayUrl=HttpUrl.get("https://login.cloudflareaccess.org/transfer/").newBuilder().addPathSegment(capability).build().toString();
   }
  }
- synchronized DeviceLogin beginDevice()throws Exception{
-  JSONObject m=discover();String client=clientId();
-  JSONObject o=raw(new Request.Builder().url(str(m,"device_authorization_endpoint")).post(new FormBody.Builder().add("client_id",client).add("resource",ORIGIN).build()).build());
-  return new DeviceLogin(client,str(m,"token_endpoint"),o);
+ AccessLogin beginAccess(){return new AccessLogin();}
+ private long tokenExpiry(String jwt)throws Exception{
+  String[] seg=jwt.split("\\.",-1);
+  if(seg.length!=3||seg[0].isEmpty()||seg[1].isEmpty()||seg[2].isEmpty()||jwt.length()>32768)throw new IOException("Access 返回无效凭据");
+  JSONObject header=new JSONObject(new String(java.util.Base64.getUrlDecoder().decode(seg[0]),StandardCharsets.UTF_8));
+  JSONObject claims=new JSONObject(new String(java.util.Base64.getUrlDecoder().decode(seg[1]),StandardCharsets.UTF_8));
+  if(!"RS256".equals(str(header,"alg"))||!ACCESS_ISSUER.equals(str(claims,"iss")))throw new IOException("Access 签发方不匹配");
+  boolean aud=ACCESS_AUD.equals(str(claims,"aud"));JSONArray arr=claims.optJSONArray("aud");
+  if(arr!=null)for(int i=0;i<arr.length();i++)aud|=ACCESS_AUD.equals(arr.optString(i));
+  long seconds=claims.optLong("exp",0);
+  if(!aud||seconds<=System.currentTimeMillis()/1000L||seconds>Long.MAX_VALUE/1000L)throw new IOException("Access 凭据受众错误或已过期");
+  return seconds*1000L;
  }
- boolean pollDevice(DeviceLogin d,java.util.concurrent.atomic.AtomicBoolean cancelled)throws Exception{
-  while(!cancelled.get()&&android.os.SystemClock.elapsedRealtime()<d.expires){
-   Thread.sleep(1000L*d.interval);
-   if(cancelled.get()||android.os.SystemClock.elapsedRealtime()>=d.expires)break;
-   try{
-    JSONObject t=raw(new Request.Builder().url(d.tokenEndpoint).post(new FormBody.Builder().add("client_id",d.client).add("grant_type",DEVICE_GRANT).add("device_code",d.deviceCode).build()).build());
+ boolean pollAccess(AccessLogin login,java.util.concurrent.atomic.AtomicBoolean cancelled)throws Exception{
+  while(!cancelled.get()&&android.os.SystemClock.elapsedRealtime()<login.expires){
+   long began=android.os.SystemClock.elapsedRealtime();
+   try(Response response=relayHttp.newCall(new Request.Builder().url(login.relayUrl).header("User-Agent","Irin-Android/2.0.2").get().build()).execute()){
     if(cancelled.get())return false;
-    synchronized(this){if(cancelled.get())return false;save(t,d.client,"");}
-    try{get("/session");}catch(Exception e){clear();throw e;}
-    return !cancelled.get();
-   }catch(Failure e){
-    if("authorization_pending".equals(e.oauthError))continue;
-    if("slow_down".equals(e.oauthError)){d.interval+=5;continue;}
-    if("access_denied".equals(e.oauthError))throw new IOException("授权已拒绝，请重新登录");
-    if("expired_token".equals(e.oauthError))break;
-    throw e;
+    if(response.code()>=500)throw new IOException("Cloudflare 登录中转暂不可用（"+response.code()+"）");
+    if(response.isRedirect())throw new IOException("Cloudflare 登录中转连接异常");
+    if(response.code()==200&&response.body()!=null){
+     String encrypted=response.body().string().trim();
+     if(!encrypted.isEmpty()){
+      String peer=response.header("service-public-key","");
+      byte[] decoded;
+      try{decoded=login.box.open(java.util.Base64.getDecoder().decode(encrypted),peer);}
+      catch(Exception e){throw new IOException("Cloudflare 加密凭据校验失败");}
+      try{
+       String jwt=str(new JSONObject(new String(decoded,StandardCharsets.UTF_8)),"app_token"); // Never retain org_token.
+       long expires=tokenExpiry(jwt);
+       if(cancelled.get())return false;
+       // Cloudflare Access and the app's own JWT verifier must both accept the
+       // credential. Store it only after the protected session endpoint succeeds.
+       JSONObject session=unwrap(raw(new Request.Builder().url(ORIGIN+"/api/v1/session").header("CF-Access-Token",jwt).header("Accept","application/json").get().build()));
+       if(!session.optBoolean("authenticated"))throw new IOException("Access 账号授权未通过");
+       synchronized(this){if(cancelled.get())return false;JSONObject t=obj("access_token",jwt,"expires_at",expires);vault.put("access_session_v3",t);token=t;}
+       return true;
+      }finally{java.util.Arrays.fill(decoded,(byte)0);}
+     }
+    }
+   }catch(java.io.InterruptedIOException e){
+    if(cancelled.get()||Thread.currentThread().isInterrupted())return false;
    }
+   long pause=Math.max(0,2000L-(android.os.SystemClock.elapsedRealtime()-began));
+   if(pause>0)Thread.sleep(pause);
   }
   if(cancelled.get())return false;
-  throw new IOException("验证码已过期，请重新开始登录");
- }
- synchronized void finish(Uri callback)throws Exception{
-  if(!CALLBACK.equals(callback.buildUpon().clearQuery().fragment(null).build().toString())||pending==null||System.currentTimeMillis()-pending.optLong("created")>900000||!str(pending,"state").equals(callback.getQueryParameter("state")))throw new IOException("登录请求已失效，请重新授权");
-  String code=callback.getQueryParameter("code");if(code==null||code.isEmpty())throw new IOException("授权未完成");
-  JSONObject p=pending;pending=null;vault.delete("pending");
-  JSONObject t=raw(new Request.Builder().url(str(discover(),"token_endpoint")).post(new FormBody.Builder().add("grant_type","authorization_code").add("client_id",str(p,"client_id")).add("code",code).add("redirect_uri",CALLBACK).add("code_verifier",str(p,"verifier")).add("resource",ORIGIN).build()).build());
-  save(t,str(p,"client_id"),"");
- }
- private void save(JSONObject t,String client,String previous)throws Exception{
-  if(str(t,"access_token").isEmpty()||!"bearer".equalsIgnoreCase(t.optString("token_type","Bearer")))throw new IOException("OAuth 返回无效令牌");
-  if(str(t,"refresh_token").isEmpty()&&!previous.isEmpty())t.put("refresh_token",previous);
-  t.put("client_id",client);t.put("expires_at",System.currentTimeMillis()+1000L*Math.max(1,t.optLong("expires_in",900)));
-  token=t;vault.put("token",t);
+  throw new IOException("登录请求已超时，请重新开始登录");
  }
  synchronized String bearer()throws Exception{
-  if(!loggedIn())throw new Failure(401,"请先登录");
-  if(token.optLong("expires_at")>System.currentTimeMillis()+30000)return str(token,"access_token");
-  String refresh=str(token,"refresh_token"),client=str(token,"client_id");
-  if(refresh.isEmpty())throw new Failure(401,"会话已过期，请重新登录");
-  JSONObject t=raw(new Request.Builder().url(str(discover(),"token_endpoint")).post(new FormBody.Builder().add("grant_type","refresh_token").add("client_id",client).add("refresh_token",refresh).add("resource",ORIGIN).build()).build());save(t,client,refresh);return str(token,"access_token");
+  if(!loggedIn())throw new Failure(401,"会话已过期，请重新登录");return str(token,"access_token");
  }
- synchronized void logout(){
-  try{if(token!=null){String rt=str(token,"refresh_token");String value=rt.isEmpty()?str(token,"access_token"):rt;raw(new Request.Builder().url(str(discover(),"revocation_endpoint")).post(new FormBody.Builder().add("client_id",str(token,"client_id")).add("token",value).build()).build());}}catch(Exception ignored){}finally{clear();}
- }
+ synchronized void logout(){clear();}
  Request request(String method,String path,RequestBody body)throws Exception{
   if(!path.startsWith("/")||path.startsWith("//"))throw new IOException("无效接口地址");
-  return new Request.Builder().url(ORIGIN+"/api/v1"+path).header("Authorization","Bearer "+bearer()).header("Accept","application/json").method(method,body).build();
+  return new Request.Builder().url(ORIGIN+"/api/v1"+path).header("CF-Access-Token",bearer()).header("Accept","application/json").method(method,body).build();
  }
  JSONObject call(String method,String path,JSONObject body)throws Exception{
   RequestBody b=body==null?((method.equals("POST")||method.equals("PUT")||method.equals("PATCH"))?RequestBody.create("{}",JSON):null):RequestBody.create(body.toString(),JSON);

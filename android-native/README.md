@@ -2,15 +2,20 @@
 
 The second-generation Android client uses native Android Views for all eight
 modules. It shares the existing versioned REST API and no longer embeds a
-browser to render the application. Browser use is restricted to OAuth sign-in.
+browser to render the application. Browser use is restricted to account sign-in.
 
-The app uses Cloudflare Access Managed OAuth (device authorization grant, authorization code + PKCE, RFC
-8707 resource indicator), HTTPS App Links for a single verified callback,
-Android Keystore-encrypted tokens, refresh grant and revocation. No account
-credentials, Access service secrets or signing keys are included in source or
-in the APK. For a self-hosted instance configure the exact
-`https://<app-host>/oauth/native-callback` redirect URI in dynamic registration
-and enable device authorization in Managed OAuth. Use the public client ID or per-install registration.
+The native client uses the standard Cloudflare Access CLI login protocol, the
+same protocol as `cloudflared access login`, instead of Managed OAuth. It
+creates a fresh ephemeral X25519 key for each attempt, opens the normal
+Access sign-in page, and receives an encrypted application JWT from the
+Cloudflare transfer service. The JWT is only saved after the pinned audience
+and issuer checks and authenticated `/api/v1/session` verification.
+Only the app JWT is stored, encrypted by Android Keystore; the organization
+token is discarded. Requests use the documented `CF-Access-Token` header.
+No account credentials, Access service secrets or signing keys are included.
+No additional public business API or server-side authentication endpoint is
+required. Sign-out removes the local credential. Expired Access sessions use
+normal browser sign-in again.
 
 The Android SEND and SEND_MULTIPLE handlers receive granted content URIs;
 incoming files are staged in the app-private inbox. The user confirms a
@@ -23,7 +28,10 @@ Build with JDK 17, Gradle 8.13, Android SDK 36 and NDK 28.2.13676358. The APK re
 
 ```sh
 cd android-native
-gradle :app:assembleRelease -PirinOrigin=https://app.example.invalid
+gradle :app:testReleaseUnitTest :app:assembleRelease \
+  -PirinOrigin=https://app.example.com \
+  -PirinAccessAudience=<64-hex-character-Access-application-audience> \
+  -PirinAccessIssuer=https://<team-name>.cloudflareaccess.com
 ```
 
 Sign the generated unsigned APK locally using the original Android signer
