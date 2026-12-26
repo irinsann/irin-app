@@ -1,12 +1,12 @@
 // Irin's same-document router. Module DOM and JS state stay in memory for
 // this tab only; API data is never added to the service worker cache.
-const REV='paper14';
+const REV='paper16';
 const titles={home:'Apps',diary:'日迹',ledger:'记账本',pomodoro:'番茄钟',countdown:'倒数日',notes:'记事本',drive:'云盘',pics:'图床',subscriptions:'订阅管理'};
 const primary=new Set(['home','diary','ledger','pomodoro']);
 const navSelector='a.irin-dock-item,a.irin-sheet-link,.irin-mainnav a,a.irin-brand,a.irin-launch-item';
 const initial=document.querySelector('.irin-route-view');
 const template=document.getElementById('irin-home-template');
-const records=new Map(),preparing=new Map(),warmed=new Set();
+const records=new Map(),preparing=new Map();
 const pageLocation=window.location;
 const routeName=path=>{
   if(path==='/')return 'home';
@@ -133,15 +133,16 @@ function loadStyle(name){
     document.head.insertBefore(link,document.querySelector('link[href^="/pics/upload-progress.css"]'));
   });
 }
-async function fragment(name){
-  const response=await fetch('/'+name+'/fragment?v='+REV,{credentials:'same-origin',redirect:'error'});
+async function fragment(name,priority){
+  const response=await fetch('/'+name+'/fragment?v='+REV,{credentials:'same-origin',redirect:'error',priority});
+  if(response.status===409)throw new Error('Release changed');
   if(!response.ok||response.headers.get('X-Irin-Fragment')!==name||!response.headers.get('Content-Type')?.includes('text/html'))throw new Error('Module unavailable');
   const root=document.createElement('div');root.className='irin-route-view';root.dataset.route=name;
   root.innerHTML=await response.text();
   if(root.querySelector('script'))throw new Error('Unexpected module script');
   return root;
 }
-async function prepare(name){
+async function prepare(name,priority='high'){
   if(records.has(name))return records.get(name);
   if(preparing.has(name))return preparing.get(name);
   const job=(async()=>{
@@ -150,10 +151,10 @@ async function prepare(name){
       const r=makeRecord(name,root);records.set(name,r);return r;
     }
     // Code download does not execute any module's business logic.
-    const results=await Promise.allSettled([fragment(name),loadStyle(name),import('/'+name+'/app.js?v='+REV)]);
+    const results=await Promise.allSettled([fragment(name,priority),loadStyle(name),import('/'+name+'/app.js?v='+REV)]);
     if(results.some(x=>x.status==='rejected')){
       if(results[1].status==='fulfilled')results[1].value.remove();
-      throw new Error('Module unavailable');
+      throw results[0].status==='rejected'?results[0].reason:new Error('Module unavailable');
     }
     const [root,style,code]=results.map(x=>x.value);
     const r=makeRecord(name,root,style);r.code=code;records.set(name,r);return r;
@@ -214,7 +215,7 @@ function pending(name){
 }
 async function go(url,{pop=false}={}){
   const name=routeName(url.pathname);if(!name||!sameOrigin(url))return;
-  const request=++serial;
+  const request=++serial,started=performance.now();
   // Preserve a selected note when opening the canonical module link again.
   if(!pop&&name==='notes'&&!url.search&&records.has(name))url=pathURL(records.get(name).url.href);
   if(name===active.name){
@@ -222,17 +223,21 @@ async function go(url,{pop=false}={}){
     if(!pop&&relative(pathURL(pageLocation.href))!==relative(url))history.pushState({irinRoute:name},'',relative(url));
     active.url=url;
     if(changed)active.api?.activate?.({deepChanged:true});
-    navigation(name);return;
+    document.documentElement.dataset.irinRouteState='idle';navigation(name);return;
   }
   pending(name);
+  document.documentElement.dataset.irinRouteState='loading';
+  const loading=setTimeout(()=>{if(request===serial)document.documentElement.dataset.irinRouteState='waiting';},180);
   let next;
-  try{next=await prepare(name);}catch(error){
+  try{next=records.get(name)||await prepare(name);}catch(error){
     if(request!==serial)return;
     navigation(active.name);
     if(pop)history.replaceState({irinRoute:active.name},'',relative(active.url));
-    notify(navigator.onLine?'暂时无法打开页面，请重试。':'当前离线，此页面尚不可用。');return;
-  }
+    document.documentElement.dataset.irinRouteState='idle';
+    notify(error?.message==='Release changed'?'应用已更新，请刷新页面。':navigator.onLine?'暂时无法打开页面，请重试。':'当前离线，此页面尚不可用。');return;
+  }finally{clearTimeout(loading);}
   if(request!==serial)return;
+  document.documentElement.dataset.irinRouteState='idle';
   const previous=active,deepChanged=next.url.search!==url.search;
   previous.scroll=window.scrollY;
   if(previous.root.contains(document.activeElement)||previous.moved.some(x=>x.el.contains(document.activeElement)))document.activeElement.blur();
@@ -247,6 +252,7 @@ async function go(url,{pop=false}={}){
   document.title=next.title;
   if(!pop)history.pushState({irinRoute:name},'',relative(url));
   navigation(name);switchControls(next);
+  document.documentElement.dataset.irinRouteMs=String(Math.round(performance.now()-started));
   window.scrollTo(0,next.scroll);
   try{if(name!=='home')sessionStorage.setItem('irin-last-active-module',canonical(name));}catch{}
   document.dispatchEvent(new CustomEvent('irin:route',{detail:{name}}));
@@ -263,16 +269,15 @@ document.addEventListener('click',event=>{
 window.addEventListener('popstate',()=>{const url=pathURL(pageLocation.href);if(routeName(url.pathname))void go(url,{pop:true});else pageLocation.reload();});
 const economical=()=>navigator.onLine!==false&&!navigator.connection?.saveData&&!['2g','slow-2g'].includes(navigator.connection?.effectiveType);
 function warm(name){
-  if(!name||name==='home'||records.has(name)||warmed.has(name)||!economical())return;
-  warmed.add(name);
-  window.irinPwaReady?.then(registration=>{
-    const worker=navigator.serviceWorker?.controller||registration?.active;
-    worker?.postMessage({type:'IRIN_WARM_ROUTE',module:name,release:REV});
-  }).catch(()=>{});
+  if(!name||name==='home'||records.has(name)||preparing.has(name)||!economical()||document.hidden)return;
+  // Limit speculative work to one module. A real navigation always has priority.
+  if(preparing.size>0)return;
+  void prepare(name,'low').catch(()=>{});
 }
 let intentTimer;
 document.addEventListener('pointerover',event=>{const link=event.target.closest?.(navSelector);if(link){clearTimeout(intentTimer);intentTimer=setTimeout(()=>warm(routeName(new URL(link.href).pathname)),150);}}, {passive:true});
 document.addEventListener('pointerdown',event=>{const link=event.target.closest?.(navSelector);if(link)warm(routeName(new URL(link.href).pathname));},{passive:true});
-function idleWarm(){if(document.hidden)return;let likely='ledger';try{likely=routeName(sessionStorage.getItem('irin-last-active-module')||'/ledger')||'ledger';}catch{}if(likely===active.name)likely=active.name==='diary'?'ledger':'diary';warm(likely);}
-if('requestIdleCallback'in window)requestIdleCallback(idleWarm,{timeout:1500});else setTimeout(idleWarm,1000);
+document.addEventListener('focusin',event=>{const link=event.target.closest?.(navSelector);if(link)warm(routeName(new URL(link.href).pathname));});
+function idleWarm(){if(document.hidden||navigator.deviceMemory&&navigator.deviceMemory<=2)return;let likely='ledger';try{likely=routeName(sessionStorage.getItem('irin-last-active-module')||'/ledger')||'ledger';}catch{}if(likely===active.name)likely=active.name==='diary'?'ledger':'diary';warm(likely);}
+if('requestIdleCallback'in window)requestIdleCallback(idleWarm,{timeout:2500});else setTimeout(idleWarm,1800);
 navigation(active.name);void mount(active);

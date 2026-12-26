@@ -6,6 +6,7 @@ import pomodoro from './pomodoro/worker.js';
 import notes from './notes/worker.js';
 import drive from './drive/worker.js';
 import countdown from './countdown/worker.js';
+import { nativeAPI, failure as apiFailure } from './api/v1.js';
 import { authenticateRequest } from './diary/auth.js';
 
 const MODULES = {
@@ -98,18 +99,20 @@ const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/favicon.svg','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 const THEME_INIT = '<script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script>';
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.example.invalid" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=paper14"><link rel="stylesheet" href="/ui.css?v=paper14"><script defer src="/shared.js?v=paper14"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.example.invalid" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=paper16"><link rel="stylesheet" href="/ui.css?v=paper16"><script defer src="/shared.js?v=paper16"></script>';
 }
-const PROGRAM_REV = 'paper14';
+const PROGRAM_REV = 'paper16';
 async function staticProgram(request,env) {
   const url = new URL(request.url);
-  const response = await env.ASSETS.fetch(request);
   // Release-tagged, allowlisted public source files can be cached privately
   // on the device. HTML, API responses, downloads and user media never enter here.
   const allowed = /^(?:\/(?:shared\.(?:css|js)|ui\.css|router\.js)|\/(?:diary|ledger|subscriptions|pics|pomodoro|notes|drive|countdown)\/(?:app\.js|styles\.css)|\/(?:diary\/markdown|notes\/(?:markdown|storage)|countdown\/dates|pomodoro\/(?:timer-core|tick)|subscriptions\/lib\/dates)\.js)$/.test(url.pathname);
+  if(allowed && url.searchParams.has('v') && url.searchParams.get('v')!==PROGRAM_REV)return new Response('Release changed',{status:409,headers:{'Cache-Control':'no-store','X-Irin-Release':PROGRAM_REV}});
+  const response = await env.ASSETS.fetch(request);
   if (!response.ok || !allowed || url.search !== '?v='+PROGRAM_REV) return response;
   const h=new Headers(response.headers);
   h.set('Cache-Control','private, max-age=604800, immutable');
+  h.set('X-Irin-Release',PROGRAM_REV);
   return new Response(request.method==='HEAD'?null:response.body,{status:response.status,headers:h});
 }
 async function pwaAsset(request,env) {
@@ -140,12 +143,14 @@ body[data-module=home]>.irin-launcher,body[data-module=home]>.irin-route-view>.i
 }
 `;
 function homeMarkup() {
-  const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-foot"><span class="irin-launch-label">${m.title}</span><span class="irin-launch-arrow" aria-hidden="true">›</span></span></a>`).join('');
+  const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-foot"><span class="irin-launch-label">${m.title}</span></span></a>`).join('');
   return `<main class="irin-home irin-launcher"><nav class="irin-launch-panel" aria-label="Apps"><div class="irin-launch-grid">${apps}</div></nav></main>`;
 }
 // All routes share one stable document. Fragments contain only bundled static
 // markup; no database, media, token, or API response is embedded in the shell.
+const markupCache = new Map();
 async function moduleMarkup(request, env, name) {
+  if(markupCache.has(name))return markupCache.get(name);
   const url = new URL(request.url);
   url.pathname = '/' + name + '/app.html'; url.search = '';
   const asset = await env.ASSETS.fetch(new Request(url, {method:'GET'}));
@@ -153,7 +158,8 @@ async function moduleMarkup(request, env, name) {
   const raw = await asset.text();
   const match = raw.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
   if (!match) return null;
-  return match[1].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  const markup=match[1].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  markupCache.set(name,markup);return markup;
 }
 async function spaShell(request, env, name='home') {
   const home=homeMarkup();
@@ -162,12 +168,14 @@ async function spaShell(request, env, name='home') {
   const title=name==='home'?'Apps':MODULES[name].title;
   const style=name==='home'?'':`<link id="irin-module-style" data-route-style="${name}" rel="stylesheet" href="/${name}/styles.css?v=${PROGRAM_REV}"><link rel="modulepreload" href="/${name}/app.js?v=${PROGRAM_REV}">`;
   const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title} · Irin</title>${THEME_INIT}${style}<link rel="stylesheet" href="/pics/upload-progress.css?v=1">${pwaHead()}<style>${HOME_STYLE}.irin-route-view{display:contents}</style><script type="module" src="/router.js?v=${PROGRAM_REV}"></script></head><body data-module="${name}">${navigation(name==='home'?'':name)}<div class="irin-route-view" data-route="${name}">${markup}</div><template id="irin-home-template">${home}</template><noscript>请启用 JavaScript。</noscript></body></html>`;
-  return new Response(request.method==='HEAD'?null:html,{headers:['home','notes','pomodoro','countdown'].includes(name)?PWA_SHELL_HEADER:headers});
+  return new Response(request.method==='HEAD'?null:html,{headers:{...(['home','notes','pomodoro','countdown'].includes(name)?PWA_SHELL_HEADER:headers),'X-Irin-Release':PROGRAM_REV}});
 }
 async function spaFragment(request,env,name){
+  const revision=new URL(request.url).searchParams.get('v');
+  if(revision&&revision!==PROGRAM_REV)return new Response('Release changed',{status:409,headers:{'Cache-Control':'no-store','X-Irin-Release':PROGRAM_REV}});
   const markup=await moduleMarkup(request,env,name);
   if(markup===null)return new Response('Module unavailable',{status:503,headers});
-  return new Response(request.method==='HEAD'?null:markup,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','X-Irin-Fragment':name,'Cache-Control':new URL(request.url).search==='?v='+PROGRAM_REV?'private, max-age=604800, immutable':'private, no-store'}});
+  return new Response(request.method==='HEAD'?null:markup,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','X-Irin-Fragment':name,'X-Irin-Release':PROGRAM_REV,'Cache-Control':new URL(request.url).search==='?v='+PROGRAM_REV?'private, max-age=604800, immutable':'private, no-store'}});
 }
 async function modulePage(request, env, name) {
   const url = new URL(request.url);
@@ -179,8 +187,8 @@ async function modulePage(request, env, name) {
     .replace(/<link\b[^>]*\brel=["'](?:manifest|icon|shortcut icon)["'][^>]*>/gi, '')
     .replace(/<meta\b[^>]*\bname=["'](?:theme-color|mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title)["'][^>]*>/gi, '')
     // A release URL pins only public static program files, never API data.
-    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=paper14'+quote)
-    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=paper14">`)+pwaHead()+'</head>')
+    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=paper16'+quote)
+    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=paper16">`)+pwaHead()+'</head>')
     .replace(/<body([^>]*)>/i, '<body$1 data-module="'+name+'">'+navigation(name));
   return new Response(request.method==='HEAD'?null:html, {headers:(['notes','pomodoro','countdown'].includes(name))?PWA_SHELL_HEADER:headers});
 }
@@ -281,12 +289,15 @@ export default {
       return url.pathname.startsWith('/fonts/') ? songFont(request,ctx) : publicMedia(request,env);
     }
     if (url.hostname !== 'app.example.invalid') return new Response('Not found', {status:404});
+    const versioned=url.pathname==='/api/v1'||url.pathname.startsWith('/api/v1/');
     const auth = await authenticateRequest(request, env);
+    if (!auth.ok&&versioned)return apiFailure(auth.status||401);
     if (!auth.ok) return new Response('Authentication required', {status:auth.status||401,headers:{'Cache-Control':'no-store'}});
     if (!['GET','HEAD','OPTIONS'].includes(request.method)) {
       const origin=request.headers.get('Origin');
-      if ((origin&&origin!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site') return new Response('Forbidden',{status:403});
+      if ((origin&&origin!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site') return versioned?apiFailure(403):new Response('Forbidden',{status:403});
     }
+    if(versioned)return nativeAPI(request,auth,(name,forward)=>MODULES[name].worker.fetch(forward,moduleEnv(env,name),ctx));
     if (url.pathname === '/') return spaShell(request,env);
     if(PWA_ASSETS.has(url.pathname)&&['GET','HEAD'].includes(request.method))return pwaAsset(request,env);
     if (url.pathname === '/shared.css'||url.pathname === '/shared.js'||url.pathname === '/ui.css'||url.pathname === '/router.js') return staticProgram(request,env);

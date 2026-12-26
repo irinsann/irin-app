@@ -1,7 +1,7 @@
 // Irin's only app-wide service worker. Never cache API responses, downloads,
 // user images or private files. Only static resources and verified empty shells.
-const CACHE = 'irin-pwa-shell-20261226-paper14';
-const RELEASE = 'paper14';
+const CACHE = 'irin-pwa-shell-20261227-paper16';
+const RELEASE = 'paper16';
 const SHELLS = new Set(['/', '/notes', '/pomodoro', '/countdown']);
 const MODULES = new Set(['diary','ledger','subscriptions','pics','pomodoro','notes','drive','countdown']);
 const OFFLINE = '/pwa/offline.html';
@@ -9,10 +9,10 @@ const STATIC = new Map([
   [OFFLINE, /text\/html/i], ['/manifest.webmanifest?v=ink1', /(?:application\/manifest\+json|application\/json)/i],
   ['/favicon.svg?v=ink1', /image\/svg\+xml/i], ['/pwa/icon-192.png?v=ink1', /image\/png/i], ['/pwa/icon-512.png?v=ink1', /image\/png/i], ['/pwa/maskable-512.png?v=ink1', /image\/png/i], ['/pwa/apple-touch-icon.png?v=ink1', /image\/png/i],
   ['/pics/upload-progress.js?v=1', /javascript|ecmascript/i], ['/pics/upload-progress.css?v=1', /text\/css/i],
-  ['/router.js?v=paper14', /javascript|ecmascript/i], ['/shared.css?v=paper14', /text\/css/i], ['/ui.css?v=paper14', /text\/css/i], ['/shared.js?v=paper14', /javascript|ecmascript/i],
-  ['/notes/styles.css?v=paper14', /text\/css/i], ['/notes/app.js?v=paper14', /javascript|ecmascript/i], ['/notes/markdown.js?v=paper14', /javascript|ecmascript/i], ['/notes/storage.js?v=paper14', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
-  ['/countdown/styles.css?v=paper14', /text\/css/i], ['/countdown/app.js?v=paper14', /javascript|ecmascript/i], ['/countdown/dates.js?v=paper14', /javascript|ecmascript/i],
-  ['/pomodoro/styles.css?v=paper14', /text\/css/i], ['/pomodoro/app.js?v=paper14', /javascript|ecmascript/i], ['/pomodoro/timer-core.js?v=paper14', /javascript|ecmascript/i], ['/pomodoro/tick.js?v=paper14', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
+  ['/router.js?v=paper16', /javascript|ecmascript/i], ['/shared.css?v=paper16', /text\/css/i], ['/ui.css?v=paper16', /text\/css/i], ['/shared.js?v=paper16', /javascript|ecmascript/i],
+  ['/notes/styles.css?v=paper16', /text\/css/i], ['/notes/app.js?v=paper16', /javascript|ecmascript/i], ['/notes/markdown.js?v=paper16', /javascript|ecmascript/i], ['/notes/storage.js?v=paper16', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
+  ['/countdown/styles.css?v=paper16', /text\/css/i], ['/countdown/app.js?v=paper16', /javascript|ecmascript/i], ['/countdown/dates.js?v=paper16', /javascript|ecmascript/i],
+  ['/pomodoro/styles.css?v=paper16', /text\/css/i], ['/pomodoro/app.js?v=paper16', /javascript|ecmascript/i], ['/pomodoro/timer-core.js?v=paper16', /javascript|ecmascript/i], ['/pomodoro/tick.js?v=paper16', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
 ]);
  // Only tagged, immutable source files are cache-first. Keep the existing
  // offline shells network-first and do not cache any additional HTML.
@@ -64,31 +64,41 @@ function pathForNavigation(path){
 function isValid(response,key){
   if(!response||!response.ok||response.redirected||response.type==='opaque'||response.type==='opaqueredirect')return false;
   const ct=response.headers.get('content-type')||'';
-  if(key.includes('/fragment?'))return ct.includes('text/html')&&response.headers.get('X-Irin-Fragment')===key.split('/')[1];
-  return SHELLS.has(key)?ct.includes('text/html')&&response.headers.get('X-Irin-PWA-Shell')==='1':!!STATIC.get(key)?.test(ct);
+  if(key.includes('/fragment?'))return ct.includes('text/html')&&response.headers.get('X-Irin-Fragment')===key.split('/')[1]&&response.headers.get('X-Irin-Release')===RELEASE;
+  if(key.endsWith('?v='+RELEASE)&&response.headers.get('X-Irin-Release')!==RELEASE)return false;
+  return SHELLS.has(key)?ct.includes('text/html')&&response.headers.get('X-Irin-PWA-Shell')==='1'&&response.headers.get('X-Irin-Release')===RELEASE:!!STATIC.get(key)?.test(ct);
 }
-async function deleteCaches(all=false){await Promise.all((await caches.keys()).filter(k=>isIrinCache(k)&&(all||k!==CACHE)).map(k=>caches.delete(k)));}
-async function precache(missingOnly=false){
-  const cache=await caches.open(CACHE);
-  const keys=[...SHELLS,...PRECACHE];
-  const results=await Promise.allSettled(keys.map(async key=>{
-    if(missingOnly&&await cache.match(key))return;
-    const r=await fetch(key,{credentials:'same-origin',cache:'reload',redirect:'error'});
-    if(!isValid(r,key))throw new Error('Invalid shell/asset: '+key);
-    await cache.put(key,r);
+const CORE=[ '/',OFFLINE,'/manifest.webmanifest?v=ink1','/favicon.svg?v=ink1','/shared.css?v='+RELEASE,'/ui.css?v='+RELEASE,'/shared.js?v='+RELEASE,'/router.js?v='+RELEASE,'/pics/upload-progress.css?v=1'];
+async function deleteCaches(all=false){
+  const names=(await caches.keys()).filter(isIrinCache);
+  const old=names.filter(name=>name.startsWith('irin-pwa-shell-')&&name!==CACHE).sort().reverse();
+  const keep=all?[]:[CACHE,...old.slice(0,1)];
+  await Promise.all(names.filter(k=>!keep.includes(k)).map(k=>caches.delete(k)));
+}
+let filling=null,loggedOut=false;
+async function precache(keys){
+  if(loggedOut)return keys;
+  const cache=await caches.open(CACHE),failed=[];
+  // Bounded network concurrency; reuse fetched immutable resources.
+  for(let i=0;i<keys.length;i+=3)await Promise.all(keys.slice(i,i+3).map(async key=>{
+    try{if(loggedOut)throw new Error('Logged out');if(isValid(await cache.match(key),key))return;
+      const r=await fetch(key,{credentials:'same-origin',redirect:'error',priority:'low'});
+      if(!isValid(r,key))throw new Error('Unavailable');
+      if(loggedOut)throw new Error('Logged out');await cache.put(key,r);
+    }catch{failed.push(key);}
   }));
-  // Installation itself remains available even if a resource is temporarily
-  // unavailable. Missing static assets are retried on the next online launch.
-  return results.flatMap((r,i)=>r.status==='rejected'?[keys[i]]:[]);
+  return failed;
 }
-self.addEventListener('install',event=>event.waitUntil((async()=>{try{await precache();}catch{}await self.skipWaiting();})()));
+self.addEventListener('install',event=>event.waitUntil((async()=>{try{await precache(CORE);}catch{}await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{try{await deleteCaches();}catch{}try{await self.registration.navigationPreload?.enable();}catch{}await self.clients.claim();})()));
 self.addEventListener('message',event=>{
-  if(event.data?.type==='IRIN_LOGOUT')event.waitUntil(deleteCaches(true));
+  if(event.data?.type==='IRIN_LOGOUT'){loggedOut=true;event.waitUntil(deleteCaches(true));}
   if(event.data?.type==='IRIN_WARM_ROUTE'&&event.data.release===RELEASE)event.waitUntil(warmRoute(event.data.module));
-  if(event.data?.type==='IRIN_ENSURE_CACHE')event.waitUntil((async()=>{
-    const cache=await caches.open(CACHE);
-    await precache(true).catch(()=>{});
+  if(event.data?.type==='IRIN_ENSURE_CACHE'&&event.data.release===RELEASE)event.waitUntil((async()=>{
+    loggedOut=false;
+    if(!filling)filling=precache([...new Set([...CORE,...SHELLS,...PRECACHE])]).finally(()=>{filling=null;});
+    const missing=await filling;
+    event.source?.postMessage({type:'IRIN_CACHE_READY',release:RELEASE,ready:missing.length===0});
   })());
 });
 self.addEventListener('notificationclick',event=>{
@@ -117,7 +127,7 @@ self.addEventListener('fetch',event=>{
   const request=event.request,u=new URL(request.url);
   if(request.method!=='GET'||u.origin!==self.location.origin)return;
   if(u.pathname==='/cdn-cgi/access/logout'&&request.mode==='navigate'){
-    event.respondWith((async()=>{await deleteCaches(true);return fetch(request);})());return;
+    event.respondWith((async()=>{loggedOut=true;await deleteCaches(true);return fetch(request);})());return;
   }
   if(request.mode==='navigate'){
     const key=pathForNavigation(u.pathname);
@@ -125,5 +135,9 @@ self.addEventListener('fetch',event=>{
     return;
   }
   const key=u.pathname+u.search;
-  if(STATIC.has(key))event.respondWith(respond(request,key,false));
+  if(STATIC.has(key)){event.respondWith(respond(request,key,false));return;}
+  const oldVersion=u.searchParams.get('v');
+  if(oldVersion&&/^paper[0-9]+$/.test(oldVersion)&&oldVersion!==RELEASE&&CACHE_FIRST.has(u.pathname+'?v='+RELEASE)&&u.search==='?v='+oldVersion){
+    event.respondWith((async()=>{for(const name of (await caches.keys()).filter(n=>n.startsWith('irin-pwa-shell-')&&n.endsWith('-'+oldVersion))){const hit=await (await caches.open(name)).match(key);if(hit&&!hit.redirected&&hit.ok)return hit;}return fetch(request);})());
+  }
 });
