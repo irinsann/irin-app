@@ -60,6 +60,7 @@ jobs:
           badging = (path/'package-info.txt').read_text()
           assert "package: name='im.irin.app'" in badging
           assert "versionName='1.0.0'" in badging
+          assert "sdkVersion:'24'" in badging
           links = [{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"im.irin.app","sha256_cert_fingerprints":[fingerprint]}}]
           (path/'assetlinks.json').write_text(json.dumps(links,indent=2)+'\n')
           print('Public signing fingerprint:', fingerprint)

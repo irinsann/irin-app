@@ -6,7 +6,7 @@ retains its browser authentication/session, PWA cache and upload/download
 behavior. Other origins and unverified browser providers remain visible in a
 browser tab. No account credentials or personal data are bundled.
 
-Package: `im.irin.app`; version: 1.0.0; minimum Android 6 (API 23).
+Package: `im.irin.app`; version: 1.0.0; minimum Android 7 (API 24).
 For the full-screen experience the configured website must publish precisely
 the signed APK's Digital Asset Links statement at `/.well-known/assetlinks.json`.
 Keep other application paths authenticated.

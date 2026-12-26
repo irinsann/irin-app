@@ -14,7 +14,7 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'im.irin.app'
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode providers.gradleProperty('irinVersionCode').orElse('1').get().toInteger()
         versionName providers.gradleProperty('irinVersionName').orElse('1.0.0').get()
