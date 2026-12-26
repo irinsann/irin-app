@@ -1,0 +1,88 @@
+name: Build Irin native Android (unsigned)
+on:
+  push:
+    branches: [android-native]
+    paths: ['android-native/**', '.github/workflows/android-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-read-only: true
+      - name: Validate Cloudflare OAuth discovery and register public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 25 https://app.irin.im/.well-known/oauth-authorization-server -o "$RUNNER_TEMP/metadata.json"
+          python3 - "$RUNNER_TEMP/metadata.json" "$RUNNER_TEMP/client.json" <<'PY'
+          import json, sys, urllib.parse, urllib.request, urllib.error
+          m=json.load(open(sys.argv[1]))
+          assert "S256" in m["code_challenge_methods_supported"]
+          origin="https://app.irin.im"
+          endpoint=m["registration_endpoint"]
+          assert urllib.parse.urlparse(endpoint).hostname.endswith(".cloudflareaccess.com")
+          data={"client_name":"Irin Android Native","redirect_uris":[origin+"/oauth/native-callback"],"grant_types":["authorization_code","refresh_token"],"response_types":["code"],"token_endpoint_auth_method":"none"}
+          req=urllib.request.Request(endpoint+"?"+urllib.parse.urlencode({"resource":origin}),data=json.dumps(data).encode(),headers={"Content-Type":"application/json","Accept":"application/json"})
+          try:
+            with urllib.request.urlopen(req,timeout=25) as res: reply=json.load(res)
+          except urllib.error.HTTPError as ex:
+            msg=json.loads(ex.read())
+            print("OAuth registration rejected:",msg.get("error"),msg.get("error_description"))
+            raise SystemExit(1)
+          assert isinstance(reply.get("client_id"),str) and reply["client_id"]
+          assert not reply.get("client_secret"),"Expected a public client without a client secret"
+          json.dump({"client_id": reply["client_id"]},open(sys.argv[2],"w"))
+          print("OAuth public client registration succeeded.")
+          PY
+          echo "IRIN_OAUTH_CLIENT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["client_id"])' "$RUNNER_TEMP/client.json")" >> "$GITHUB_ENV"
+      - name: Compile native UI
+        working-directory: android-native
+        run: gradle --no-daemon :app:assembleRelease -PirinOrigin=https://app.irin.im -PirinOauthClient="$IRIN_OAUTH_CLIENT"
+      - name: Prepare unsigned APK and Android signing tools
+        run: |
+          set -euo pipefail
+          mkdir -p native-build
+          cp android-native/app/build/outputs/apk/release/app-release-unsigned.apk native-build/Irin-2.0.0-unsigned.apk
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" native-build/apksigner.jar
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging native-build/Irin-2.0.0-unsigned.apk > native-build/package-info.txt
+          grep -E "package: name=|minSdkVersion|targetSdkVersion|launchable-activity" native-build/package-info.txt
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 native-build/Irin-2.0.0-unsigned.apk
+          (cd native-build && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Irin-Native-Unsigned
+          path: native-build/*
+          retention-days: 7
+          if-no-files-found: error
+  local-mac-signer-runtime:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build temporary local ARM64 signing runtime
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          "$JAVA_HOME/bin/jlink" --add-modules java.base,java.logging,java.xml,java.naming,java.management,java.security.jgss,jdk.crypto.ec,jdk.zipfs --strip-debug --no-header-files --no-man-pages --compress=2 --output "$RUNNER_TEMP/irin-jre"
+          "$RUNNER_TEMP/irin-jre/bin/java" -version
+          tar -czf irin-jre-macos-arm64.tar.gz -C "$RUNNER_TEMP" irin-jre
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Irin-Signer-Runtime-Mac-ARM64
+          path: irin-jre-macos-arm64.tar.gz
+          retention-days: 7
+          if-no-files-found: error

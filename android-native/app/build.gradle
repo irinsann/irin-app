@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+def origin = providers.gradleProperty('irinOrigin').orElse('https://app.example.invalid').get()
+def parsed = new URI(origin)
+if (parsed.scheme != 'https' || !parsed.host || parsed.rawUserInfo || parsed.port != -1 || (parsed.path && parsed.path != '/') || parsed.query || parsed.fragment) throw new GradleException('HTTPS origin required')
+android {
+    namespace 'im.irin.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'im.irin.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 2
+        versionName '2.0.0'
+        manifestPlaceholders = [irinHost: parsed.host]
+        def publicClient = providers.gradleProperty('irinOauthClient').orElse('').get()
+        if (!publicClient.matches('[A-Za-z0-9._~:-]*')) throw new GradleException('Invalid public OAuth client id')
+        buildConfigField 'String', 'OAUTH_CLIENT_ID', '"' + publicClient + '"'
+        buildConfigField 'String', 'IRIN_ORIGIN', '"https://' + parsed.host + '"'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }
