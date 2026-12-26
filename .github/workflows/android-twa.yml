@@ -1,0 +1,89 @@
+name: Build Irin Android APK
+on:
+  push:
+    branches: [android-twa]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-twa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      IRIN_ORIGIN: https://app.irin.im
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-read-only: true
+      - name: Generate signing key and encrypted recovery archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/irin-signing" "$GITHUB_WORKSPACE/android-deliverables"
+          password="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/irin-signing/irin.p12"             -storepass "$password" -keypass "$password" -alias irin -keyalg RSA -keysize 3072             -sigalg SHA256withRSA -validity 12000 -dname "CN=Irin Android"
+          printf '%s' "$password" > "$RUNNER_TEMP/irin-signing/password.txt"
+          (cd "$RUNNER_TEMP/irin-signing" && zip -q signing-backup.zip irin.p12 password.txt)
+          openssl smime -encrypt -binary -aes256 -outform DER             -in "$RUNNER_TEMP/irin-signing/signing-backup.zip"             -out "$GITHUB_WORKSPACE/android-deliverables/signing-backup.cms"             "$GITHUB_WORKSPACE/android/ci/recovery-public.pem"
+          echo "IRIN_KEYSTORE=$RUNNER_TEMP/irin-signing/irin.p12" >> "$GITHUB_ENV"
+          echo "IRIN_KEYSTORE_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Assemble signed APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleRelease -PirinOrigin="$IRIN_ORIGIN"
+      - name: Verify APK, signature and create asset links
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android-deliverables
+          cp android/app/build/outputs/apk/release/app-release.apk android-deliverables/Irin-1.0.0.apk
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$build_tools/apksigner" verify --verbose --print-certs android-deliverables/Irin-1.0.0.apk | tee android-deliverables/signature.txt
+          "$build_tools/aapt2" dump badging android-deliverables/Irin-1.0.0.apk | tee android-deliverables/package-info.txt
+          python3 - <<'PY'
+          import json, pathlib, re
+          path = pathlib.Path('android-deliverables')
+          info = (path/'signature.txt').read_text()
+          m = re.search(r'Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})', info)
+          assert m, 'No certificate fingerprint'
+          fingerprint = ':'.join(m.group(1).upper()[i:i+2] for i in range(0,64,2))
+          badging = (path/'package-info.txt').read_text()
+          assert "package: name='im.irin.app'" in badging
+          assert "versionName='1.0.0'" in badging
+          links = [{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"im.irin.app","sha256_cert_fingerprints":[fingerprint]}}]
+          (path/'assetlinks.json').write_text(json.dumps(links,indent=2)+'\n')
+          print('Public signing fingerprint:', fingerprint)
+          PY
+          (cd android-deliverables && sha256sum Irin-1.0.0.apk assetlinks.json > SHA256SUMS)
+      - name: Upload signed APK and verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: Irin-Android-1.0.0
+          path: |
+            android-deliverables/Irin-1.0.0.apk
+            android-deliverables/assetlinks.json
+            android-deliverables/signature.txt
+            android-deliverables/package-info.txt
+            android-deliverables/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload encrypted signing-key recovery
+        uses: actions/upload-artifact@v4
+        with:
+          name: Irin-Android-Signing-Recovery
+          path: android-deliverables/signing-backup.cms
+          if-no-files-found: error
+          retention-days: 30
+      - name: Cleanup ephemeral signing materials
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/irin-signing"

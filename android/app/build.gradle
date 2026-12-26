@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+def origin = providers.gradleProperty('irinOrigin').orElse('https://app.example.invalid').get()
+def parsedOrigin = new URI(origin)
+if (parsedOrigin.scheme != 'https' || !parsedOrigin.host || parsedOrigin.rawUserInfo || parsedOrigin.port != -1 || (parsedOrigin.path && parsedOrigin.path != '/') || parsedOrigin.query || parsedOrigin.fragment) {
+    throw new GradleException('irinOrigin must be an HTTPS origin without a path, credentials or port')
+}
+origin = 'https://' + parsedOrigin.host
+def signingPath = System.getenv('IRIN_KEYSTORE')
+def signingPassword = System.getenv('IRIN_KEYSTORE_PASSWORD')
+android {
+    namespace 'im.irin.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'im.irin.app'
+        minSdk 23
+        targetSdk 35
+        versionCode providers.gradleProperty('irinVersionCode').orElse('1').get().toInteger()
+        versionName providers.gradleProperty('irinVersionName').orElse('1.0.0').get()
+        manifestPlaceholders = [irinHost: parsedOrigin.host]
+        resValue 'string', 'launch_url', origin+'/'
+        resValue 'string', 'asset_statements', '"[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"'+origin+'\\"}}]"'
+    }
+    signingConfigs {
+        if (signingPath && signingPassword) {
+            release {
+                storeFile file(signingPath)
+                storePassword signingPassword
+                keyAlias 'irin'
+                keyPassword signingPassword
+                storeType 'PKCS12'
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingPath && signingPassword) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

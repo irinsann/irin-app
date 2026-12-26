@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Irin</string>
+    <string name="provider_authority" translatable="false">im.irin.app.splash</string>
+    <color name="paper">#F3F2EB</color>
+    <color name="night">#151C17</color>
+    <color name="logo_background">#293A30</color>
+</resources>
