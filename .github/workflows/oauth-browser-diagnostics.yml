@@ -14,18 +14,18 @@ jobs:
       - name: Follow fresh authorization requests without signing in
         run: |
           python3 - <<'PY'
-          import json, urllib.parse as u, urllib.request as q, urllib.error as e, http.cookiejar, secrets, hashlib, base64, re
+          import subprocess, json, urllib.parse as u, urllib.request as q, urllib.error as e, http.cookiejar, secrets, hashlib, base64, re
           origin='https://app.irin.im'
           cb=origin+'/oauth/native-callback'
           ua='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
           def req(url,data=None,typ='application/x-www-form-urlencoded'):
               r=q.Request(url,data=data,headers={'Accept':'application/json','Content-Type':typ})
               with q.urlopen(r,timeout=20) as res:return json.load(res)
-          m=req(origin+'/.well-known/oauth-authorization-server')
+          m=json.loads(subprocess.check_output(['curl','-fsS','--max-time','20',origin+'/.well-known/oauth-authorization-server']))
           try:
-              p=req(origin+'/.well-known/oauth-protected-resource')
+              p=json.loads(subprocess.check_output(['curl','-fsS','--max-time','20',origin+'/.well-known/oauth-protected-resource']))
               print('Protected resource:',p.get('resource'), 'server list matches:',m['issuer'] in p.get('authorization_servers',[]))
-          except e.HTTPError as ex:print('Resource metadata status',ex.code)
+          except subprocess.CalledProcessError:print('Protected resource metadata unavailable')
           class NoRedirect(q.HTTPRedirectHandler):
               def redirect_request(self,*a,**k): return None
           def browse(label,url):
