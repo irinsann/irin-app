@@ -798,3 +798,23 @@ body[data-module=ledger] .ai-entry-meta{line-height:1.4;min-height:17px}
     animation:irin-content-in 160ms ease-out;
   }
 }
+
+/* MPA navigation without an artificial loading screen: browsers supporting
+   same-origin document transitions keep the shared header and floating dock
+   in stable snapshot groups. No outgoing slide or layout movement. */
+@view-transition{navigation:auto}
+.irin-mainbar{view-transition-name:irin-header}
+.irin-mobile-dock{view-transition-name:irin-dock}
+::view-transition-group(root){animation-duration:80ms}
+::view-transition-old(root){animation:irin-route-old 80ms ease-out both}
+::view-transition-new(root){animation:irin-route-new 80ms ease-out both}
+@keyframes irin-route-old{from{opacity:1}to{opacity:0}}
+@keyframes irin-route-new{from{opacity:.9}to{opacity:1}}
+::view-transition-group(irin-header),::view-transition-group(irin-dock){animation:none}
+::view-transition-old(irin-header),::view-transition-old(irin-dock){animation:none;opacity:0}
+::view-transition-new(irin-header),::view-transition-new(irin-dock){animation:none;opacity:1}
+html[data-irin-route-transition] body[data-module] :is(.irin-launcher,.view,.pomo-view,.countdown-main,.notes-shell,.drive-shell,.container,.page){animation:none}
+@media(prefers-reduced-motion:reduce){
+  @view-transition{navigation:none}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}

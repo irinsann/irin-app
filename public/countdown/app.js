@@ -1,4 +1,4 @@
-import {todayDate,eventDays,compareEvents} from './dates.js';
+import {todayDate,eventDays,compareEvents} from './dates.js?v=paper11';
 import {uploadJson,mediaProgress} from '/pics/upload-progress.js?v=1';
 const $=id=>document.getElementById(id);
 const list=$('cd-list'), state=$('cd-state'), dialog=$('cd-dialog'),form=$('cd-form');

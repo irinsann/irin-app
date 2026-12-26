@@ -1,6 +1,6 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 // Frontend SPA for 日迹 (Riji) personal diary
-import { escapeHtml, renderMarkdown } from "./markdown.js";
+import { escapeHtml, renderMarkdown } from "./markdown.js?v=paper11";
 
 const DRAFT_KEY = "riji_draft_v1";
 const DRAFT_LOC_KEY = "riji_draft_loc_v1";
@@ -1615,15 +1615,25 @@ async function init() {
     // Fetch independently where possible; render date-dependent views after /me.
     // The full page is revealed once, never with an empty date or an empty stream.
     const me = loadMe(controller.signal);
-    await Promise.all([
+    // Sidebar extras are not critical to showing the timeline. They still
+    // load immediately, but the calendar/tag/anniversary calls cannot hold
+    // the whole page behind the loading screen.
+    const accessories = Promise.allSettled([
       me.then(() => loadCalendar(controller.signal)),
       loadTags(controller.signal),
       loadOnThisDay(controller.signal, me),
+    ]);
+    await Promise.all([
+      me,
       loadEntries(false, { signal: controller.signal, after: me, throwOnError: true }),
     ]);
     boot.hidden = true;
     delete shell.dataset.boot;
     if ($("composer-input").value) autoResizeTextarea($("composer-input"));
+    const extras = await accessories;
+    if (extras.some(result => result.status === "rejected") && !document.prerendering) {
+      showToast("部分日历或标签信息暂未载入，记录仍可正常使用。");
+    }
   } catch (err) {
     controller.abort();
     shell.dataset.boot = "error";

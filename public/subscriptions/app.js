@@ -11,7 +11,7 @@ import {
   isValidDate,
   monthlyCost,
   dailyCost,
-} from './lib/dates.js';
+} from './lib/dates.js?v=paper11';
 
 const PERIOD_LABELS = {
   day: '按天',

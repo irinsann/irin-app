@@ -96,16 +96,17 @@ function navigation(active = '') {
 }
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/favicon.svg','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
+const THEME_INIT = '<script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script>';
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.example.invalid" crossorigin="anonymous"><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"><link rel="stylesheet" href="/shared.css?v=paper9"><link rel="stylesheet" href="/ui.css?v=paper9"><script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script><script defer src="/shared.js?v=paper9"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.example.invalid" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=paper11"><link rel="stylesheet" href="/ui.css?v=paper11"><script defer src="/shared.js?v=paper11"></script>';
 }
-const PROGRAM_REV = 'paper9';
+const PROGRAM_REV = 'paper11';
 async function staticProgram(request,env) {
   const url = new URL(request.url);
   const response = await env.ASSETS.fetch(request);
   // Release-tagged, allowlisted public source files can be cached privately
   // on the device. HTML, API responses, downloads and user media never enter here.
-  const allowed = /^(?:\/(?:shared\.(?:css|js)|ui\.css)|\/(?:diary|ledger|subscriptions|pics|pomodoro|notes|drive|countdown)\/(?:app\.js|styles\.css))$/.test(url.pathname);
+  const allowed = /^(?:\/(?:shared\.(?:css|js)|ui\.css)|\/(?:diary|ledger|subscriptions|pics|pomodoro|notes|drive|countdown)\/(?:app\.js|styles\.css)|\/(?:diary\/markdown|notes\/(?:markdown|storage)|countdown\/dates|pomodoro\/(?:timer-core|tick)|subscriptions\/lib\/dates)\.js)$/.test(url.pathname);
   if (!response.ok || !allowed || url.search !== '?v='+PROGRAM_REV) return response;
   const h=new Headers(response.headers);
   h.set('Cache-Control','private, max-age=604800, immutable');
@@ -140,7 +141,7 @@ body[data-module=home]>.irin-launcher{flex:1;min-height:0;overflow-y:auto;overfl
 `;
 function dashboard() {
   const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-foot"><span class="irin-launch-label">${m.title}</span><span class="irin-launch-arrow" aria-hidden="true">›</span></span></a>`).join('');
-  return new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Apps · Irin</title>${pwaHead()}<style>${HOME_STYLE}</style></head><body data-module="home">${navigation()}<main class="irin-home irin-launcher"><nav class="irin-launch-panel" aria-label="Apps"><div class="irin-launch-grid">${apps}</div></nav></main></body></html>`, {headers:PWA_SHELL_HEADER});
+  return new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Apps · Irin</title>${THEME_INIT}${pwaHead()}<style>${HOME_STYLE}</style></head><body data-module="home">${navigation()}<main class="irin-home irin-launcher"><nav class="irin-launch-panel" aria-label="Apps"><div class="irin-launch-grid">${apps}</div></nav></main></body></html>`, {headers:PWA_SHELL_HEADER});
 }
 async function modulePage(request, env, name) {
   const url = new URL(request.url);
@@ -148,11 +149,12 @@ async function modulePage(request, env, name) {
   const asset = await env.ASSETS.fetch(new Request(url, {method:'GET'}));
   if (!asset.ok) return asset;
   const html = (await asset.text())
+    .replace(/<head([^>]*)>/i, '<head$1>'+THEME_INIT)
     .replace(/<link\b[^>]*\brel=["'](?:manifest|icon|shortcut icon)["'][^>]*>/gi, '')
     .replace(/<meta\b[^>]*\bname=["'](?:theme-color|mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title)["'][^>]*>/gi, '')
     // A release URL pins only public static program files, never API data.
-    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=paper9'+quote)
-    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=paper9">`)+pwaHead()+'</head>')
+    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=paper11'+quote)
+    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=paper11">`)+pwaHead()+'</head>')
     .replace(/<body([^>]*)>/i, '<body$1 data-module="'+name+'">'+navigation(name));
   return new Response(request.method==='HEAD'?null:html, {headers:(['notes','pomodoro','countdown'].includes(name))?PWA_SHELL_HEADER:headers});
 }

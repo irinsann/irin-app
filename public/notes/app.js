@@ -1,6 +1,6 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
-import {renderMarkdown} from './markdown.js';
-import * as db from './storage.js';
+import {renderMarkdown} from './markdown.js?v=paper11';
+import * as db from './storage.js?v=paper11';
 const $=id=>document.getElementById(id),api='/notes/api',docs=new Map(),timers=new Map();
 let active=null,rows=[],tags=[],filter='active',tag='',query='',offset=null,listSerial=0,mode='edit',toastTimer,network=true,revision=null,revisionNote=null;
 const uuid=()=>crypto.randomUUID();

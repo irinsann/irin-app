@@ -542,7 +542,8 @@ async function handleApi(request, env, ctx) {
 
   // 5. Transactions CRUD
   if (method === "GET" && path === "/api/transactions") {
-    const monthParam = url.searchParams.get("month");
+    const requestedMonth = url.searchParams.get("month");
+    const monthParam = requestedMonth === "current" ? localNow.month : requestedMonth;
     const q = (url.searchParams.get("q") || "").trim();
     const txType = (url.searchParams.get("tx_type") || "").trim();
     const categoryId = (url.searchParams.get("category_id") || "").trim();
@@ -606,8 +607,10 @@ async function handleApi(request, env, ctx) {
     const attMap = await fetchAttachmentsMap(env, "transaction", list.map((r) => r.id));
     const hydrated = list.map((r) => ({ ...r, attachments: attMap.get(r.id) || [] }));
 
-    const summary = monthParam && isValidMonthStr(monthParam) ? await getMonthSummary(env, monthParam) : null;
-    return json({ transactions: hydrated, summary });
+    // Initial page load gets the summary from bootstrap in parallel. Do not query it twice.
+    const skipSummary = requestedMonth === "current" && url.searchParams.get("summary") === "0";
+    const summary = !skipSummary && monthParam && isValidMonthStr(monthParam) ? await getMonthSummary(env, monthParam) : null;
+    return json({ transactions: hydrated, summary, month: isValidMonthStr(monthParam) ? monthParam : null });
   }
 
   if (method === "POST" && path === "/api/transactions") {

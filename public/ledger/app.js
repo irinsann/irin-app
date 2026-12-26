@@ -2186,8 +2186,22 @@ async function boot() {
   initTheme();
   bindEvents();
   try {
-    await loadBootstrap();
-    await loadLedger();
+    // Current month is resolved by the server, not the device timezone.
+    // Fetch the list and account/summary data together; the list request
+    // skips the duplicate monthly summary query during initial load.
+    const [, initial] = await Promise.all([
+      loadBootstrap(),
+      api("/ledger/api/transactions?month=current&summary=0"),
+    ]);
+    if (state.tab === "ledger") {
+      if (state.month === initial.month && !Object.values(state.filters).some(Boolean)) {
+        state.transactions = initial.transactions || [];
+        renderLedgerSummary();
+        renderLedgerTimeline();
+      } else {
+        await loadLedger(); // e.g. a midnight rollover or an early filter change
+      }
+    }
   } catch (err) {
     toast(`初始化失败：${err.message}`, "error");
     $("#tx-timeline").innerHTML = `<div class="card empty-state">加载失败：${esc(err.message)}</div>`;

@@ -1,5 +1,5 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
-import {DEFAULT_SETTINGS,MODES,localDate,shiftDate,planSeconds,remainingMs,actualSeconds,pauseTimer,resumeTimer,timeString,durationString,nextMode,uuid7} from './timer-core.js';
+import {DEFAULT_SETTINGS,MODES,localDate,shiftDate,planSeconds,remainingMs,actualSeconds,pauseTimer,resumeTimer,timeString,durationString,nextMode,uuid7} from './timer-core.js?v=paper11';
 
 const $=id=>document.getElementById(id);
 const BASE='/pomodoro/api';
@@ -151,7 +151,7 @@ function createActive(mode,now=Date.now(),keepReview=false){
 }
 function tickStart(){
   if(!tickWorker&&typeof Worker!=='undefined'){
-    try{tickWorker=new Worker('/pomodoro/tick.js');tickWorker.onmessage=e=>tick(e.data);tickWorker.onerror=()=>{try{tickWorker.terminate();}catch{}tickWorker=null;};}catch{}
+    try{tickWorker=new Worker('/pomodoro/tick.js?v=paper11');tickWorker.onmessage=e=>tick(e.data);tickWorker.onerror=()=>{try{tickWorker.terminate();}catch{}tickWorker=null;};}catch{}
   }
   if(tickWorker)tickWorker.postMessage('start');
   if(!localTick)localTick=setInterval(()=>tick(Date.now()),500);

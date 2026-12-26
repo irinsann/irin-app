@@ -1,7 +1,7 @@
 // Irin's only app-wide service worker. Never cache API responses, downloads,
 // user images or private files. Only static resources and verified empty shells.
-const CACHE = 'irin-pwa-shell-20261226-paper9';
-const RELEASE = 'paper9';
+const CACHE = 'irin-pwa-shell-20261226-paper11';
+const RELEASE = 'paper11';
 const SHELLS = new Set(['/', '/notes', '/pomodoro', '/countdown']);
 const MODULES = new Set(['diary','ledger','subscriptions','pics','pomodoro','notes','drive','countdown']);
 const OFFLINE = '/pwa/offline.html';
@@ -9,10 +9,10 @@ const STATIC = new Map([
   [OFFLINE, /text\/html/i], ['/manifest.webmanifest?v=ink1', /(?:application\/manifest\+json|application\/json)/i],
   ['/favicon.svg?v=ink1', /image\/svg\+xml/i], ['/pwa/icon-192.png?v=ink1', /image\/png/i], ['/pwa/icon-512.png?v=ink1', /image\/png/i], ['/pwa/maskable-512.png?v=ink1', /image\/png/i], ['/pwa/apple-touch-icon.png?v=ink1', /image\/png/i],
   ['/pics/upload-progress.js?v=1', /javascript|ecmascript/i], ['/pics/upload-progress.css?v=1', /text\/css/i],
-  ['/shared.css?v=paper9', /text\/css/i], ['/ui.css?v=paper9', /text\/css/i], ['/shared.js?v=paper9', /javascript|ecmascript/i],
-  ['/notes/styles.css?v=paper9', /text\/css/i], ['/notes/app.js?v=paper9', /javascript|ecmascript/i], ['/notes/markdown.js', /javascript|ecmascript/i], ['/notes/storage.js', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
-  ['/countdown/styles.css?v=paper9', /text\/css/i], ['/countdown/app.js?v=paper9', /javascript|ecmascript/i], ['/countdown/dates.js', /javascript|ecmascript/i],
-  ['/pomodoro/styles.css?v=paper9', /text\/css/i], ['/pomodoro/app.js?v=paper9', /javascript|ecmascript/i], ['/pomodoro/timer-core.js', /javascript|ecmascript/i], ['/pomodoro/tick.js', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
+  ['/shared.css?v=paper11', /text\/css/i], ['/ui.css?v=paper11', /text\/css/i], ['/shared.js?v=paper11', /javascript|ecmascript/i],
+  ['/notes/styles.css?v=paper11', /text\/css/i], ['/notes/app.js?v=paper11', /javascript|ecmascript/i], ['/notes/markdown.js?v=paper11', /javascript|ecmascript/i], ['/notes/storage.js?v=paper11', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
+  ['/countdown/styles.css?v=paper11', /text\/css/i], ['/countdown/app.js?v=paper11', /javascript|ecmascript/i], ['/countdown/dates.js?v=paper11', /javascript|ecmascript/i],
+  ['/pomodoro/styles.css?v=paper11', /text\/css/i], ['/pomodoro/app.js?v=paper11', /javascript|ecmascript/i], ['/pomodoro/timer-core.js?v=paper11', /javascript|ecmascript/i], ['/pomodoro/tick.js?v=paper11', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
 ]);
  // Only tagged, immutable source files are cache-first. Keep the existing
  // offline shells network-first and do not cache any additional HTML.
@@ -21,7 +21,39 @@ const STATIC = new Map([
    STATIC.set('/'+module+'/styles.css?v='+RELEASE,/text\/css/i);
    STATIC.set('/'+module+'/app.js?v='+RELEASE,/javascript|ecmascript/i);
  }
+ const HELPERS = {
+   diary:['markdown.js'],
+   notes:['markdown.js','storage.js'],
+   countdown:['dates.js'],
+   pomodoro:['timer-core.js','tick.js'],
+   subscriptions:['lib/dates.js'],
+ };
+ for(const [module,paths] of Object.entries(HELPERS)){
+   for(const path of paths) STATIC.set('/'+module+'/'+path+'?v='+RELEASE,/javascript|ecmascript/i);
+ }
  const CACHE_FIRST = new Set([...STATIC.keys()].filter(k=>k.endsWith('?v='+RELEASE)));
+ // Warm only immutable, explicitly allowed program files. No API responses,
+ // authenticated documents beyond the existing offline shells, or user media.
+ const warming = new Map();
+ async function warmAsset(cache,key){
+   if(!CACHE_FIRST.has(key)||isValid(await cache.match(key),key))return;
+   if(warming.has(key))return warming.get(key);
+   const job=(async()=>{
+     const r=await fetch(key,{credentials:'same-origin',redirect:'error',priority:'low'});
+     if(isValid(r,key))await cache.put(key,r);
+   })().catch(()=>{}).finally(()=>warming.delete(key));
+   warming.set(key,job);
+   return job;
+ }
+ async function warmRoute(module){
+   if(!MODULES.has(module))return;
+   const cache=await caches.open(CACHE);
+   const paths=['styles.css','app.js',...(HELPERS[module]||[])];
+   // Two at a time: do not flood the network or Workers account on tap.
+   for(let i=0;i<paths.length;i+=2){
+     await Promise.all(paths.slice(i,i+2).map(p=>warmAsset(cache,'/'+module+'/'+p+'?v='+RELEASE)));
+   }
+ }
  function isIrinCache(name) {return name.startsWith('irin-pwa-shell-')||name.startsWith('irin-notes-shell-')||name.startsWith('irin-pomodoro-shell-');}
 function pathForNavigation(path){
   if(path==='/')return '/';
@@ -51,6 +83,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{try{await prec
 self.addEventListener('activate',event=>event.waitUntil((async()=>{try{await deleteCaches();}catch{}try{await self.registration.navigationPreload?.enable();}catch{}await self.clients.claim();})()));
 self.addEventListener('message',event=>{
   if(event.data?.type==='IRIN_LOGOUT')event.waitUntil(deleteCaches(true));
+  if(event.data?.type==='IRIN_WARM_ROUTE'&&event.data.release===RELEASE)event.waitUntil(warmRoute(event.data.module));
   if(event.data?.type==='IRIN_ENSURE_CACHE')event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
     await precache(true).catch(()=>{});
