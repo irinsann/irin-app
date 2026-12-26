@@ -751,3 +751,50 @@ body[data-module] .irin-launch-grid{gap:var(--ui-gap)}
   body[data-module=drive] .share-row .muted{margin:2px 0;line-height:1.5}
   body[data-module=drive] .share-row .share-actions{gap:var(--ui-tight-gap)}
 }
+
+/* Ledger: a consistent 8px vertical rhythm; never reserve a blank upload
+   row. Let real transactions, larger amounts and errors grow naturally. */
+body[data-module=ledger] #ai-upload-progress:empty{display:none}
+body[data-module=ledger] .ai-entry-meta{line-height:1.4;min-height:17px}
+@media(max-width:820px){
+  body[data-module=ledger] .topbar-inner{gap:8px;padding:6px var(--ui-gutter)}
+  body[data-module=ledger] .topbar-actions{gap:var(--ui-action-gap)}
+  body[data-module=ledger] .month-picker{padding:0 2px;min-width:0}
+  body[data-module=ledger] .month-picker .icon-btn{height:var(--ui-control-height);min-width:var(--ui-control-icon)}
+  body[data-module=ledger] #btn-open-tx-modal{min-height:44px;white-space:nowrap}
+  body[data-module=ledger] .main-container{padding:8px var(--ui-gutter);}
+  body[data-module=ledger] .view{gap:var(--ui-action-gap)}
+  body[data-module=ledger] .ai-card{padding:10px 12px}
+  body[data-module=ledger] .ai-card .ai-header{margin-bottom:2px}
+  body[data-module=ledger] .ai-card .ai-hint{margin-bottom:5px}
+  body[data-module=ledger] .ai-input-row{gap:5px}
+  body[data-module=ledger] .ai-text-input{flex:none;height:74px;min-height:74px;line-height:1.5;resize:vertical}
+  body[data-module=ledger] .ai-entry-meta{min-height:17px}
+  body[data-module=ledger] .ai-actions{gap:var(--ui-action-gap)}
+  body[data-module=ledger] .summary-grid{gap:var(--ui-action-gap)}
+  body[data-module=ledger] .stat-card{padding:9px 10px;min-width:0}
+  body[data-module=ledger] .stat-label{margin-bottom:2px;line-height:1.4}
+  body[data-module=ledger] .stat-value{line-height:1.25;overflow-wrap:anywhere}
+  body[data-module=ledger] .stat-meta{margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
+  body[data-module=ledger] .filter-bar{gap:var(--ui-action-gap)}
+  body[data-module=ledger] .tx-timeline{gap:var(--ui-action-gap)}
+  body[data-module=ledger] .view .empty-state{min-height:0;padding:12px;line-height:1.5;font-size:13px}
+}
+
+/* Native navigation remains immediate. Fade only the arriving content, not
+   the fixed global chrome. Display toggles also replay this for local tabs.
+   No layout transforms, outgoing animation, script timer or extra network work. */
+@keyframes irin-content-in{from{opacity:.82}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  body[data-module=home] .irin-launcher,
+  body[data-module=diary] .view:not([hidden]),
+  body[data-module=ledger] .view.active,
+  body[data-module=pomodoro] .pomo-view:not([hidden]),
+  body[data-module=countdown] .countdown-main,
+  body[data-module=notes] .notes-shell,
+  body[data-module=drive] .drive-shell,
+  body[data-module=pics] .container,
+  body[data-module=subscriptions] .page{
+    animation:irin-content-in 160ms ease-out;
+  }
+}
