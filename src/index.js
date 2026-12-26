@@ -189,6 +189,25 @@ async function songFont(request, ctx) {
     return new Response(isCss?"/* System Songti fallback */":"Font temporarily unavailable",{status:isCss?200:503,headers:h});
   }
 }
+// The public resource hostname has a static landing page and the same logo as
+// the authenticated app. Serve only these exact paths; never list R2/D1.
+async function assetsLanding(request, env) {
+  const url = new URL(request.url);
+  if (!['GET','HEAD'].includes(request.method)) return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}});
+  const isLogo = url.pathname === '/favicon.svg';
+  const target = new URL(isLogo ? '/favicon.svg' : '/assets/intro.html',url.origin);
+  const a = await env.ASSETS.fetch(new Request(target,{method:request.method}));
+  if (!a.ok) return a;
+  const h = new Headers(a.headers);
+  h.set('content-type',isLogo?'image/svg+xml; charset=utf-8':'text/html; charset=utf-8');
+  h.set('cache-control',isLogo?(url.search==='?v=ink1'?'public, max-age=31536000, immutable':'public, max-age=3600'):'public, max-age=300');
+  h.set('x-robots-tag','noindex, nofollow');
+  h.set('referrer-policy','no-referrer');
+  h.set('x-content-type-options','nosniff');
+  h.set('x-frame-options','DENY');
+  h.set('content-security-policy',"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  return new Response(request.method==='HEAD'?null:a.body,{status:a.status,headers:h});
+}
 // Only existing, intentionally public image-host objects can be served on this separate hostname.
 // Diary/private backup prefixes are never reachable here.
 async function publicMedia(request, env) {
@@ -231,7 +250,10 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.hostname === 's.example.invalid') return drive.publicFetch(request,env);
-    if (url.hostname === 'assets.example.invalid') return url.pathname.startsWith('/fonts/') ? songFont(request,ctx) : publicMedia(request,env);
+    if (url.hostname === 'assets.example.invalid') {
+      if (url.pathname === '/' || url.pathname === '/favicon.svg') return assetsLanding(request,env);
+      return url.pathname.startsWith('/fonts/') ? songFont(request,ctx) : publicMedia(request,env);
+    }
     if (url.hostname !== 'app.example.invalid') return new Response('Not found', {status:404});
     const auth = await authenticateRequest(request, env);
     if (!auth.ok) return new Response('Authentication required', {status:auth.status||401,headers:{'Cache-Control':'no-store'}});
