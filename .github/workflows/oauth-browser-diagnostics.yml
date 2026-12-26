@@ -1,0 +1,73 @@
+name: Diagnose native OAuth browser redirects
+on:
+  push:
+    branches: [android-native]
+    paths: ['.github/workflows/oauth-browser-diagnostics.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Follow fresh authorization requests without signing in
+        run: |
+          python3 - <<'PY'
+          import json, urllib.parse as u, urllib.request as q, urllib.error as e, http.cookiejar, secrets, hashlib, base64, re
+          origin='https://app.irin.im'
+          cb=origin+'/oauth/native-callback'
+          ua='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+          def req(url,data=None,typ='application/x-www-form-urlencoded'):
+              r=q.Request(url,data=data,headers={'Accept':'application/json','Content-Type':typ})
+              with q.urlopen(r,timeout=20) as res:return json.load(res)
+          m=req(origin+'/.well-known/oauth-authorization-server')
+          try:
+              p=req(origin+'/.well-known/oauth-protected-resource')
+              print('Protected resource:',p.get('resource'), 'server list matches:',m['issuer'] in p.get('authorization_servers',[]))
+          except e.HTTPError as ex:print('Resource metadata status',ex.code)
+          class NoRedirect(q.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k): return None
+          def browse(label,url):
+              print('---',label,'---')
+              jar=http.cookiejar.CookieJar()
+              opener=q.build_opener(q.HTTPCookieProcessor(jar),NoRedirect())
+              for n in range(10):
+                  parsed=u.urlparse(url)
+                  if parsed.hostname not in ['app.irin.im',u.urlparse(m['issuer']).hostname]:
+                      print('External identity-provider redirect:',parsed.hostname);return
+                  try:
+                      r=opener.open(q.Request(url,headers={'User-Agent':ua,'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8','Cache-Control':'no-cache'}),timeout=20)
+                  except e.HTTPError as ex:r=ex
+                  with r:
+                      body=r.read(1500000).decode('utf-8','replace')
+                      nexturl=r.headers.get('Location')
+                      cookies=[x.split('=',1)[0].strip() for x in r.headers.get_all('Set-Cookie',[])]
+                      title=re.search(r'<title[^>]*>(.*?)</title>',body,re.S|re.I)
+                      print(r.code,parsed.hostname,parsed.path,'query keys:', sorted(u.parse_qs(parsed.query)), 'cookies:',cookies, 'title:',title.group(1).strip()[:100] if title else '-')
+                      if nexturl:
+                          url=u.urljoin(url,nexturl);continue
+                      # Do not log request details, tokens, cookies, HTML or user codes.
+                      low=body.lower()
+                      print('page markers:',{x:x in low for x in ['connection request has expired','no longer valid','sign in','log in','one-time pin','google','user_code','authorize','consent','verification code','enter the code','device authorization','invalid request','access denied']})
+                      print('cookie names kept:', sorted({c.name for c in jar}))
+                      return
+          def register(resource):
+              d={'client_name':'Irin Android diagnostics','redirect_uris':[cb],'grant_types':['authorization_code','refresh_token','urn:ietf:params:oauth:grant-type:device_code'],'response_types':['code'],'token_endpoint_auth_method':'none'}
+              return req(m['registration_endpoint']+'?'+u.urlencode({'resource':resource}),json.dumps(d).encode(),'application/json')['client_id']
+          def auth(client,resource,extra={}):
+              verifier=secrets.token_urlsafe(32)
+              challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
+              return m['authorization_endpoint']+'?'+u.urlencode(dict(response_type='code',client_id=client,resource=resource,redirect_uri=cb,code_challenge=challenge,code_challenge_method='S256',state=secrets.token_urlsafe(24),**extra))
+          def device(client,resource):
+              return req(m['device_authorization_endpoint'],u.urlencode({'client_id':client,'resource':resource}).encode())
+          client=register(origin)
+          browse('code flow root resource',auth(client,origin))
+          browse('code flow trailing slash resource',auth(client,origin+'/'))
+          browse('code flow API resource',auth(client,origin+'/api/v1/session'))
+          d=device(client,origin)
+          print('Device response verification paths:',u.urlparse(d['verification_uri']).path,u.urlparse(d.get('verification_uri_complete') or '').path)
+          browse('device verification complete',d.get('verification_uri_complete') or d['verification_uri'])
+          browse('device verification manual',device(client,origin)['verification_uri'])
+          browse('regular web login',origin+'/')
+          PY
