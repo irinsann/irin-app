@@ -21,3 +21,12 @@ dist/
 backups/
 exports/
 .DS_Store
+
+# Android release artifacts and signing recovery are local only.
+.android-signing/
+android-deliverables/
+*.p12
+*.jks
+*.keystore
+!android/ci/recovery-public.pem
+

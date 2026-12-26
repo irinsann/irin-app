@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "im.irin.app",
+      "sha256_cert_fingerprints": [
+        "1A:BE:EE:6D:79:81:06:C7:A1:B2:10:63:C8:3D:97:60:24:88:91:0B:0F:29:D5:A8:E4:3A:C5:E5:FD:B1:E9:CA"
+      ]
+    }
+  }
+]

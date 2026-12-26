@@ -289,6 +289,15 @@ export default {
       return url.pathname.startsWith('/fonts/') ? songFont(request,ctx) : publicMedia(request,env);
     }
     if (url.hostname !== 'app.example.invalid') return new Response('Not found', {status:404});
+    // The only unauthenticated route on the private app origin. Digital Asset
+    // Links contains public Android signing metadata, never app/account data.
+    if(url.pathname==='/.well-known/assetlinks.json'){
+      if(!['GET','HEAD'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD','Cache-Control':'no-store'}});
+      const target=new URL('/.well-known/assetlinks.json',url.origin);
+      const asset=await env.ASSETS.fetch(new Request(target,{method:'GET'}));
+      if(!asset.ok)return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});
+      return new Response(request.method==='HEAD'?null:asset.body,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
+    }
     const versioned=url.pathname==='/api/v1'||url.pathname.startsWith('/api/v1/');
     const auth = await authenticateRequest(request, env);
     if (!auth.ok&&versioned)return apiFailure(auth.status||401);
