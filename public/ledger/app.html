@@ -15,34 +15,24 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Bar -->
-    <header class="topbar">
+    <header class="topbar ledger-toolbar">
       <div class="topbar-inner">
-        <a class="brand" href="/" target="_top" title="返回首页">
-          <img src="/ledger/icon.svg" alt="" class="brand-icon" />
-          <div>
-            <div class="brand-title">账本</div>
-            <div class="brand-sub" id="user-badge">app.example.invalid</div>
-          </div>
-        </a>
-
-        <nav class="desktop-nav" aria-label="主导航">
-          <button class="nav-pill active" data-tab="ledger">流水</button>
-          <button class="nav-pill" data-tab="cards">储值卡</button>
-          <button class="nav-pill" data-tab="debt">债务分期</button>
-          <button class="nav-pill" data-tab="stats">统计资产</button>
-          <button class="nav-pill" data-tab="settings">备份设置</button>
+        <nav class="desktop-nav ledger-tabs" aria-label="记账本功能">
+          <button type="button" class="nav-pill active" data-tab="ledger" aria-pressed="true" aria-controls="view-ledger">流水</button>
+          <button type="button" class="nav-pill" data-tab="cards" aria-pressed="false" aria-controls="view-cards">储值卡</button>
+          <button type="button" class="nav-pill" data-tab="debt" aria-pressed="false" aria-controls="view-debt">分期</button>
+          <button type="button" class="nav-pill" data-tab="stats" aria-pressed="false" aria-controls="view-stats">统计</button>
+          <button type="button" class="nav-pill" data-tab="settings" aria-pressed="false" aria-controls="view-settings">设置</button>
         </nav>
-
-        <div class="topbar-actions">
-          <div class="month-picker" id="month-picker-wrap">
-            <button class="icon-btn" id="btn-prev-month" title="上个月" aria-label="上个月">‹</button>
+        <div class="topbar-actions ledger-period-actions">
+          <div class="month-picker" id="month-picker-wrap" aria-label="账期">
+            <button type="button" class="icon-btn" id="btn-prev-month" title="上个月" aria-label="上个月">‹</button>
             <input type="month" id="month-input" aria-label="选择月份" />
-            <button class="icon-btn" id="btn-next-month" title="下个月" aria-label="下个月">›</button>
+            <button type="button" class="icon-btn" id="btn-next-month" title="下个月" aria-label="下个月">›</button>
           </div>
-          <button class="icon-btn" id="btn-theme" title="切换明暗主题" aria-label="切换明暗主题"></button>
-          <button class="btn btn-primary btn-sm" id="btn-open-tx-modal">+ 记一笔</button>
+          <button type="button" class="btn btn-primary" id="btn-open-tx-modal"><span aria-hidden="true">＋</span> 记一笔</button>
         </div>
+        <span id="user-badge" hidden></span><button type="button" id="btn-theme" hidden aria-label="切换主题"></button>
       </div>
     </header>
 
@@ -50,79 +40,86 @@
     <main class="main-container">
       <!-- 1. LEDGER VIEW -->
       <section class="view active" id="view-ledger">
-        <!-- AI bookkeeping: enter a description or select a receipt, then review. -->
-        <section class="card ai-card" id="ai-card" aria-labelledby="ai-title">
-          <div class="ai-header">
-            <h2 class="ai-title" id="ai-title"><span class="ai-spark" aria-hidden="true">✦</span>AI 极速记账</h2>
+        <!-- One statement instead of four disconnected KPI cards. -->
+        <section class="ledger-overview" id="ledger-summary-grid" aria-label="月度收支总览">
+          <div class="ledger-overview-main">
+            <div class="ledger-expense">
+              <div class="ledger-overview-label">本月支出</div>
+              <div class="ledger-expense-amount" id="sum-expense">—</div>
+              <div class="ledger-expense-meta" id="sum-expense-meta"></div>
+            </div>
+            <div class="ledger-overview-balance">
+              <div class="ledger-overview-metric"><span class="ledger-overview-label">收入</span><strong id="sum-income">—</strong></div>
+              <div class="ledger-overview-metric"><span class="ledger-overview-label">结余</span><strong id="sum-net-meta">—</strong></div>
+            </div>
           </div>
-          <p class="ai-hint">解析后确认，不会自动记账。</p>
+          <div class="ledger-overview-secondary">
+            <button type="button" class="ledger-overview-link" data-jump-tab="debt">
+              <span class="ledger-secondary-label">待还分期 <span class="ledger-chevron" aria-hidden="true">›</span></span>
+              <strong class="ledger-secondary-amount debt" id="sum-pending-inst">—</strong>
+              <small id="sum-projected-meta"></small>
+            </button>
+            <button type="button" class="ledger-overview-link" data-jump-tab="cards">
+              <span class="ledger-secondary-label">储值卡减免 <span class="ledger-chevron" aria-hidden="true">›</span></span>
+              <strong class="ledger-secondary-amount prepaid" id="sum-prepaid-deduct">—</strong>
+              <small id="sum-prepaid-bal-meta"></small>
+            </button>
+          </div>
+        </section>
+
+        <section class="card ai-card ledger-entry" id="ai-card" aria-labelledby="ai-title">
+          <div class="ai-header">
+            <h2 class="ai-title" id="ai-title"><span class="ai-spark" aria-hidden="true">✦</span>AI 记账</h2>
+            <span class="ai-header-meta"><span class="ai-confirm-label">确认后入账</span><span id="ai-char-count" hidden>0/500</span></span>
+          </div>
           <div class="ai-input-row">
             <label class="sr-only" for="ai-text-input">记账描述或截图补充说明</label>
-            <textarea id="ai-text-input" class="input ai-text-input" rows="3" maxlength="500" placeholder="输入记账内容"></textarea>
+            <textarea id="ai-text-input" class="input ai-text-input" rows="2" maxlength="500" placeholder="输入记账内容，或粘贴账单截图"></textarea>
             <div class="ai-image-preview" id="ai-image-preview" hidden>
               <img id="ai-image-thumb" alt="已选择账单截图">
               <div><strong id="ai-image-name"></strong><small id="ai-image-meta"></small></div>
               <button type="button" class="btn btn-ghost" id="ai-image-remove" aria-label="移除已选截图">移除</button>
             </div>
-            <div id="ai-upload-progress"></div><div class="ai-entry-meta"><span id="ai-status" class="ai-status" role="status" aria-live="polite"></span><span id="ai-char-count">0/500</span></div>
+            <div id="ai-upload-progress"></div>
+            <div id="ai-status" class="ai-status" role="status" aria-live="polite"></div>
             <div class="ai-actions">
-              <button class="btn btn-secondary ai-img-btn" id="btn-ai-image" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg><span>选择截图</span></button>
+              <button class="btn btn-secondary ai-img-btn" id="btn-ai-image" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg><span>账单截图</span></button>
               <input type="file" id="ai-image-input" accept="image/*" hidden />
               <button class="btn btn-primary" id="btn-ai-parse" type="button">AI 解析</button>
             </div>
           </div>
-
         </section>
 
-        <!-- Monthly Summary Grid -->
-        <div class="summary-grid" id="ledger-summary-grid">
-          <div class="stat-card">
-            <div class="stat-label">本月已记支出</div>
-            <div class="stat-value expense" id="sum-expense">¥0.00</div>
-            <div class="stat-meta" id="sum-expense-meta">普通 + 充值 + 已还分期</div>
+        <section class="ledger-records" aria-labelledby="ledger-records-title">
+          <div class="ledger-records-head"><h2 id="ledger-records-title">流水明细</h2></div>
+          <div class="ledger-search-row">
+            <div class="ledger-search-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg>
+              <input type="search" id="filter-search" class="input filter-search" aria-label="搜索流水" placeholder="搜索流水" />
+            </div>
+            <button type="button" class="btn btn-secondary ledger-filter-toggle" id="btn-toggle-filters" aria-expanded="false" aria-controls="ledger-filter-panel">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/><circle cx="8" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
+              筛选<span id="ledger-filter-count" hidden></span>
+            </button>
           </div>
-          <div class="stat-card clickable" data-jump-tab="debt">
-            <div class="stat-label">本月待还分期</div>
-            <div class="stat-value debt" id="sum-pending-inst">¥0.00</div>
-            <div class="stat-meta" id="sum-projected-meta">预计总支出 ¥0.00</div>
+          <div class="ledger-filter-panel" id="ledger-filter-panel" hidden>
+            <label><span>类型</span><select id="filter-type" class="select" aria-label="流水类型">
+              <option value="">全部类型</option>
+              <option value="expense">普通支出</option>
+              <option value="prepaid_topup">储值卡充值</option>
+              <option value="prepaid_spend">储值卡消费</option>
+              <option value="installment_payment">分期还款</option>
+              <option value="income">收入</option>
+              <option value="transfer">转账</option>
+            </select></label>
+            <label><span>支付账户</span><select id="filter-account" class="select" aria-label="支付账户"><option value="">全部账户</option></select></label>
+            <label><span>储值卡</span><select id="filter-card" class="select" aria-label="储值卡"><option value="">全部储值卡</option></select></label>
+            <button type="button" class="btn btn-ghost" id="btn-clear-filters" hidden>重置筛选</button>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">本月收入 / 结余</div>
-            <div class="stat-value income" id="sum-income">¥0.00</div>
-            <div class="stat-meta" id="sum-net-meta">结余 ¥0.00</div>
+          <div id="tx-timeline" class="tx-timeline" aria-live="polite">
+            <div class="card empty-state">加载中…</div>
           </div>
-          <div class="stat-card clickable" data-jump-tab="cards">
-            <div class="stat-label">本月储值卡减免</div>
-            <div class="stat-value prepaid" id="sum-prepaid-deduct">¥0.00</div>
-            <div class="stat-meta" id="sum-prepaid-bal-meta">卡内总余额 ¥0.00</div>
-          </div>
-        </div>
-
-        <!-- Filters -->
-        <div class="filter-bar">
-          <input type="search" id="filter-search" class="input filter-search" placeholder="搜索标题、备注、分类、储值卡..." />
-          <select id="filter-type" class="select" aria-label="流水类型">
-            <option value="">全部类型</option>
-            <option value="expense">普通支出</option>
-            <option value="prepaid_topup">储值卡充值</option>
-            <option value="prepaid_spend">储值卡消费</option>
-            <option value="installment_payment">分期还款</option>
-            <option value="income">收入</option>
-            <option value="transfer">转账</option>
-          </select>
-          <select id="filter-account" class="select" aria-label="支付账户">
-            <option value="">全部账户</option>
-          </select>
-          <select id="filter-card" class="select" aria-label="储值卡">
-            <option value="">全部储值卡</option>
-          </select>
-          <button class="btn btn-ghost btn-sm" id="btn-clear-filters" hidden>重置筛选</button>
-        </div>
-
-        <!-- Transactions Timeline -->
-        <div id="tx-timeline" class="tx-timeline">
-          <div class="empty-state">加载中...</div>
-        </div>
+        </section>
       </section>
 
       <!-- 2. PREPAID CARDS VIEW -->
@@ -130,7 +127,7 @@
         <div class="section-header">
           <div>
             <h2>储值卡</h2>
-            <p class="muted">充值计支出，刷卡消费不重复计支出。</p>
+            
           </div>
           <button class="btn btn-primary" id="btn-new-card">+ 新增储值卡</button>
         </div>
@@ -143,8 +140,8 @@
       <section class="view" id="view-debt">
         <div class="section-header">
           <div>
-            <h2>债务与分期账单</h2>
-            <p class="muted">当期还款计入当月支出。</p>
+            <h2>债务与分期</h2>
+            
           </div>
           <button class="btn btn-primary" id="btn-new-installment">+ 新增分期</button>
         </div>
@@ -157,7 +154,7 @@
           <div class="card-head">
             <div>
               <h3>按月还款额总览</h3>
-              <p class="muted small">点击任意月份柱条，查看该月待还与已还明细</p>
+              
             </div>
             <div class="legend-inline">
               <span class="legend-dot pending"></span>待还
@@ -182,7 +179,7 @@
       <section class="view" id="view-stats">
         <div class="section-header">
           <div>
-            <h2>统计与资产总览</h2>
+            <h2>资产总览</h2>
             
           </div>
         </div>
@@ -230,7 +227,7 @@
       <section class="view" id="view-settings">
         <div class="section-header">
           <div>
-            <h2>定时备份与系统设置</h2>
+            <h2>备份与设置</h2>
             <p class="muted">每日 04:00（北京时间）自动备份，保留最近 30 份。</p>
           </div>
         </div>
@@ -270,20 +267,12 @@
       </section>
     </main>
 
-    <!-- Mobile Bottom Tab Navigation -->
-    <nav class="mobile-nav" aria-label="移动导航">
-      <button class="mnav-btn active" data-tab="ledger"><span>📒</span><em>流水</em></button>
-      <button class="mnav-btn" data-tab="cards"><span>🎫</span><em>储值卡</em></button>
-      <button class="mnav-fab" id="btn-mobile-add" title="记一笔">＋</button>
-      <button class="mnav-btn" data-tab="debt"><span>📅</span><em>债务</em></button>
-      <button class="mnav-btn" data-tab="stats"><span>📊</span><em>统计</em></button>
-      <button class="mnav-btn" data-tab="settings"><span>⚙️</span><em>备份</em></button>
-    </nav>
+    <button type="button" id="btn-mobile-add" hidden aria-label="记一笔"></button>
   </div>
 
   <!-- Reusable Modal -->
   <div class="modal-backdrop" id="modal-backdrop" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-header">
         <h3 id="modal-title">标题</h3>
         <button class="icon-btn" id="modal-close" aria-label="关闭">✕</button>

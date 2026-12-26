@@ -315,7 +315,21 @@ function populateFilterDropdowns() {
   cardSel.value = curCard;
 }
 
+let ledgerLoadSerial = 0;
+function syncLedgerFilters() {
+  const count = [state.filters.tx_type, state.filters.account_id, state.filters.prepaid_card_id].filter(Boolean).length;
+  const badge = $("#ledger-filter-count");
+  badge.hidden = !count;
+  badge.textContent = String(count);
+  $("#btn-toggle-filters").toggleAttribute("data-active", count > 0);
+  $("#btn-clear-filters").hidden = !Object.values(state.filters).some(Boolean);
+}
+function setLedgerFilterPanel(open) {
+  $("#ledger-filter-panel").hidden = !open;
+  $("#btn-toggle-filters").setAttribute("aria-expanded", String(open));
+}
 async function loadLedger() {
+  const serial = ++ledgerLoadSerial;
   const params = new URLSearchParams();
   if (state.month) params.set("month", state.month);
   if (state.filters.q) params.set("q", state.filters.q);
@@ -323,10 +337,10 @@ async function loadLedger() {
   if (state.filters.account_id) params.set("account_id", state.filters.account_id);
   if (state.filters.prepaid_card_id) params.set("prepaid_card_id", state.filters.prepaid_card_id);
 
-  const hasFilter = Object.values(state.filters).some(Boolean);
-  $("#btn-clear-filters").hidden = !hasFilter;
+  syncLedgerFilters();
 
   const data = await api(`/ledger/api/transactions?${params.toString()}`);
+  if (serial !== ledgerLoadSerial) return;
   state.transactions = data.transactions || [];
   if (data.summary) state.summary = data.summary;
   renderLedgerSummary();
@@ -382,25 +396,26 @@ function renderLedgerSummary() {
   if (s.ordinary_expense_cents > 0) parts.push(`普通 ${fmtCompact(s.ordinary_expense_cents)}`);
   if (s.prepaid_topup_cents > 0) parts.push(`充值 ${fmtCompact(s.prepaid_topup_cents)}`);
   if (s.installment_paid_cents > 0) parts.push(`已还分期 ${fmtCompact(s.installment_paid_cents)}`);
-  $("#sum-expense-meta").textContent = parts.length ? parts.join(" · ") : "普通 + 储值卡充值 + 已还分期";
+  $("#sum-expense-meta").textContent = parts.join(" · ");
 
   $("#sum-pending-inst").textContent = fmtMoney(s.pending_installment_cents);
   $("#sum-projected-meta").textContent =
     s.pending_installment_cents > 0
-      ? `含待还预计总支出 ${fmtMoney(s.projected_expense_cents)}`
+      ? `预计总支出 ${fmtMoney(s.projected_expense_cents)}`
       : `总欠款 ${fmtMoney(s.total_debt_cents)}`;
 
   $("#sum-income").textContent = fmtMoney(s.income_cents);
-  $("#sum-net-meta").textContent = `本月结余 ${fmtMoney(s.net_cents, true)}`;
+  $("#sum-net-meta").textContent = fmtMoney(s.net_cents, true);
 
   $("#sum-prepaid-deduct").textContent = fmtMoney(s.prepaid_deduct_cents);
-  $("#sum-prepaid-bal-meta").textContent = `储值卡总余额 ${fmtMoney(s.total_prepaid_balance_cents)}`;
+  $("#sum-prepaid-bal-meta").textContent = `卡内余额 ${fmtMoney(s.total_prepaid_balance_cents)}`;
 }
 
 function renderLedgerTimeline() {
   const wrap = $("#tx-timeline");
   if (!state.transactions.length) {
-    wrap.innerHTML = `<div class="card empty-state">本月暂无符合条件的流水记录。试试在上方用 AI 一句话或账单截图快速记一笔吧！</div>`;
+    const filtered = Object.values(state.filters).some(Boolean);
+    wrap.innerHTML = `<div class="card empty-state ledger-empty"><span class="ledger-empty-symbol" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span>${filtered ? "暂无符合条件的流水" : "本月暂无流水"}</span></div>`;
     return;
   }
 
@@ -548,7 +563,7 @@ function renderCardsView() {
 
   const grid = $("#cards-grid");
   if (!state.prepaidCards.length) {
-    grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1;">还没有储值卡。点击右上角「+ 新增储值卡」添加理发卡、咖啡卡、健身卡，并支持上传实体卡照片。</div>`;
+    grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1;">暂无储值卡</div>`;
     return;
   }
 
@@ -590,9 +605,9 @@ function renderCardsView() {
             ${thumbs}
             <div class="prepaid-actions">
               <button class="btn btn-primary btn-xs" data-card-spend="${esc(c.id)}">刷卡减免</button>
-              <button class="btn btn-secondary btn-xs" data-card-topup="${esc(c.id)}">充值(计支出)</button>
-              <button class="btn btn-ghost btn-xs" data-card-tx="${esc(c.id)}">明细(${c.spend_count || 0})</button>
-              <button class="btn btn-ghost btn-xs" data-card-edit="${esc(c.id)}">编辑/卡图</button>
+              <button class="btn btn-secondary btn-xs" data-card-topup="${esc(c.id)}">充值</button>
+              <button class="btn btn-ghost btn-xs" data-card-tx="${esc(c.id)}">明细</button>
+              <button class="btn btn-ghost btn-xs" data-card-edit="${esc(c.id)}">编辑</button>
             </div>
           </div>
         </div>
@@ -625,6 +640,7 @@ function renderCardsView() {
       $("#filter-type").value = "";
       $("#filter-account").value = "";
       $("#filter-card").value = b.dataset.cardTx;
+      setLedgerFilterPanel(true);
       switchTab("ledger");
     })
   );
@@ -1153,8 +1169,8 @@ function openTxModal(existingOrDraft = null, opts = {}) {
       <input type="hidden" name="tx_type" value="${esc(initType)}" />
       <input type="hidden" name="ai_raw" value="${esc(existingOrDraft?.ai_raw || opts.aiRaw || "")}" />
 
-      <div class="form-grid-2">
-        <div class="field">
+      <div class="form-grid-2 ledger-primary-fields">
+        <div class="field ledger-amount-field">
           <label id="lbl-amount">金额（元）</label>
           <input class="input" type="number" inputmode="decimal" step="0.01" min="0" name="amount" required value="${esc(initAmount)}" placeholder="0.00" />
         </div>
@@ -1952,6 +1968,7 @@ function openCategoryModal() {
 function syncAiEntry() {
   const input = $("#ai-text-input");
   $("#ai-char-count").textContent = `${input.value.length}/500`;
+  $("#ai-char-count").hidden = !input.value.length;
   $("#btn-ai-parse").disabled = state.aiBusy;
   $("#btn-ai-image").disabled = state.aiBusy;
   $("#ai-image-remove").disabled = state.aiBusy;
@@ -2054,8 +2071,15 @@ async function handleAiParseText() {
 function switchTab(tab) {
   state.tab = tab;
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${tab}`));
-  $$(".nav-pill, .mnav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  $("#month-picker-wrap").style.visibility = tab === "ledger" || tab === "stats" ? "visible" : "hidden";
+  $$(".nav-pill, .mnav-btn").forEach((b) => {
+    const active = b.dataset.tab === tab;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  });
+  const monthly = tab === "ledger" || tab === "stats";
+  $(".ledger-period-actions").hidden = !monthly;
+  $("#month-picker-wrap").hidden = !monthly;
+  $("#btn-open-tx-modal").hidden = tab !== "ledger";
 
   if (tab === "ledger") loadLedger().catch((e) => toast(e.message, "error"));
   else if (tab === "cards") loadCards().catch((e) => toast(e.message, "error"));
@@ -2122,24 +2146,30 @@ function bindEvents() {
   });
   syncAiEntry();
 
-  // Filters
+  // Filters: search remains visible; secondary filters use one compact panel.
+  $("#btn-toggle-filters").addEventListener("click", () => setLedgerFilterPanel($("#ledger-filter-panel").hidden));
+  syncLedgerFilters();
   let searchTimer = null;
   $("#filter-search").addEventListener("input", (e) => {
     state.filters.q = e.target.value.trim();
+    syncLedgerFilters();
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => loadLedger(), 220);
+    searchTimer = setTimeout(() => loadLedger().catch(e => toast(e.message, "error")), 220);
   });
   $("#filter-type").addEventListener("change", (e) => {
     state.filters.tx_type = e.target.value;
-    loadLedger();
+    clearTimeout(searchTimer);
+    loadLedger().catch(e => toast(e.message, "error"));
   });
   $("#filter-account").addEventListener("change", (e) => {
     state.filters.account_id = e.target.value;
-    loadLedger();
+    clearTimeout(searchTimer);
+    loadLedger().catch(e => toast(e.message, "error"));
   });
   $("#filter-card").addEventListener("change", (e) => {
     state.filters.prepaid_card_id = e.target.value;
-    loadLedger();
+    clearTimeout(searchTimer);
+    loadLedger().catch(e => toast(e.message, "error"));
   });
   $("#btn-clear-filters").addEventListener("click", () => {
     state.filters = { q: "", tx_type: "", account_id: "", prepaid_card_id: "" };
@@ -2147,7 +2177,8 @@ function bindEvents() {
     $("#filter-type").value = "";
     $("#filter-account").value = "";
     $("#filter-card").value = "";
-    loadLedger();
+    clearTimeout(searchTimer);
+    loadLedger().catch(e => toast(e.message, "error"));
   });
 
   // Manual backup trigger

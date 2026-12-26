@@ -1,4 +1,4 @@
-import {todayDate,eventDays,compareEvents} from './dates.js?v=paper13';
+import {todayDate,eventDays,compareEvents} from './dates.js?v=paper14';
 import {uploadJson,mediaProgress} from '/pics/upload-progress.js?v=1';
 
 export function mount(ctx){

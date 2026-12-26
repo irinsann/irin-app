@@ -1,6 +1,6 @@
 // Irin's same-document router. Module DOM and JS state stay in memory for
 // this tab only; API data is never added to the service worker cache.
-const REV='paper13';
+const REV='paper14';
 const titles={home:'Apps',diary:'日迹',ledger:'记账本',pomodoro:'番茄钟',countdown:'倒数日',notes:'记事本',drive:'云盘',pics:'图床',subscriptions:'订阅管理'};
 const primary=new Set(['home','diary','ledger','pomodoro']);
 const navSelector='a.irin-dock-item,a.irin-sheet-link,.irin-mainnav a,a.irin-brand,a.irin-launch-item';

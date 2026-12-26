@@ -1,7 +1,7 @@
 // Irin's only app-wide service worker. Never cache API responses, downloads,
 // user images or private files. Only static resources and verified empty shells.
-const CACHE = 'irin-pwa-shell-20261226-paper13';
-const RELEASE = 'paper13';
+const CACHE = 'irin-pwa-shell-20261226-paper14';
+const RELEASE = 'paper14';
 const SHELLS = new Set(['/', '/notes', '/pomodoro', '/countdown']);
 const MODULES = new Set(['diary','ledger','subscriptions','pics','pomodoro','notes','drive','countdown']);
 const OFFLINE = '/pwa/offline.html';
@@ -9,10 +9,10 @@ const STATIC = new Map([
   [OFFLINE, /text\/html/i], ['/manifest.webmanifest?v=ink1', /(?:application\/manifest\+json|application\/json)/i],
   ['/favicon.svg?v=ink1', /image\/svg\+xml/i], ['/pwa/icon-192.png?v=ink1', /image\/png/i], ['/pwa/icon-512.png?v=ink1', /image\/png/i], ['/pwa/maskable-512.png?v=ink1', /image\/png/i], ['/pwa/apple-touch-icon.png?v=ink1', /image\/png/i],
   ['/pics/upload-progress.js?v=1', /javascript|ecmascript/i], ['/pics/upload-progress.css?v=1', /text\/css/i],
-  ['/router.js?v=paper13', /javascript|ecmascript/i], ['/shared.css?v=paper13', /text\/css/i], ['/ui.css?v=paper13', /text\/css/i], ['/shared.js?v=paper13', /javascript|ecmascript/i],
-  ['/notes/styles.css?v=paper13', /text\/css/i], ['/notes/app.js?v=paper13', /javascript|ecmascript/i], ['/notes/markdown.js?v=paper13', /javascript|ecmascript/i], ['/notes/storage.js?v=paper13', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
-  ['/countdown/styles.css?v=paper13', /text\/css/i], ['/countdown/app.js?v=paper13', /javascript|ecmascript/i], ['/countdown/dates.js?v=paper13', /javascript|ecmascript/i],
-  ['/pomodoro/styles.css?v=paper13', /text\/css/i], ['/pomodoro/app.js?v=paper13', /javascript|ecmascript/i], ['/pomodoro/timer-core.js?v=paper13', /javascript|ecmascript/i], ['/pomodoro/tick.js?v=paper13', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
+  ['/router.js?v=paper14', /javascript|ecmascript/i], ['/shared.css?v=paper14', /text\/css/i], ['/ui.css?v=paper14', /text\/css/i], ['/shared.js?v=paper14', /javascript|ecmascript/i],
+  ['/notes/styles.css?v=paper14', /text\/css/i], ['/notes/app.js?v=paper14', /javascript|ecmascript/i], ['/notes/markdown.js?v=paper14', /javascript|ecmascript/i], ['/notes/storage.js?v=paper14', /javascript|ecmascript/i], ['/notes/icon.svg', /image\/svg\+xml/i],
+  ['/countdown/styles.css?v=paper14', /text\/css/i], ['/countdown/app.js?v=paper14', /javascript|ecmascript/i], ['/countdown/dates.js?v=paper14', /javascript|ecmascript/i],
+  ['/pomodoro/styles.css?v=paper14', /text\/css/i], ['/pomodoro/app.js?v=paper14', /javascript|ecmascript/i], ['/pomodoro/timer-core.js?v=paper14', /javascript|ecmascript/i], ['/pomodoro/tick.js?v=paper14', /javascript|ecmascript/i], ['/pomodoro/icon.svg', /image\/svg\+xml/i],
 ]);
  // Only tagged, immutable source files are cache-first. Keep the existing
  // offline shells network-first and do not cache any additional HTML.

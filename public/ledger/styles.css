@@ -1591,3 +1591,383 @@ button, input, select, textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* Ledger · one statement / one entry point. Intentionally scoped to the
+   ledger route so the workbench, PWA shell, and other modules stay unchanged. */
+body[data-module=ledger] #app{
+  --ledger-ink:#293b30;
+  --ledger-ink-text:#fffdf4;
+  --ledger-ink-muted:#d1dfce;
+  --ledger-ink-line:rgba(255,253,244,.19);
+  min-height:0;padding-bottom:0;
+}
+:root[data-theme=dark] body[data-module=ledger] #app{
+  --ledger-ink:#354639;
+  --ledger-ink-text:#fffdf4;
+  --ledger-ink-muted:#d7e4d3;
+}
+body[data-module=ledger] #app .ledger-toolbar{
+  background:var(--irin-bg);border-bottom:1px solid var(--irin-line);
+}
+body[data-module=ledger] #app .topbar-inner{
+  max-width:1100px;padding:10px 24px;gap:12px;
+}
+body[data-module=ledger] #app .ledger-tabs{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  border:1px solid var(--irin-line);border-radius:13px;
+  background:var(--irin-subtle);padding:3px;gap:2px;min-width:0;
+}
+body[data-module=ledger] #app .ledger-tabs .nav-pill{
+  padding:7px 16px;min-height:36px;border-radius:9px;
+  border:1px solid transparent;background:transparent;
+  font-size:14px!important;font-weight:550;white-space:nowrap;color:var(--irin-muted);
+  box-shadow:none;line-height:1.35;
+}
+body[data-module=ledger] #app .ledger-tabs .nav-pill.active{
+  background:var(--irin-surface);border-color:var(--irin-line);
+  box-shadow:0 1px 3px #0000000a;color:var(--irin-text);font-weight:700;
+}
+body[data-module=ledger] #app .ledger-tabs .nav-pill:active{
+  background:var(--ui-selected);transform:scale(.97);
+}
+body[data-module=ledger] #app .ledger-period-actions{gap:9px}
+body[data-module=ledger] #app .ledger-period-actions[hidden],
+body[data-module=ledger] #app #btn-open-tx-modal[hidden],
+body[data-module=ledger] #app #btn-mobile-add[hidden],
+body[data-module=ledger] #app #btn-theme[hidden]{display:none!important}
+body[data-module=ledger] #app .month-picker{
+  border-radius:11px;background:var(--irin-surface);border:1px solid var(--irin-line);
+  padding:0;gap:0;min-width:0;
+}
+body[data-module=ledger] #app .month-picker .icon-btn{
+  border:none;background:transparent;color:var(--irin-muted);
+  width:38px;min-width:38px;height:40px;line-height:1;font-size:23px;border-radius:9px;
+}
+body[data-module=ledger] #app .month-picker .icon-btn:active{background:var(--irin-subtle)}
+body[data-module=ledger] #app .month-picker input[type=month]{
+  width:137px;min-width:0;padding:0 2px;min-height:40px;font-size:15px!important;
+  font-weight:650;color:var(--irin-text);font-variant-numeric:tabular-nums;background:transparent;
+}
+body[data-module=ledger] #app #btn-open-tx-modal{
+  display:inline-flex;gap:3px;min-height:42px;padding:8px 14px;white-space:nowrap;
+  font-size:14px!important;
+}
+body[data-module=ledger] #app #btn-open-tx-modal span{font-size:19px;line-height:1}
+body[data-module=ledger] #app .main-container{max-width:1100px;padding:16px 24px 24px;min-width:0}
+body[data-module=ledger] #app .view.active{gap:14px}
+body[data-module=ledger] #app #view-ledger.active{
+  display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+  align-items:stretch;gap:14px;
+}
+body[data-module=ledger] #app .ledger-overview{
+  min-width:0;display:flex;flex-direction:column;border:1px solid var(--irin-line);
+  border-radius:var(--ui-card-radius);overflow:hidden;background:var(--irin-surface);
+  box-shadow:var(--irin-shadow);
+}
+body[data-module=ledger] #app .ledger-overview-main{
+  flex:1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);
+  gap:15px;align-items:center;padding:18px 20px;
+  background:var(--ledger-ink);color:var(--ledger-ink-text);
+}
+body[data-module=ledger] #app .ledger-expense,
+body[data-module=ledger] #app .ledger-overview-balance{min-width:0}
+body[data-module=ledger] #app .ledger-overview-label{
+  font-size:13px;font-weight:500;line-height:1.35;color:var(--ledger-ink-muted);
+}
+body[data-module=ledger] #app .ledger-expense-amount{
+  color:var(--ledger-ink-text);font-size:clamp(27px,3.2vw,39px);
+  font-weight:700;letter-spacing:-.04em;line-height:1.18;margin-top:8px;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+body[data-module=ledger] #app .ledger-expense-meta{
+  font-size:11.5px;line-height:1.5;margin-top:7px;color:var(--ledger-ink-muted);overflow-wrap:anywhere;
+}
+body[data-module=ledger] #app .ledger-expense-meta:empty{display:none}
+body[data-module=ledger] #app .ledger-overview-balance{
+  padding-inline-start:15px;border-inline-start:1px solid var(--ledger-ink-line);
+  display:flex;flex-direction:column;gap:9px;
+}
+body[data-module=ledger] #app .ledger-overview-metric{
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:3px 8px;min-width:0;
+}
+body[data-module=ledger] #app .ledger-overview-metric strong{
+  color:var(--ledger-ink-text);font-weight:650;font-size:17px;line-height:1.3;
+  font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere;
+}
+body[data-module=ledger] #app .ledger-overview-secondary{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+}
+body[data-module=ledger] #app .ledger-overview-link{
+  text-align:left;display:flex;flex-direction:column;gap:3px;
+  min-width:0;padding:12px 16px;background:transparent;border:0;border-radius:0;
+  color:var(--irin-text);cursor:pointer;line-height:1.35;
+  transition:background .15s ease;
+}
+body[data-module=ledger] #app .ledger-overview-link+ .ledger-overview-link{border-inline-start:1px solid var(--irin-line)}
+body[data-module=ledger] #app .ledger-overview-link:active{background:var(--irin-subtle)}
+body[data-module=ledger] #app .ledger-overview-link:focus-visible{outline-offset:-3px}
+body[data-module=ledger] #app .ledger-secondary-label{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;
+  color:var(--irin-muted);font-size:12px;line-height:1.4;
+}
+body[data-module=ledger] #app .ledger-chevron{font-size:20px;line-height:1;color:var(--irin-muted)}
+body[data-module=ledger] #app .ledger-secondary-amount{
+  font-size:20px;line-height:1.26;font-weight:700;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+body[data-module=ledger] #app .ledger-secondary-amount.debt{color:var(--debt)}
+body[data-module=ledger] #app .ledger-secondary-amount.prepaid{color:var(--prepaid)}
+body[data-module=ledger] #app .ledger-overview-link small{
+  font-size:11.5px;color:var(--irin-muted);overflow-wrap:anywhere;line-height:1.45;
+}
+body[data-module=ledger] #app .ledger-overview-link small:empty{display:none}
+@media(hover:hover) and (pointer:fine){
+  body[data-module=ledger] #app .ledger-overview-link:hover{background:var(--irin-subtle)}
+}
+body[data-module=ledger] #app .ledger-entry{
+  min-width:0;display:flex;flex-direction:column;gap:9px;padding:14px 16px;
+}
+body[data-module=ledger] #app .ledger-entry .ai-header{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;
+}
+body[data-module=ledger] #app .ledger-entry .ai-title{font-size:17px;gap:7px;line-height:1.35}
+body[data-module=ledger] #app .ledger-entry .ai-spark{
+  display:grid;place-items:center;width:25px;height:25px;border-radius:8px;
+  background:var(--ui-selected);color:var(--ui-selected-text);font-size:17px;
+}
+body[data-module=ledger] #app .ai-header-meta{
+  display:flex;align-items:center;gap:7px;justify-content:flex-end;flex-wrap:wrap;
+  color:var(--irin-muted);font-size:11.5px;line-height:1.35;
+}
+body[data-module=ledger] #app #ai-char-count{font-size:11.5px;font-variant-numeric:tabular-nums}
+body[data-module=ledger] #app .ledger-entry .ai-input-row{
+  flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;align-items:stretch;
+}
+body[data-module=ledger] #app .ledger-entry .ai-text-input{
+  min-height:70px;max-height:220px;height:auto;flex:1;
+  background:var(--ui-input);border:1px solid var(--irin-line);line-height:1.5;
+  padding:10px 12px;font-size:16px!important;resize:vertical;
+}
+body[data-module=ledger] #app .ledger-entry #ai-status{
+  margin:0;padding:0;flex:0 0 auto;color:var(--irin-muted);font-size:12px;font-weight:500;
+  overflow-wrap:anywhere;min-height:0;
+}
+body[data-module=ledger] #app .ledger-entry #ai-status:empty,
+body[data-module=ledger] #app .ledger-entry #ai-upload-progress:empty{display:none}
+body[data-module=ledger] #app .ledger-entry .ai-actions{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px;
+}
+body[data-module=ledger] #app .ledger-entry .ai-actions .btn{
+  padding:8px 10px;min-height:42px;font-size:14px!important;gap:6px;line-height:1.35;
+}
+body[data-module=ledger] #app #btn-ai-parse{justify-content:center;gap:7px}
+body[data-module=ledger] #app .ledger-records{
+  display:flex;flex-direction:column;gap:9px;min-width:0;grid-column:1/-1;
+}
+body[data-module=ledger] #app .ledger-records-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body[data-module=ledger] #app .ledger-records-head h2{
+  margin:0;font-size:18px;line-height:1.4;font-weight:700;
+}
+body[data-module=ledger] #app .ledger-search-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;
+}
+body[data-module=ledger] #app .ledger-search-box{
+  display:flex;align-items:center;gap:8px;border:1px solid var(--irin-line-strong);
+  border-radius:var(--ui-control-radius);padding:0 11px;background:var(--ui-input);
+  min-width:0;min-height:42px;color:var(--irin-muted);
+}
+body[data-module=ledger] #app .ledger-search-box svg{flex:none}
+body[data-module=ledger] #app .ledger-search-box:focus-within{border-color:var(--ui-focus);box-shadow:var(--ring)}
+body[data-module=ledger] #app .ledger-search-box #filter-search{
+  border:0;background:transparent;outline:0;box-shadow:none!important;padding:5px 0;
+  width:100%;min-width:0;min-height:40px;font-size:16px!important;
+}
+body[data-module=ledger] #app .ledger-filter-toggle{
+  min-height:42px;padding-inline:12px;white-space:nowrap;gap:6px;font-size:14px!important;
+}
+body[data-module=ledger] #app .ledger-filter-toggle:is([data-active],[aria-expanded=true]){
+  background:var(--ui-selected);border-color:var(--ui-selected-line);color:var(--ui-selected-text);
+}
+body[data-module=ledger] #app #ledger-filter-count{
+  min-width:19px;height:19px;display:grid;place-items:center;border-radius:7px;
+  font-size:11px;line-height:1.2;background:var(--irin-accent);color:var(--irin-accent-fg);
+}
+body[data-module=ledger] #app #ledger-filter-count[hidden]{display:none}
+body[data-module=ledger] #app .ledger-filter-panel{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+  align-items:end;gap:8px;background:var(--irin-surface);border:1px solid var(--irin-line);
+  padding:12px;border-radius:var(--ui-card-radius);min-width:0;
+}
+body[data-module=ledger] #app .ledger-filter-panel[hidden]{display:none}
+body[data-module=ledger] #app .ledger-filter-panel label{
+  display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:var(--irin-muted);
+}
+body[data-module=ledger] #app .ledger-filter-panel .select{
+  width:100%;min-width:0;max-width:100%;font-size:14px!important;min-height:42px;
+  white-space:nowrap;text-overflow:ellipsis;
+}
+body[data-module=ledger] #app #btn-clear-filters{min-height:42px;padding-inline:10px;white-space:nowrap;font-size:13px!important}
+body[data-module=ledger] #app .ledger-records .tx-timeline{gap:10px;min-width:0}
+body[data-module=ledger] #app .ledger-records .ledger-empty{
+  display:flex;align-items:center;justify-content:center;gap:9px;padding:14px 12px;
+  min-height:0;color:var(--irin-muted);font-size:14px;
+}
+body[data-module=ledger] #app .ledger-empty-symbol{
+  display:grid;place-items:center;border-radius:10px;width:36px;height:36px;
+  flex:none;background:var(--irin-subtle);color:var(--irin-muted);
+}
+body[data-module=ledger] #app .day-group{overflow:hidden}
+body[data-module=ledger] #app .day-header{
+  padding:10px 13px;background:var(--irin-subtle);border-bottom-color:var(--irin-line);
+  gap:8px;align-items:baseline;flex-wrap:wrap;
+}
+body[data-module=ledger] #app .day-date{font-size:13px;line-height:1.4}
+body[data-module=ledger] #app .day-totals{display:block;font-size:11.5px;line-height:1.4;overflow-wrap:anywhere}
+body[data-module=ledger] #app .tx-row{
+  gap:10px;padding:12px 13px;align-items:flex-start;border-bottom-color:var(--irin-line);
+}
+body[data-module=ledger] #app .tx-row:active{background:var(--irin-subtle)}
+body[data-module=ledger] #app .tx-icon{
+  width:36px;height:36px;font-size:17px;border-radius:11px;
+  background:var(--irin-subtle);color:var(--irin-text);
+}
+body[data-module=ledger] #app .tx-title{font-size:15px;font-weight:650;line-height:1.4;overflow-wrap:anywhere;min-width:0}
+body[data-module=ledger] #app .tx-sub{font-size:12px;line-height:1.45;gap:3px 7px;overflow-wrap:anywhere}
+body[data-module=ledger] #app .tx-sub span{min-width:0;overflow-wrap:anywhere}
+body[data-module=ledger] #app .tx-right{max-width:44%;min-width:0;overflow-wrap:anywhere}
+body[data-module=ledger] #app .tx-amount{font-size:16px;line-height:1.35}
+body[data-module=ledger] #app .tx-amount.expense{color:var(--irin-text)}
+body[data-module=ledger] #app .tx-amount-sub{font-size:11px;line-height:1.4}
+body[data-module=ledger] #app .tx-title-line{gap:4px 6px}
+body[data-module=ledger] #app .tx-thumbs .thumb-wrap{width:50px;height:50px}
+body[data-module=ledger] #app .section-header{align-items:center;gap:8px;margin:0}
+body[data-module=ledger] #app .section-header h2{margin:0;font-size:19px;font-weight:700;line-height:1.4}
+body[data-module=ledger] #app .section-header p{margin:3px 0 0;font-size:12px;line-height:1.45}
+body[data-module=ledger] #app .section-header .btn{min-height:42px;white-space:nowrap;max-width:100%;font-size:14px!important}
+body[data-module=ledger] #app .summary-grid{
+  background:var(--irin-surface);border:1px solid var(--irin-line);
+  border-radius:var(--ui-card-radius);gap:0;overflow:hidden;
+}
+body[data-module=ledger] #app .summary-grid .stat-card{
+  min-width:0;background:transparent;border:0;border-radius:0;
+  padding:13px 15px;box-shadow:none;
+}
+body[data-module=ledger] #app .summary-grid .stat-card+ .stat-card{border-inline-start:1px solid var(--irin-line)}
+body[data-module=ledger] #app .summary-grid .stat-label{font-size:12px;line-height:1.45;margin-bottom:3px}
+body[data-module=ledger] #app .summary-grid .stat-value{font-size:23px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+body[data-module=ledger] #app .summary-grid .stat-meta{font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}
+body[data-module=ledger] #app .cards-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+body[data-module=ledger] #app .prepaid-banner{padding:16px 14px;align-items:center;gap:10px}
+body[data-module=ledger] #app .prepaid-banner>div{min-width:0;overflow-wrap:anywhere}
+body[data-module=ledger] #app .card-balance{font-size:24px;line-height:1.3}
+body[data-module=ledger] #app .prepaid-name{font-size:17px;line-height:1.4}
+body[data-module=ledger] #app .prepaid-body{padding:12px 14px;gap:10px}
+body[data-module=ledger] #app .prepaid-metrics{padding:9px 10px;gap:8px;background:var(--irin-subtle)}
+body[data-module=ledger] #app .prepaid-metrics>div{min-width:0;overflow-wrap:anywhere}
+body[data-module=ledger] #app .prepaid-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+body[data-module=ledger] #app .prepaid-actions .btn{min-height:40px;line-height:1.4;font-size:13px!important}
+body[data-module=ledger] #app .card-head{margin-bottom:10px;gap:8px;align-items:center}
+body[data-module=ledger] #app .card-head h3{font-size:16px;line-height:1.45}
+body[data-module=ledger] #app .stats-two-col{gap:12px}
+body[data-module=ledger] #app .stats-two-col>*{min-width:0}
+body[data-module=ledger] #modal-backdrop .modal-dialog{
+  border-radius:18px;border-color:var(--irin-line);background:var(--irin-surface);
+  box-shadow:var(--ui-elevated);
+}
+body[data-module=ledger] #modal-backdrop .modal-header{padding:12px 16px;border-color:var(--irin-line)}
+body[data-module=ledger] #modal-backdrop .modal-header h3{font-size:18px;line-height:1.45;font-weight:700}
+body[data-module=ledger] #modal-backdrop .modal-body{padding:14px 16px 16px;min-height:0}
+body[data-module=ledger] #modal-backdrop .modal-footer{
+  position:sticky;bottom:-16px;background:var(--irin-surface);
+  padding:12px 0 3px;z-index:2;border-color:var(--irin-line);
+}
+body[data-module=ledger] #modal-backdrop .modal-footer .btn{min-height:42px}
+body[data-module=ledger] #modal-backdrop .field label{font-size:13px;line-height:1.45}
+body[data-module=ledger] #modal-backdrop .ai-review{border-radius:12px}
+@media(max-width:820px){
+  body[data-module=ledger] #app .topbar-inner{display:flex;flex-direction:column;gap:7px;padding:8px var(--ui-gutter) 7px}
+  body[data-module=ledger] #app .ledger-tabs{order:0;width:100%;gap:2px}
+  body[data-module=ledger] #app .ledger-tabs .nav-pill{min-height:36px;padding:5px 2px;font-size:13px!important}
+  body[data-module=ledger] #app .ledger-period-actions{order:1;width:100%;justify-content:space-between;gap:8px}
+  body[data-module=ledger] #app .main-container{padding:8px var(--ui-gutter) 12px}
+  body[data-module=ledger] #app .view.active,
+  body[data-module=ledger] #app #view-ledger.active{display:flex;flex-direction:column;gap:10px}
+  body[data-module=ledger] #app .ledger-overview-main{padding:15px 14px;gap:10px;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+  body[data-module=ledger] #app .ledger-expense-amount{font-size:30px;margin-top:7px}
+  body[data-module=ledger] #app .ledger-overview-balance{padding-inline-start:11px;gap:8px}
+  body[data-module=ledger] #app .ledger-overview-metric strong{font-size:16px}
+  body[data-module=ledger] #app .ledger-overview-link{padding:10px 13px;gap:3px}
+  body[data-module=ledger] #app .ledger-secondary-amount{font-size:19px}
+  body[data-module=ledger] #app .ledger-entry{padding:11px 12px;gap:7px}
+  body[data-module=ledger] #app .ledger-entry .ai-text-input{min-height:62px;height:62px;flex:none;resize:vertical;padding:9px 10px}
+  body[data-module=ledger] #app .ledger-entry .ai-actions .btn{min-height:42px}
+  body[data-module=ledger] #app .ledger-records-head h2{font-size:17px}
+  body[data-module=ledger] #app .ledger-records{gap:7px}
+  body[data-module=ledger] #app .ledger-filter-panel{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+  body[data-module=ledger] #app .ledger-filter-panel:has(#btn-clear-filters[hidden]) label:last-of-type{grid-column:1/-1}
+  body[data-module=ledger] #app .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-module=ledger] #app .summary-grid .stat-card{border-inline-start:0;padding:11px 12px}
+  body[data-module=ledger] #app .summary-grid .stat-card:nth-child(even){border-inline-start:1px solid var(--irin-line)}
+  body[data-module=ledger] #app .summary-grid .stat-card:nth-child(n+3){border-top:1px solid var(--irin-line)}
+  body[data-module=ledger] #app .summary-grid .stat-value{font-size:21px}
+  body[data-module=ledger] #app .stats-two-col{grid-template-columns:minmax(0,1fr);gap:10px}
+  body[data-module=ledger] #app .section-header h2{font-size:18px}
+  body[data-module=ledger] #app .section-header .btn{font-size:13px!important}
+  body[data-module=ledger] #modal-backdrop .modal-dialog{border-radius:18px 18px 0 0}
+  body[data-module=ledger] #modal-backdrop .modal-header{padding:12px 14px}
+  body[data-module=ledger] #modal-backdrop .modal-body{padding:12px 14px calc(13px + env(safe-area-inset-bottom,0px))}
+  body[data-module=ledger] #modal-backdrop .modal-footer{bottom:0;padding:10px 0 4px;gap:7px}
+}
+@media(max-width:360px){
+  body[data-module=ledger] #app .month-picker .icon-btn{width:34px;min-width:34px}
+  body[data-module=ledger] #app .month-picker input[type=month]{width:122px;font-size:14px!important}
+  body[data-module=ledger] #app #btn-open-tx-modal{padding-inline:10px}
+  body[data-module=ledger] #app .ledger-expense-amount{font-size:27px}
+  body[data-module=ledger] #app .ledger-overview-main{padding:13px 11px}
+  body[data-module=ledger] #app .ledger-overview-balance{padding-inline-start:9px}
+  body[data-module=ledger] #app .ledger-overview-metric strong{font-size:15px}
+  body[data-module=ledger] #app .ledger-overview-link{padding:9px 11px}
+  body[data-module=ledger] #app .ledger-secondary-amount{font-size:18px}
+  body[data-module=ledger] #app .ledger-tabs .nav-pill{font-size:12px!important}
+  body[data-module=ledger] #app .ledger-entry .ai-title{font-size:16px}
+}
+/* The ledger form focuses the amount, then groups related fields compactly. */
+body[data-module=ledger] #modal-backdrop #tx-form{gap:11px}
+body[data-module=ledger] #modal-backdrop #tx-form .ledger-primary-fields{gap:9px;grid-template-columns:minmax(0,1fr)}
+body[data-module=ledger] #modal-backdrop #tx-form .ledger-amount-field{
+  border-radius:13px;border:1px solid var(--irin-line);background:var(--irin-subtle);
+  padding:10px 12px;gap:4px;
+}
+body[data-module=ledger] #modal-backdrop #tx-form .ledger-amount-field input{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  font-size:29px!important;font-weight:650;line-height:1.28;min-height:44px;
+  padding:0;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
+}
+body[data-module=ledger] #modal-backdrop #tx-form .ledger-amount-field:focus-within{
+  border-color:var(--ui-focus);box-shadow:var(--ring);
+}
+body[data-module=ledger] #modal-backdrop #tx-form #tx-type-tabs{
+  background:var(--irin-subtle);padding:3px;border-radius:12px;gap:3px;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+}
+body[data-module=ledger] #modal-backdrop #tx-form #tx-type-tabs .seg-tab{
+  min-width:0;padding:6px 3px;border:1px solid transparent;
+  background:transparent;border-radius:9px;line-height:1.35;
+  white-space:normal;overflow-wrap:anywhere;font-size:12px!important;
+}
+body[data-module=ledger] #modal-backdrop #tx-form #tx-type-tabs .seg-tab.active{
+  background:var(--irin-surface);border-color:var(--irin-line);color:var(--irin-text);font-weight:700;
+}
+body[data-module=ledger] #modal-backdrop #tx-form .form-grid-2:not(.ledger-primary-fields){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0;
+}
+body[data-module=ledger] #modal-backdrop #tx-form .field{min-width:0}
+body[data-module=ledger] #modal-backdrop #tx-form .field :is(input,select){
+  width:100%;min-width:0;max-width:100%;
+}
+@media(max-width:400px){
+  body[data-module=ledger] #modal-backdrop #tx-form #tx-type-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:340px){
+  body[data-module=ledger] #modal-backdrop #tx-form .form-grid-2:not(.ledger-primary-fields){grid-template-columns:minmax(0,1fr)}
+}

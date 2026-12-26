@@ -44,17 +44,17 @@
       let registration=await navigator.serviceWorker.getRegistration('/');
       if(!registration||new URL(registration.scope).pathname!=='/'||!registration.active){
         registration=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
-      }else if(navigator.onLine&&due('irin-sw-update-paper13',300000)){registration.update().catch(()=>{});}
+      }else if(navigator.onLine&&due('irin-sw-update-paper14',300000)){registration.update().catch(()=>{});}
       await activateRoot(registration);
       // Only remove the old Irin module registrations, once the new root
       // worker has activated. Other origins/registrations are unaffected.
-      if(due('irin-sw-cleanup-paper13',300000)){
+      if(due('irin-sw-cleanup-paper14',300000)){
         const older=(await navigator.serviceWorker.getRegistrations()).filter(r=>['/notes','/pomodoro'].includes(new URL(r.scope).pathname.replace(/\/$/,'')));
         await Promise.allSettled(older.map(r=>r.unregister()));
       }
       document.documentElement.dataset.pwaState='ready';
-      if(navigator.onLine&&due('irin-sw-cache-paper13',300000))registration.active?.postMessage({type:'IRIN_ENSURE_CACHE'});
-      try{const cache=await caches.open('irin-pwa-shell-20261226-paper13');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
+      if(navigator.onLine&&due('irin-sw-cache-paper14',300000))registration.active?.postMessage({type:'IRIN_ENSURE_CACHE'});
+      try{const cache=await caches.open('irin-pwa-shell-20261226-paper14');document.documentElement.dataset.pwaOffline=(await cache.match('/pwa/offline.html'))?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}
       return registration;
     }catch(error){document.documentElement.dataset.pwaState='unavailable';document.documentElement.dataset.pwaError=String(error?.name||'Error')+': '+String(error?.message||'').slice(0,250);console.warn('Irin PWA registration:',error?.name,error?.message);return null;}
   })();
@@ -80,7 +80,7 @@
     });
     document.addEventListener('click',event=>{
       const logout=event.target.closest?.('a[href="/cdn-cgi/access/logout"]');
-      if(logout){navigator.serviceWorker?.controller?.postMessage({type:'IRIN_LOGOUT'});try{for(const key of ['irin-sw-update-paper13','irin-sw-cleanup-paper13','irin-sw-cache-paper13'])sessionStorage.removeItem(key)}catch{}return;}
+      if(logout){navigator.serviceWorker?.controller?.postMessage({type:'IRIN_LOGOUT'});try{for(const key of ['irin-sw-update-paper14','irin-sw-cleanup-paper14','irin-sw-cache-paper14'])sessionStorage.removeItem(key)}catch{}return;}
 
     });
     window.addEventListener('pageshow',()=>document.querySelectorAll('.irin-pending').forEach(el=>el.classList.remove('irin-pending')));
