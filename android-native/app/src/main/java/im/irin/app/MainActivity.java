@@ -216,23 +216,43 @@ public final class MainActivity extends Activity {
    theme();build();navigate("settings");
   }));
  }
+ static String cacheSize(long n){
+  if(n>=1000000000L)return String.format(Locale.ROOT,n%1000000000L==0?"%.0f GB":"%.2f GB",n/1e9);
+  if(n>=1000000L)return String.format(Locale.ROOT,n%1000000L==0?"%.0f MB":"%.1f MB",n/1e6);
+  return n>=1000?String.format(Locale.ROOT,"%.1f KB",n/1e3):n+" B";
+ }
  void settings(){
-  heading(body,"设置");
   option("外观","mode",new String[]{"跟随系统","浅色","深色"});
   option("色调","tone",new String[]{"松绿","靛蓝","赤陶","紫藤"});
   option("字体","font",new String[]{"宋体","系统字体"});
   option("字号","scale",new String[]{"标准","大","特大"});
-  LinearLayout cache=card(body);TextView usage=text("本机缓存",15,ink,true);cache.addView(usage);
-  run(modules.originals::used,size->usage.setText("图片缓存  "+bytes(size)+" / "+bytes(modules.originals.limit)));
-  action(cache,"调整上限",false,()->sheet("图片缓存上限",new String[]{"256 MB","512 MB","1 GB","2 GB"},i->{
+  LinearLayout cache=card(body),info=row();cache.addView(info,-1,-2);
+  info.addView(text("图片缓存",15,ink,true));hgap(info,8);
+  TextView usage=text("— / "+cacheSize(modules.originals.limit),13,muted,false);
+  usage.setGravity(Gravity.END);weight(info,usage);gap(cache,10);
+  LinearLayout meter=row();meter.setBackground(bg(soft,4,false));meter.setClipToOutline(true);
+  View fill=new View(this);fill.setBackgroundColor(accent);meter.setWeightSum(1f);
+  meter.addView(fill,new LinearLayout.LayoutParams(0,-1,0f));cache.addView(meter,-1,dp(6));gap(cache,8);
+  run(modules.originals::used,size->{
+   long cap=modules.originals.limit;
+   usage.setText(cacheSize(size)+" / "+cacheSize(cap));
+   float fraction=Math.min(1f,(float)size/Math.max(1L,cap));
+   fill.setLayoutParams(new LinearLayout.LayoutParams(0,-1,fraction));
+   meter.setContentDescription("已使用 "+Math.round(fraction*100)+"%");
+  });
+  LinearLayout controls=row();cache.addView(controls,-1,-2);
+  weight(controls,button("调整上限",false,()->sheet("图片缓存上限",new String[]{"256 MB","512 MB","1 GB","2 GB"},i->{
    long cap=new long[]{256000000L,512000000L,1000000000L,2000000000L}[i];
    run(()->{modules.originals.resize(cap);return true;},ok->{prefs().edit().putLong("limit",cap).apply();navigate("settings");});
-  }));
-  action(cache,"清理缓存",false,()->confirm("清理图片和页面缓存？登录、服务器设置与下载文件将保留。",()->run(()->{modules.originals.clear();return true;},ok->{BrowserPane.clearResources(this);api.invalidate();diaryState=null;modules.thumbs.evictAll();navigate("settings");})));
+  })));
+  hgap(controls,8);weight(controls,button("清理缓存",false,()->confirm("清理图片和页面缓存？登录、服务器设置与下载文件将保留。",()->run(()->{modules.originals.clear();return true;},ok->{BrowserPane.clearResources(this);api.invalidate();diaryState=null;modules.thumbs.evictAll();navigate("settings");}))));
   action(body,"检查更新 · "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,true,updates::check);
   action(body,"下载中心",false,()->DriveDownloads.panel(this));
-  action(body,"通知权限",false,()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName())));
-  if(!getSystemService(AlarmManager.class).canScheduleExactAlarms())action(body,"允许准时提醒",false,()->startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName()))));
+  LinearLayout permissions=row();body.addView(permissions,-1,-2);gap(body,8);
+  weight(permissions,button("通知权限",false,()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()))));
+  if(!getSystemService(AlarmManager.class).canScheduleExactAlarms()){
+   hgap(permissions,8);weight(permissions,button("允许准时提醒",false,()->startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())))));
+  }
   line(body,api.ORIGIN,14,false);
   action(body,"退出登录",false,()->confirm("退出当前账号？",()->run(()->{api.logout();return true;},v->loginPage())));
  }
