@@ -271,3 +271,26 @@ export async function parseBillImage(env, dataUrl, hintText, ctx) {
 
   throw lastErr || new Error("AI 账单识图失败");
 }
+
+export async function planDraft(env, input) {
+  const {text, module, today} = input || {};
+  if (typeof text !== "string" || !text.trim() || text.length > 600 ||
+      !["calendar","countdown","subscription"].includes(module) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error("invalid input");
+  const system = '仅把用户文本解析为 JSON，无需解释。今天为北京时间 '+today+'，当前模块 '+module+
+    '。字段 title(去除指令和日期后的名称),original(修改时原名称，新增时空),date(截止或到期日期 YYYY-MM-DD),time(HH:mm),kind(schedule日程/deadline截止日),note(备注),price(数字),currency(CNY或USD),start(订阅开始日期),period(day/week/month/quarter/year/lifetime),renew(自动续费布尔)。未提到的字段省略，不编造。';
+  for (const model of new Set([env.TEXT_AI_MODEL || '@cf/zai-org/glm-4.7-flash','@cf/google/gemma-4-26b-a4b-it'])) {
+    try {
+      const result = await env.AI.run(model,{messages:[{role:'system',content:system},{role:'user',content:text}],...inferenceOptions(model)});
+      const draft=extractJsonObject(extractRawText(result));
+      if (!draft || typeof draft.title!=='string' || !draft.title.trim()) continue;
+      const clean={};
+      for (const key of ['title','original','note','date','start','time','kind','period','currency'])
+        if (typeof draft[key]==='string') clean[key]=draft[key].trim().slice(0,300);
+      if (typeof draft.renew==='boolean') clean.renew=draft.renew;
+      if (typeof draft.price==='number' && draft.price>=0) clean.price=draft.price;
+      return {draft:clean};
+    } catch {}
+  }
+  throw new Error("no draft");
+}

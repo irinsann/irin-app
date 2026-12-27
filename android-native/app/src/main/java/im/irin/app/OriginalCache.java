@@ -15,7 +15,10 @@ final class OriginalCache {
  static{Arrays.setAll(lanes,i->new Object());}
  interface Writer { void write(OutputStream out)throws Exception; }
  private final File dir;
- private final long limit;
+ volatile long limit;
+ void resize(long cap)throws IOException{
+  synchronized(LOCK){limit=cap;File sentinel=new File(dir,"limit.part");try{reserve(sentinel,0);}finally{pending.remove(sentinel);}}
+ }
  OriginalCache(File dir,long limit){this.dir=dir;this.limit=limit;}
  private File[] files()throws IOException{
   if(!dir.isDirectory()&&!dir.mkdirs()&&!dir.isDirectory())throw new IOException("无法创建图片缓存");

@@ -51,7 +51,7 @@ const catalogue = {
     ['summary','GET'],['rate','GET PUT'],['rate/refresh','POST'],['export','GET','download'],
   ],
 };
-const builtins = [['health','GET'],['session','GET'],['openapi.json','GET','schema']];
+const builtins = [['planner/draft','POST'],['health','GET'],['session','GET'],['openapi.json','GET','schema']];
 export const routes = [...builtins.map(([path,methods,kind])=>({path,methods:methods.split(' '),kind,module:null})),
   ...Object.entries(catalogue).flatMap(([module,items])=>items.map(([path,methods,kind])=>({path:module+'/'+path,methods:methods.split(' '),kind,module})))];
 const split = path=>path.split('/');
@@ -126,12 +126,17 @@ export function openapi(){
   }
   return {openapi:'3.1.0',info:{title:'Irin Native API',version:'1.0.0',description:'Authenticated v1 gateway. DTOs and query semantics follow existing module handlers; schemas for module-specific payloads are intentionally open during the migration.'},servers:[{url:'/api/v1'}],security:[{CloudflareAccess:[]}],paths,components:{securitySchemes:{CloudflareAccess:{type:'apiKey',in:'cookie',name:'CF_Authorization',description:'Valid Cloudflare Access session required; no new native authentication credential is issued.'}},schemas:{Meta:{type:'object',required:['api_version','request_id'],properties:{api_version:{const:'1'},request_id:{type:'string'}}},Success:{type:'object',required:['ok','data','meta'],properties:{ok:{const:true},data:{},meta:{'$ref':'#/components/schemas/Meta'}}},Error:{type:'object',required:['ok','error','meta'],properties:{ok:{const:false},error:{type:'object',required:['code','message'],properties:{code:{type:'string'},message:{type:'string'},details:objectSchema}},meta:{'$ref':'#/components/schemas/Meta'}}}}}};
 }
-export async function nativeAPI(request,auth,dispatch){
+export async function nativeAPI(request,auth,dispatch,plan){
   const id=crypto.randomUUID();
   const url=new URL(request.url),resolved=resolveRoute(url.pathname,request.method);
   if(!resolved.route)return failure(resolved.status,id,undefined,undefined,resolved.allow?{Allow:resolved.allow}:undefined);
   const {route,tail}=resolved;
   if(!route.module){
+    if(route.path==='planner/draft'){
+      if(Number(request.headers.get('content-length'))>8192)return failure(413,id);
+      try{return success(await plan(await request.json()),id);}
+      catch{return failure(422,id,'无法解析，请补充名称和日期后重试');}
+    }
     if(route.path==='health')return success({status:'ok',version},id);
     if(route.path==='session')return success({authenticated:true,user:{email:auth.email},auth:'cloudflare_access',modules:Object.keys(catalogue)},id);
     return json(openapi(),200,id);

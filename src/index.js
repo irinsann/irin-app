@@ -1,3 +1,4 @@
+import {planDraft} from './ledger/ai.js';
 import diary from './diary/worker.js';
 import ledger from './ledger/worker.js';
 import subscriptions from './subscriptions/index.js';
@@ -99,7 +100,7 @@ const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/favicon.svg','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 const THEME_INIT = '<script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script>';
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.example.invalid" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.example.invalid/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=paper16"><link rel="stylesheet" href="/ui.css?v=paper16"><script defer src="/shared.js?v=paper16"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#f5f4ef"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.irin.im" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=paper16"><link rel="stylesheet" href="/ui.css?v=paper16"><script defer src="/shared.js?v=paper16"></script>';
 }
 const PROGRAM_REV = 'paper16';
 async function staticProgram(request,env) {
@@ -283,12 +284,12 @@ async function publicMedia(request, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.hostname === 's.example.invalid') return drive.publicFetch(request,env);
-    if (url.hostname === 'assets.example.invalid') {
+    if (url.hostname === 's.irin.im') return drive.publicFetch(request,env);
+    if (url.hostname === 'assets.irin.im') {
       if (url.pathname === '/' || url.pathname === '/favicon.svg') return assetsLanding(request,env);
       return url.pathname.startsWith('/fonts/') ? songFont(request,ctx) : publicMedia(request,env);
     }
-    if (url.hostname !== 'app.example.invalid') return new Response('Not found', {status:404});
+    if (url.hostname !== 'app.irin.im') return new Response('Not found', {status:404});
     // The only unauthenticated route on the private app origin. Digital Asset
     // Links contains public Android signing metadata, never app/account data.
     if(url.pathname==='/.well-known/assetlinks.json'){
@@ -306,7 +307,7 @@ export default {
       const origin=request.headers.get('Origin');
       if ((origin&&origin!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site') return versioned?apiFailure(403):new Response('Forbidden',{status:403});
     }
-    if(versioned)return nativeAPI(request,auth,(name,forward)=>MODULES[name].worker.fetch(forward,moduleEnv(env,name),ctx));
+    if(versioned)return nativeAPI(request,auth,(name,forward)=>MODULES[name].worker.fetch(forward,moduleEnv(env,name),ctx),input=>planDraft(moduleEnv(env,'ledger'),input));
     if (url.pathname === '/') return spaShell(request,env);
     if(PWA_ASSETS.has(url.pathname)&&['GET','HEAD'].includes(request.method))return pwaAsset(request,env);
     if (url.pathname === '/shared.css'||url.pathname === '/shared.js'||url.pathname === '/ui.css'||url.pathname === '/router.js') return staticProgram(request,env);

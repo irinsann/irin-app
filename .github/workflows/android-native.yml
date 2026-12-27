@@ -113,7 +113,7 @@ jobs:
           fi
       - name: Compile native UI
         working-directory: android-native
-        run: gradle --no-daemon :app:testWebviewReleaseUnitTest :app:testGeckoviewReleaseUnitTest :app:assembleRelease -PreleaseCode="$CODE" -PreleaseName="$VERSION" -PgeckoVersion="$GECKO" -PirinOrigin=https://app.irin.im -PirinAccessAudience="$IRIN_ACCESS_AUD" -PirinAccessIssuer="$IRIN_ACCESS_ISSUER"
+        run: gradle --no-daemon :app:test :app:assembleRelease -PreleaseCode="$CODE" -PreleaseName="$VERSION" -PgeckoVersion="$GECKO" -PirinOrigin=https://app.irin.im -PirinAccessAudience="$IRIN_ACCESS_AUD" -PirinAccessIssuer="$IRIN_ACCESS_ISSUER"
       - name: Prepare unsigned APK and Android signing tools
         run: |
           set -euo pipefail

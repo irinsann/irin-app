@@ -40,11 +40,8 @@ final class PhotoViewer extends View {
   setClickable(true);setContentDescription("图片，轻触关闭，双击缩放");
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
   LinearLayout root=a.col();scene=root;root.setBackgroundColor(Color.BLACK);
-  root.setOnApplyWindowInsetsListener((v,in)->{var bars=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return in;});
-  LinearLayout top=a.row();label=a.text("",14,Color.WHITE,false);label.setGravity(Gravity.CENTER);
-  top.addView(control("关闭",this::closePhoto));a.weight(top,label);top.addView(control("适宽",this::fitWidth));
-  root.addView(top,-1,-2);root.addView(this,new LinearLayout.LayoutParams(-1,0,1));
-  if(items.size()>1){LinearLayout nav=a.row();a.weight(nav,control("上一张",()->show(index-1)));a.weight(nav,control("下一张",()->show(index+1)));root.addView(nav,-1,-2);}
+  label=a.text("",14,Color.WHITE,false);root.addView(this,-1,-1);
+  setVerticalScrollBarEnabled(false);setHorizontalScrollBarEnabled(false);
   gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
    public boolean onDown(MotionEvent e){fromTop=decoder==null||y>=-1;return true;}
    public boolean onDoubleTap(MotionEvent e){if(scale>fit*1.1f)fitWidth();else zoom(2.5f,e.getX(),e.getY());return true;}
@@ -72,10 +69,13 @@ final class PhotoViewer extends View {
   dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
   dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
   dialog.setContentView(root);dialog.setOnDismissListener(d->{clear();worker.shutdown();});
-  dialog.show();label.setOnClickListener(v->{if(decoder==null&&!busy)show(index);});
+  dialog.show();Window window=dialog.getWindow();window.setDecorFitsSystemWindows(false);
+  WindowManager.LayoutParams lp=window.getAttributes();lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;window.setAttributes(lp);
+  WindowInsetsController controller=window.getInsetsController();if(controller!=null){controller.hide(WindowInsets.Type.systemBars());controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}
+  label.setOnClickListener(v->{if(decoder==null&&!busy)show(index);});
   show(start);
  }
- @Override public boolean performClick(){super.performClick();closePhoto();return true;}
+ @Override public boolean performClick(){super.performClick();if(decoder==null&&!busy)show(index);else closePhoto();return true;}
  void closePhoto(){
   if(closing||!dialog.isShowing())return;closing=true;
   if(!android.animation.ValueAnimator.areAnimatorsEnabled()){dialog.dismiss();return;}
@@ -117,7 +117,7 @@ final class PhotoViewer extends View {
     Bitmap small=dec.decodeRegion(new Rect(0,0,w,h),opts);
     BitmapRegionDecoder ready=dec;dec=null;
     host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;label.setText((index+1)+" / "+urls.size());fitWidth();});
-   }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;label.setText("读取失败，点此重试");}});}
+   }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;host.toast("读取失败，轻触重试");}});}
    finally{if(dec!=null)dec.recycle();}
   });
  }
