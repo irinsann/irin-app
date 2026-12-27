@@ -1,12 +1,13 @@
 <resources>
 <style name="IrinTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+ <item name="android:scrollbars">none</item>
  <item name="android:fontFamily">sans</item>
  <item name="android:windowLightStatusBar">true</item>
- <item name="android:statusBarColor">#F5F4EF</item>
- <item name="android:navigationBarColor">#F5F4EF</item>
+ <item name="android:statusBarColor">#F2F5F4</item>
+ <item name="android:navigationBarColor">#F2F5F4</item>
  <item name="android:windowLightNavigationBar">true</item>
  <item name="android:colorAccent">#365D48</item>
  <item name="android:windowActionModeOverlay">true</item>
- <item name="android:windowBackground">#F5F4EF</item>
+ <item name="android:windowBackground">#F2F5F4</item>
 </style>
 </resources>

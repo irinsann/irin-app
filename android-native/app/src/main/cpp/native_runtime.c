@@ -3,6 +3,8 @@
 #define IRIN_ABI "arm64-v8a"
 #elif defined(__arm__)
 #define IRIN_ABI "armeabi-v7a"
+#elif defined(__x86_64__)
+#define IRIN_ABI "x86_64"
 #elif defined(__i386__)
 #define IRIN_ABI "x86"
 #else
