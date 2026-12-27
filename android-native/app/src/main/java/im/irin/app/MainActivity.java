@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
  static final int[] icons={R.drawable.ir_0,R.drawable.ir_1,R.drawable.ir_2,R.drawable.ir_3,R.drawable.ir_4,R.drawable.ir_5,R.drawable.ir_6,R.drawable.ir_7,R.drawable.ir_8,R.drawable.ir_9,R.drawable.ir_10,R.drawable.ir_11,R.drawable.ir_12,R.drawable.ir_13};
  Api api;Inbox inbox;Modules modules;LinearLayout root,body,toolbar,dock;TextView status;
  final ExecutorService pool=Executors.newFixedThreadPool(3); final Handler handler=new Handler(Looper.getMainLooper());
- int paper,surface,ink,muted,border,accent,soft;boolean dark;String current="home";int epoch=0;boolean staging,uploading;
+ int paper,surface,ink,muted,border,accent,soft;boolean dark;String current="home";volatile int epoch=0;boolean staging,uploading;
  private volatile long lastProgress; private java.util.function.Consumer<List<Uri>> picker;private java.util.function.Consumer<Uri> saver;
  interface Work<T>{T run()throws Exception;}
  interface Success<T>{void accept(T result)throws Exception;}
@@ -36,19 +36,32 @@ public final class MainActivity extends Activity {
  void theme(){dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;paper=Color.parseColor(dark?"#101916":"#F2F5F4");surface=Color.parseColor(dark?"#1B2824":"#FFFFFF");ink=Color.parseColor(dark?"#E8E8DE":"#132D26");muted=Color.parseColor(dark?"#A5B2A5":"#67766B");border=Color.parseColor(dark?"#39443B":"#DBDFD6");accent=Color.parseColor(dark?"#BBD0B4":"#116753");soft=Color.parseColor(dark?"#314338":"#E1EFEB");}
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(dp(1),border);return b;}
- void tap(View v,int c,int radius,boolean stroke){v.setBackground(new RippleDrawable(ColorStateList.valueOf(dark?0x33FFFFFF:0x22365D48),bg(c,radius,stroke),null));}
+ void enter(View v){
+  v.animate().cancel();v.setAlpha(1);v.setTranslationY(0);
+  if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
+  v.setAlpha(.84f);v.setTranslationY(dp(7));
+  v.animate().alpha(1).translationY(0).setDuration(185).setInterpolator(new android.view.animation.PathInterpolator(.2f,0,0,1)).start();
+ }
+ void tap(View v,int c,int radius,boolean stroke){
+  android.animation.StateListAnimator states=new android.animation.StateListAnimator();
+  for(boolean down:new boolean[]{true,false}){
+   float k=down?.975f:1f;
+   var anim=android.animation.ObjectAnimator.ofPropertyValuesHolder(v,android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,k),android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,k));
+   anim.setDuration(down?75:145);states.addState(down?new int[]{android.R.attr.state_pressed}:new int[0],anim);
+  }
+  v.setStateListAnimator(states);v.setBackground(new RippleDrawable(ColorStateList.valueOf(dark?0x33FFFFFF:0x22365D48),bg(c,radius,stroke),null));}
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
  TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));t.setLineSpacing(dp(2),1.04f);t.setIncludeFontPadding(true);return t;}
  void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  void hgap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(n),1));}
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
- TextView button(String title,boolean primary,Runnable click){TextView t=text(title,14,primary?(dark?paper:Color.WHITE):ink,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(13),dp(10),dp(13),dp(10));tap(t,primary?accent:soft,15,false);t.setTextColor(primary?(dark?paper:Color.WHITE):accent);t.setOnClickListener(v->click.run());t.setFocusable(true);return t;}
+ TextView button(String title,boolean primary,Runnable click){TextView t=text(title,14,primary?(dark?paper:Color.WHITE):ink,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(9),dp(9),dp(9),dp(9));tap(t,primary?accent:surface,15,false);t.setTextColor(primary?(dark?paper:Color.WHITE):accent);t.setOnClickListener(v->click.run());t.setFocusable(true);return t;}
  void action(LinearLayout l,String title,boolean primary,Runnable click){l.addView(button(title,primary,click),new LinearLayout.LayoutParams(-1,-2));gap(l,8);}
  void actions(LinearLayout l,String a,Runnable ra,String b,Runnable rb){LinearLayout r=row();weight(r,button(a,l!=body||l.getChildCount()==0,ra));hgap(r,8);weight(r,button(b,false,rb));l.addView(r);gap(l,9);}
- LinearLayout card(LinearLayout l){LinearLayout c=col();c.setPadding(dp(15),dp(12),dp(15),dp(12));tap(c,surface,18,false);c.setElevation(0);l.addView(c,new LinearLayout.LayoutParams(-1,-2));gap(l,10);return c;}
+ LinearLayout card(LinearLayout l){LinearLayout c=col();c.setPadding(dp(16),dp(15),dp(16),dp(15));tap(c,surface,20,false);c.setElevation(0);l.addView(c,new LinearLayout.LayoutParams(-1,-2));gap(l,10);return c;}
  TextView heading(LinearLayout l,String s){TextView t=text(s,21,ink,true);l.addView(t);gap(l,8);return t;}
- void line(LinearLayout l,String s,int size,boolean strong){TextView t=text(s,size,strong?ink:muted,strong);l.addView(t);gap(l,5);}
+ void line(LinearLayout l,String s,int size,boolean strong){if(s==null||s.trim().isEmpty())return;TextView t=text(s,size,strong?ink:muted,strong);l.addView(t);gap(l,5);}
  boolean detail;
  int section(){return Math.max(0,Arrays.asList(KEYS).indexOf(current));}
  ImageView glyph(int id,int color,int size){
@@ -69,15 +82,19 @@ public final class MainActivity extends Activity {
  }
  void empty(LinearLayout l,String s){TextView t=text(s,14,muted,false);t.setGravity(Gravity.CENTER);t.setPadding(dp(10),dp(28),dp(10),dp(28));l.addView(t);}
  ScrollView pages;LinearLayout dashboard;
- void build(){theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));dashboard=col();dashboard.setVisibility(View.GONE);root.addView(dashboard,new LinearLayout.LayoutParams(-1,0,1));dock=row();dock.setPadding(dp(6),dp(6),dp(6),dp(6));dock.setBackground(bg(surface,34,false));dock.setElevation(dp(3));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(8));root.addView(dock,lp);setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(14)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(14)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
+ void build(){theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));dashboard=col();dashboard.setVisibility(View.GONE);root.addView(dashboard,new LinearLayout.LayoutParams(-1,0,1));dock=row();dock.setPadding(dp(6),dp(6),dp(6),dp(6));dock.setBackground(bg(surface,34,false));dock.setElevation(dp(3));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(8));root.addView(dock,lp);setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  void page(String title){
   dashboard.setVisibility(View.GONE);pages.setVisibility(View.VISIBLE);epoch++;body.removeAllViews();toolbar.removeAllViews();((ScrollView)body.getParent()).scrollTo(0,0);
   boolean home=current.equals("home");detail=!home&&!"share".equals(current)&&!title.equals(TITLES[section()]);
   if(home){ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);toolbar.addView(logo,dp(42),dp(42));}
   else toolbar.addView(tool(11,"返回",this::onBackPressed));
   hgap(toolbar,10);TextView t=text(title,home?29:22,ink,true);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);weight(toolbar,t);
-  if(api.loggedIn())toolbar.addView(home?tool(13,"快速新建",this::quick):tool(12,"刷新列表",()->navigate(current)));
-  nav();body.animate().cancel();body.setAlpha(.65f);body.setTranslationY(dp(5));body.animate().alpha(1).translationY(0).setDuration(155).start();
+  if(api.loggedIn())toolbar.addView(home?tool(13,"快速新建",this::quick):tool(12,"刷新列表",()->{api.invalidate();modules.thumbs.evictAll();navigate(current);}));
+  if(!home&&api.loggedIn()&&!current.equals("share")){
+   TextView web=text("网页版",13,accent,true);web.setGravity(Gravity.CENTER);web.setPadding(dp(10),0,dp(10),0);web.setMinHeight(dp(44));tap(web,paper,16,false);
+   String route=current;web.setOnClickListener(v->openBrowser(Api.ORIGIN+"/"+route));toolbar.addView(web,toolbar.getChildCount()-1);
+  }
+  nav();if(!home)enter(body);
  }
  void quick(){
   sheet("快速新建",new String[]{"写日记","记一笔","添加倒数日","写笔记","上传到云盘"},i->{
@@ -85,7 +102,7 @@ public final class MainActivity extends Activity {
    switch(i){case 0:modules.diaryEdit(null,null);break;case 1:modules.txEdit(null,null);break;case 2:modules.eventEdit(null);break;case 3:modules.noteEdit(null);break;case 4:pick("*/*",true,u->stage(u,null));}
   });
  }
- void nav(){
+ String lastDock="";LinearLayout builtDock;void nav(){if(builtDock==dock&&lastDock.equals(current)&&api.loggedIn()&&dock.getVisibility()==View.VISIBLE)return;builtDock=dock;lastDock=current;
   dock.removeAllViews();dock.setVisibility(api.loggedIn()?View.VISIBLE:View.GONE);if(!api.loggedIn())return;
   String[] keys={"diary","ledger","home","drive","more"},labels={"日迹","记账","首页","云盘","更多"};int[] ids={0,1,8,5,9};
   for(int i=0;i<5;i++){
@@ -121,7 +138,7 @@ public final class MainActivity extends Activity {
   area.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
    public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
     if(area!=dashboard||!current.equals("home")||area.getVisibility()!=View.VISIBLE){area.removeOnLayoutChangeListener(this);return;}
-    if(b>t&&r>l){area.removeOnLayoutChangeListener(this);area.post(()->{if(area==dashboard&&area.getVisibility()==View.VISIBLE)drawHome(area);});}
+    if(b>t&&r>l){area.removeOnLayoutChangeListener(this);area.post(()->{if(area==dashboard&&area.getVisibility()==View.VISIBLE)drawHome(area);enter(area);});}
    }
   });area.requestLayout();
  }
@@ -133,7 +150,7 @@ public final class MainActivity extends Activity {
   int usable=h-(!inbox.items().isEmpty()?dp(58):0);
   if(usable>dp(430)){
    LinearLayout strip=col();strip.setPadding(dp(18),dp(13),dp(18),dp(14));
-   GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff103e35,0xff207560});g.setCornerRadius(dp(23));strip.setBackground(g);
+   GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff103d37,0xff24655b});g.setCornerRadius(dp(23));strip.setBackground(g);
    Calendar day=Calendar.getInstance();int today=(day.get(Calendar.DAY_OF_WEEK)+5)%7;
    TextView date=text(new SimpleDateFormat("M 月 d 日   EEEE",Locale.CHINA).format(day.getTime()),19,Color.WHITE,true);strip.addView(date,-1,-2);
    day.add(Calendar.DATE,-today);gap(strip,9);LinearLayout week=row();strip.addView(week,-1,-2);
@@ -147,7 +164,7 @@ public final class MainActivity extends Activity {
    for(int j=i;j<i+cols;j++){
     String key=KEYS[j];boolean stacked=usable>dp(620)&&cols==2;
     LinearLayout tile=stacked?col():row();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(4),0,dp(4),0);
-    tap(tile,surface,20,false);int size=stacked?44:32;
+    tap(tile,surface,20,false);int size=stacked?48:34;
     if(w/cols>=dp(134)&&usable>dp(145)){
      int tone=dark?Color.rgb(120+Color.red(colors[j])/2,120+Color.green(colors[j])/2,120+Color.blue(colors[j])/2):colors[j];
      ImageView ic=glyph(j,tone,size);int inset=dp(stacked?9:6);ic.setPadding(inset,inset,inset,inset);ic.setBackground(bg((tone&0xffffff)|0x18000000,stacked?16:12,false));tile.addView(ic);
@@ -163,7 +180,7 @@ public final class MainActivity extends Activity {
  private AlertDialog loginDialog;
  private boolean loginStarting;
  void openBrowser(String url){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
- void loginPage(){current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
+ void loginPage(){modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
  void accessLogin(){
   if(loginStarting||loginDialog!=null)return;loginStarting=true;
   run(api::beginAccess,d->{
@@ -178,7 +195,7 @@ public final class MainActivity extends Activity {
    }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
   },()->loginStarting=false);
  }
- @Override protected void onDestroy(){if(loginCancel!=null)loginCancel.set(true);pool.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
  void handle(Intent intent){if(intent==null)return;String action=intent.getAction();
   if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> all=new ArrayList<>();if(Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> many=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(many!=null)all.addAll(many);}else{Uri one=intent.getParcelableExtra(Intent.EXTRA_STREAM);if(one!=null)all.add(one);}ClipData clip=intent.getClipData();if(clip!=null)for(int j=0;j<clip.getItemCount();j++){Uri uri=clip.getItemAt(j).getUri();if(uri!=null&&!all.contains(uri))all.add(uri);}String t=intent.getStringExtra(Intent.EXTRA_TEXT);setIntent(new Intent(this,MainActivity.class));stage(all,t);}
  }
@@ -193,7 +210,7 @@ public final class MainActivity extends Activity {
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null)return;if(request==41&&picker!=null){ArrayList<Uri> list=new ArrayList<>();if(data.getData()!=null)list.add(data.getData());if(data.getClipData()!=null)for(int j=0;j<data.getClipData().getItemCount();j++){Uri u=data.getClipData().getItemAt(j).getUri();if(!list.contains(u))list.add(u);}java.util.function.Consumer<List<Uri>> c=picker;picker=null;c.accept(list);}if(request==42&&saver!=null&&data.getData()!=null){java.util.function.Consumer<Uri> c=saver;saver=null;c.accept(data.getData());}}
  <T>void run(Work<T> w,Success<T> s){run(w,s,()->{});}
  <T>void run(Work<T> w,Success<T> s,Runnable failed){pool.execute(()->{try{T v=w.run();handler.post(()->{if(isFinishing()||isDestroyed())return;try{s.accept(v);}catch(Exception e){failed.run();alert("操作失败",message(e));}});}catch(Exception e){handler.post(()->{if(isFinishing()||isDestroyed())return;failed.run();if(e instanceof Api.Failure&&((Api.Failure)e).status==401){api.clear();alert("需要重新登录","会话已过期，请重新登录");loginPage();}else alert("操作失败",message(e));});}});}
- <T>void load(Work<T> w,Success<T> s){int gen=epoch;TextView loading=text("正在加载…",14,muted,false);body.addView(loading);pool.execute(()->{try{T value=w.run();handler.post(()->{if(isDestroyed()||gen!=epoch)return;body.removeView(loading);try{s.accept(value);}catch(Exception e){alert("显示失败",message(e));}});}catch(Exception e){handler.post(()->{if(isDestroyed()||gen!=epoch)return;body.removeView(loading);if(e instanceof Api.Failure&&((Api.Failure)e).status==401){api.clear();loginPage();}else{line(body,message(e),14,false);action(body,"重试",false,()->navigate(current));}});}});}
+ <T>void load(Work<T> w,Success<T> s){int gen=epoch;TextView loading=text("正在加载…",14,muted,false);handler.postDelayed(()->{if(gen==epoch&&!isDestroyed()&&loading.getTag()==null)body.addView(loading);},300);pool.execute(()->{try{T value=w.run();handler.post(()->{if(isDestroyed()||gen!=epoch)return;loading.setTag(true);body.removeView(loading);try{s.accept(value);}catch(Exception e){alert("显示失败",message(e));}});}catch(Exception e){handler.post(()->{if(isDestroyed()||gen!=epoch)return;loading.setTag(true);body.removeView(loading);if(e instanceof Api.Failure&&((Api.Failure)e).status==401){api.clear();loginPage();}else{line(body,message(e),14,false);action(body,"重试",false,()->navigate(current));}});}});}
  static String message(Exception e){String m=e.getMessage();return m==null||m.isEmpty()?"暂时无法完成，请重试":m.length()>220?m.substring(0,220):m;}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  void alert(String title,String s){new AlertDialog.Builder(this).setTitle(title).setMessage(s).setPositiveButton("好",null).show();}

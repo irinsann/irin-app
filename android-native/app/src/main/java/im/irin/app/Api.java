@@ -32,7 +32,7 @@ final class Api {
  static String path(String s){return Uri.encode(s);}
  static class Failure extends IOException{final int status;Failure(int s,String m){super(m);status=s;}}
  boolean loggedIn(){JSONObject t=token;return t!=null&&!str(t,"access_token").isEmpty()&&t.optLong("expires_at")>System.currentTimeMillis();}
- synchronized void clear(){token=null;vault.delete("access_session_v3");}
+ synchronized void clear(){invalidate();token=null;vault.delete("access_session_v3");}
  private JSONObject raw(Request r)throws Exception {
   try(Response res=http.newCall(r).execute()){
    String body=res.body()==null?"":res.body().string(); JSONObject o;
@@ -112,14 +112,32 @@ final class Api {
  }
  JSONObject call(String method,String path,JSONObject body)throws Exception{
   RequestBody b=body==null?((method.equals("POST")||method.equals("PUT")||method.equals("PATCH"))?RequestBody.create("{}",JSON):null):RequestBody.create(body.toString(),JSON);
-  return unwrap(raw(request(method,path,b)));
+  JSONObject result=unwrap(raw(request(method,path,b)));if(!method.equals("GET"))invalidate();return result;
  }
- JSONObject get(String p)throws Exception{return call("GET",p,null);}
+ final android.util.LruCache<String,JSONObject> recent=new android.util.LruCache<>(32);
+ final java.util.concurrent.ConcurrentHashMap<String,java.util.concurrent.FutureTask<JSONObject>> active=new java.util.concurrent.ConcurrentHashMap<>();
+ volatile long generation;
+ synchronized void invalidate(){generation++;recent.evictAll();}
+ JSONObject get(String p)throws Exception{
+  if(!loggedIn())throw new Failure(401,"会话已过期");
+  long gen=generation;String key=gen+" "+p;
+  JSONObject hit=recent.get(key);
+  if(hit!=null&&android.os.SystemClock.elapsedRealtime()-hit.optLong("time")<25000)return hit.getJSONObject("value");
+  java.util.concurrent.FutureTask<JSONObject> task=new java.util.concurrent.FutureTask<>(()->{
+   JSONObject r=call("GET",p,null);
+   synchronized(this){if(gen==generation)recent.put(key,obj("time",android.os.SystemClock.elapsedRealtime(),"value",r));}
+   return r;
+  });
+  var prior=active.putIfAbsent(key,task);
+  try{if(prior==null)task.run();return (prior==null?task:prior).get();}
+  catch(java.util.concurrent.ExecutionException e){if(e.getCause() instanceof Exception)throw (Exception)e.getCause();throw e;}
+  finally{if(prior==null)active.remove(key,task);}
+ }
  JSONObject post(String p,JSONObject o)throws Exception{return call("POST",p,o);}
  JSONObject put(String p,JSONObject o)throws Exception{return call("PUT",p,o);}
  JSONObject patch(String p,JSONObject o)throws Exception{return call("PATCH",p,o);}
  JSONObject delete(String p,JSONObject o)throws Exception{return call("DELETE",p,o);}
- JSONObject binary(String method,String path,RequestBody body)throws Exception{return unwrap(raw(request(method,path,body)));}
+ JSONObject binary(String method,String path,RequestBody body)throws Exception{JSONObject result=unwrap(raw(request(method,path,body)));invalidate();return result;}
  private JSONObject unwrap(JSONObject o)throws Exception{
   if(!o.optBoolean("ok"))throw new IOException(str(item(o,"error"),"message"));
   JSONObject d=o.optJSONObject("data");if(d!=null)return d;JSONArray a=o.optJSONArray("data");return a==null?new JSONObject():obj("items",a);
