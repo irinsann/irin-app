@@ -1,0 +1,109 @@
+package im.irin.app;
+
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.MediaStore;
+import android.view.*;
+import android.widget.*;
+import java.util.concurrent.*;
+import java.io.*;
+import okhttp3.Call;
+import okhttp3.Response;
+import org.json.JSONObject;
+
+public final class DriveDownloads extends Service {
+ static final CopyOnWriteArrayList<Job> jobs=new CopyOnWriteArrayList<>();
+ static final String CHANNEL="drive-download";
+ final ExecutorService queue=Executors.newSingleThreadExecutor();
+ static final class Job {
+  final String id,name,mime;final long size;
+  volatile long bytes;volatile String state="排队中";
+  volatile Call call;volatile Uri saved;volatile boolean cancelled;
+  Job(JSONObject j){id=Api.str(j,"id");name=Inbox.safeName(Api.str(j,"name"));String type=Api.str(j,"mime");mime=type.isEmpty()?"application/octet-stream":type;size=j.optLong("size",-1);}
+  void cancel(){cancelled=true;Call c=call;if(c!=null)c.cancel();}
+  boolean active(){return state.equals("排队中")||state.equals("下载中");}
+ }
+ static void start(MainActivity a,Job job){
+  for(Job other:jobs)if(other.active()&&other.id.equals(job.id)){a.toast("已在下载队列中");return;}
+  job.cancelled=false;job.bytes=0;job.state="排队中";jobs.remove(job);jobs.add(0,job);
+  try{a.startForegroundService(new Intent(a,DriveDownloads.class).putExtra("node",job.id));a.toast("已加入下载中心");}
+  catch(RuntimeException e){job.state="启动失败";a.toast("暂时无法开始下载");}
+ }
+ static void logout(){for(Job j:jobs)if(j.active())j.cancel();jobs.clear();}
+ static void panel(MainActivity a){
+  a.page("下载中心");a.line(a.body,"下载 / Irin",14,false);
+  if(jobs.isEmpty()){a.empty(a.body,"暂无下载");return;}
+  int epoch=a.epoch;
+  for(Job j:jobs){
+   LinearLayout card=a.card(a.body);a.line(card,j.name,16,true);
+   TextView state=a.text("",13,a.muted,false);card.addView(state);
+   ProgressBar progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+   progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));card.addView(progress,-1,a.dp(14));
+   TextView action=a.button("",false,()->{
+    if(j.active())j.cancel();
+    else if(j.saved!=null){
+     try{a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(j.saved,j.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
+     catch(RuntimeException e){a.toast("找不到能打开此文件的应用");}
+    }else{start(a,j);panel(a);}
+   });
+   card.addView(action,-1,-2);
+   new Runnable(){public void run(){
+    if(epoch!=a.epoch||a.isDestroyed())return;
+    boolean active=j.active();state.setText(j.state+"   "+MainActivity.bytes(j.bytes)+(j.size>0?" / "+MainActivity.bytes(j.size):""));
+    progress.setProgress((int)Math.min(1000,j.bytes*1000/Math.max(1,j.size)));progress.setVisibility(active?View.VISIBLE:View.GONE);
+    action.setText(active?"取消":j.saved!=null?"打开文件":"重新下载");
+    if(active)a.handler.postDelayed(this,350);
+   }}.run();
+  }
+ }
+ @Override public IBinder onBind(Intent intent){return null;}
+ @Override public void onCreate(){
+  super.onCreate();getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"云盘下载",NotificationManager.IMPORTANCE_LOW));
+ }
+ Notification message(Job job){
+  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ir_5).setContentTitle("Irin 云盘").setOngoing(true).setOnlyAlertOnce(true);
+  if(job!=null)b.setContentText(job.name).setProgress(100,(int)Math.min(100,job.bytes*100/Math.max(1,job.size)),job.size<=0);
+  return b.build();
+ }
+ @Override public int onStartCommand(Intent intent,int flags,int startId){
+  startForeground(61,message(null));String node=intent==null?null:intent.getStringExtra("node");
+  Job selected=null;for(Job j:jobs)if(j.id.equals(node)&&j.state.equals("排队中")){selected=j;break;}
+  final Job job=selected;
+  queue.execute(()->{try{if(job!=null)download(job);}finally{stopSelfResult(startId);}});
+  return START_NOT_STICKY;
+ }
+ void download(Job job){
+  ContentResolver cr=getContentResolver();Uri pending=null;
+  try{
+   if(job.cancelled)throw new InterruptedIOException();
+   job.state="下载中";Api api=new Api(this);
+   job.call=api.http.newCall(api.request("GET","/drive/nodes/"+Api.path(job.id)+"/download",null));
+   if(job.cancelled)throw new InterruptedIOException();
+   try(Response res=job.call.execute()){
+    if(res.code()!=200||res.body()==null)throw new IOException("下载失败");
+    ContentValues data=new ContentValues();
+    data.put(MediaStore.MediaColumns.DISPLAY_NAME,job.name);
+    data.put(MediaStore.MediaColumns.MIME_TYPE,job.mime);
+    data.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Irin");
+    data.put(MediaStore.MediaColumns.IS_PENDING,1);
+    pending=cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,data);
+    if(pending==null)throw new IOException();
+    try(InputStream in=res.body().byteStream();OutputStream out=cr.openOutputStream(pending,"w")){
+     if(out==null)throw new IOException();byte[] buffer=new byte[131072];long last=0;int n;
+     while((n=in.read(buffer))!=-1){
+      if(job.cancelled)throw new InterruptedIOException();out.write(buffer,0,n);job.bytes+=n;
+      long now=SystemClock.elapsedRealtime();if(now-last>900){last=now;getSystemService(NotificationManager.class).notify(61,message(job));}
+     }
+    }
+    if(job.cancelled||job.size>=0&&job.bytes!=job.size)throw new IOException();
+    data.clear();data.put(MediaStore.MediaColumns.IS_PENDING,0);if(cr.update(pending,data,null,null)!=1)throw new IOException();
+    job.saved=pending;pending=null;job.state="已完成";
+   }
+  }catch(Exception e){job.state=job.cancelled?"已取消":"下载失败";}
+  finally{job.call=null;if(pending!=null)try{cr.delete(pending,null,null);}catch(Exception ignored){}}
+ }
+ @Override public void onTimeout(int startId,int fgsType){for(Job j:jobs)if(j.active())j.cancel();stopSelf();}
+ @Override public void onDestroy(){queue.shutdown();super.onDestroy();}
+}

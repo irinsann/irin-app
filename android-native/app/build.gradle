@@ -12,8 +12,8 @@ android {
         minSdk 34
 
         targetSdk 35
-        versionCode 12
-        versionName '2.7.0'
+        versionCode 13
+        versionName '2.8.0'
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
         def accessIssuer = providers.gradleProperty('irinAccessIssuer').orElse('').get()
         if (!accessAudience.matches('[a-fA-F0-9]{64}')) throw new GradleException('Cloudflare Access application audience required')
@@ -36,6 +36,9 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
+    for (artifact in ['commonmark','commonmark-ext-gfm-tables','commonmark-ext-gfm-strikethrough','commonmark-ext-task-list-items','commonmark-ext-autolink','commonmark-ext-footnotes']) {
+        implementation "org.commonmark:${artifact}:0.24.0"
+    }
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
     implementation 'androidx.core:core:1.13.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
@@ -43,3 +46,20 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
 
+
+def songDir = layout.buildDirectory.dir('generated/song/res')
+def song = tasks.register('prepareSong') {
+    def dest = songDir.get().file('font/irin_song.ttf').asFile
+    def digest = '050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9'
+    inputs.property('fontHash',digest)
+    outputs.file(dest)
+    doLast {
+        dest.parentFile.mkdirs()
+        def source = new URL('https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf')
+        def data = source.bytes
+        if (java.security.MessageDigest.getInstance('SHA-256').digest(data).encodeHex().toString() != digest) throw new GradleException('Unexpected Noto Serif SC font digest')
+        dest.bytes = data
+    }
+}
+android.sourceSets.main.res.srcDir(songDir)
+tasks.named('preBuild').configure { dependsOn(song) }

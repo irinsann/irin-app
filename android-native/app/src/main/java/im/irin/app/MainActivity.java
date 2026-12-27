@@ -33,9 +33,12 @@ public final class MainActivity extends Activity {
  @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);build();if(staging||uploading)sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
  @Override public void onBackPressed(){if(detail){navigate(current);return;}if("drive".equals(current)&&modules.driveBack())return;if(!"home".equals(current)&&api.loggedIn()){navigate("home");return;}super.onBackPressed();}
- void theme(){dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;paper=Color.parseColor(dark?"#101916":"#F2F5F4");surface=Color.parseColor(dark?"#1B2824":"#FFFFFF");ink=Color.parseColor(dark?"#E8E8DE":"#132D26");muted=Color.parseColor(dark?"#A5B2A5":"#67766B");border=Color.parseColor(dark?"#39443B":"#DBDFD6");accent=Color.parseColor(dark?"#BBD0B4":"#116753");soft=Color.parseColor(dark?"#314338":"#E1EFEB");}
+ Typeface song;
+ NoteEditor notebook;
+ static final int RADIUS=18;
+ void theme(){song=getResources().getFont(R.font.irin_song);dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;paper=Color.parseColor(dark?"#101916":"#F2F5F4");surface=Color.parseColor(dark?"#1B2824":"#FFFFFF");ink=Color.parseColor(dark?"#E8E8DE":"#132D26");muted=Color.parseColor(dark?"#A5B2A5":"#67766B");border=Color.parseColor(dark?"#39443B":"#DBDFD6");accent=Color.parseColor(dark?"#BBD0B4":"#116753");soft=Color.parseColor(dark?"#314338":"#E1EFEB");}
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
- GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(dp(1),border);return b;}
+ GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius<=6?radius:radius>=28?40:RADIUS));if(stroke)b.setStroke(dp(1),border);return b;}
  void enter(View v){Motion.reveal(v,dp(9),.76f);}
  void tap(View v,int c,int radius,boolean stroke){
   android.animation.StateListAnimator states=new android.animation.StateListAnimator();
@@ -47,7 +50,7 @@ public final class MainActivity extends Activity {
   v.setStateListAnimator(states);v.setBackground(new RippleDrawable(ColorStateList.valueOf(dark?0x33FFFFFF:0x22365D48),bg(c,radius,stroke),null));}
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));t.setLineSpacing(dp(2),1.04f);t.setIncludeFontPadding(true);return t;}
+ TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?650:400,false));t.setLineSpacing(dp(2),1.04f);t.setIncludeFontPadding(true);return t;}
  void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  void hgap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(n),1));}
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
@@ -64,7 +67,7 @@ public final class MainActivity extends Activity {
   v.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));return v;
  }
  ImageView tool(int id,String name,Runnable task){
-  ImageView v=glyph(id,ink,46);v.setPadding(dp(11),dp(11),dp(11),dp(11));tap(v,paper,23,false);
+  ImageView v=glyph(id,ink,46);v.setPadding(dp(11),dp(11),dp(11),dp(11));tap(v,Color.TRANSPARENT,23,false);
   v.setContentDescription(name);v.setOnClickListener(x->task.run());return v;
  }
  void listItem(LinearLayout l,String label,String detailText,Runnable click){
@@ -99,7 +102,7 @@ public final class MainActivity extends Activity {
  }
  FrameLayout contentFrame;DiaryFeed feed;
  ScrollView pages;LinearLayout dashboard;
- void build(){feed=null;theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
+ void build(){feed=null;theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
   swipe=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
   swipe.setColorSchemeColors(accent);swipe.setProgressBackgroundColorSchemeColor(surface);
@@ -107,8 +110,15 @@ public final class MainActivity extends Activity {
   scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);contentFrame=new FrameLayout(this);contentFrame.addView(scroll,-1,-1);swipe.addView(contentFrame,-1,-1);
   swipe.setOnChildScrollUpCallback((outer,child)->feed!=null?feed.list.canScrollVertically(-1):pages.canScrollVertically(-1));
   viewport.addView(swipe,-1,-1);
+  pages.setClipToPadding(false);pages.setPadding(0,dp(70),0,0);
+  swipe.setProgressViewOffset(false,dp(16),dp(86));
   dashboard=col();dashboard.setVisibility(View.GONE);
-  FrameLayout.LayoutParams homeSpace=new FrameLayout.LayoutParams(-1,-1);homeSpace.bottomMargin=dp(84);viewport.addView(dashboard,homeSpace);
+  FrameLayout.LayoutParams homeSpace=new FrameLayout.LayoutParams(-1,-1);homeSpace.bottomMargin=dp(84);homeSpace.topMargin=dp(70);viewport.addView(dashboard,homeSpace);
+  GradientDrawable topGlass=bg((surface&0xffffff)|0xf6000000,40,false);
+  topGlass.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
+  toolbar.setBackground(topGlass);toolbar.setClickable(true);toolbar.setPadding(dp(7),dp(4),dp(7),dp(4));
+  FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(-1,dp(56),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+  topParams.setMargins(dp(6),dp(8),dp(6),0);viewport.addView(toolbar,topParams);
   dock=row();dock.setPadding(dp(5),dp(5),dp(5),dp(5));
   GradientDrawable capsule=bg((surface&0xffffff)|0xf6000000,40,false);
   capsule.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
@@ -121,7 +131,7 @@ public final class MainActivity extends Activity {
    if(body.getPaddingBottom()!=reserve+dp(8))body.setPadding(0,dp(12),0,reserve+dp(8));
    if(homeSpace.bottomMargin!=reserve){homeSpace.bottomMargin=reserve;dashboard.setLayoutParams(homeSpace);
     if(dashboard.getVisibility()==View.VISIBLE)dashboard.post(()->{if(dashboard.getParent()==v&&dashboard.getVisibility()==View.VISIBLE)drawHome(dashboard);});}
-   int width=Math.min(dp(480),Math.max(1,r-l-dp(12)));if(floating.width!=width){floating.width=width;dock.setLayoutParams(floating);}
+   int width=Math.min(dp(480),Math.max(1,r-l-dp(12)));if(floating.width!=width){topParams.width=width;toolbar.setLayoutParams(topParams);floating.width=width;dock.setLayoutParams(floating);}
   });
   setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  void page(String title){
@@ -132,8 +142,9 @@ public final class MainActivity extends Activity {
   dashboard.setVisibility(View.GONE);swipe.setVisibility(View.VISIBLE);epoch++;body.removeAllViews();toolbar.removeAllViews();pages.scrollTo(0,0);
   boolean home=current.equals("home");detail=!home&&!"share".equals(current)&&!title.equals(TITLES[section()]);
   if(home){ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);toolbar.addView(logo,dp(42),dp(42));}
-  else toolbar.addView(tool(11,"返回",this::onBackPressed));
-  hgap(toolbar,home?10:2);TextView t=text(title,home?29:23,ink,true);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);weight(toolbar,t);
+  else if(detail||"share".equals(current))toolbar.addView(tool(11,"返回",this::onBackPressed));
+  else{hgap(toolbar,10);toolbar.addView(glyph(section(),accent,24));}
+  hgap(toolbar,detail?2:10);TextView t=text(title,home?26:21,ink,true);t.setMaxLines(1);t.setAutoSizeTextTypeUniformWithConfiguration(13,home?26:21,1,android.util.TypedValue.COMPLEX_UNIT_SP);t.setEllipsize(android.text.TextUtils.TruncateAt.END);weight(toolbar,t);
   if(home&&api.loggedIn())toolbar.addView(tool(13,"快速新建",this::quick));
   swipe.setEnabled(api.loggedIn()&&!home&&!detail);
   nav();if(!home)enter(body);
@@ -157,7 +168,7 @@ public final class MainActivity extends Activity {
   }
  }
  void styleSheet(Dialog dialog){
-  Window w=dialog.getWindow();w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(bg(paper,26,false));
+  Window w=dialog.getWindow();w.setWindowAnimations(R.style.IrinSheetMotion);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(bg(paper,26,false));
   w.setLayout(Math.min(dp(560),getResources().getDisplayMetrics().widthPixels-dp(16)),-2);
   WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(8);lp.dimAmount=.32f;w.setAttributes(lp);
  }
@@ -168,8 +179,8 @@ public final class MainActivity extends Activity {
  }
  void more(){sheet("更多",new String[]{"番茄钟","倒数日","记事本","图床","订阅管理","检查更新  ·  "+BuildConfig.VERSION_NAME,"图片缓存","退出登录"},n->{if(n==5)updates.check();else if(n==6)modules.cacheInfo();else if(n==7)confirm("退出登录？",()->run(()->{api.logout();return true;},x->loginPage()));else navigate(KEYS[new int[]{2,3,4,6,7}[n]]);});}
  LinearLayout banner(String title,String sub){
-  LinearLayout box=col();box.setPadding(dp(21),dp(19),dp(21),dp(20));GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff183c34,0xff376350});g.setCornerRadius(dp(24));box.setBackground(g);
-  box.addView(text(title,14,0xffc7dfcf,false));gap(box,5);TextView big=text(sub,30,Color.WHITE,true);big.setTypeface(Typeface.SERIF,Typeface.BOLD);box.addView(big);return box;
+  LinearLayout box=col();box.setPadding(dp(21),dp(19),dp(21),dp(20));GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff183c34,0xff376350});g.setCornerRadius(dp(RADIUS));box.setBackground(g);
+  box.addView(text(title,14,0xffc7dfcf,false));gap(box,5);TextView big=text(sub,30,Color.WHITE,true);big.setTypeface(song,Typeface.BOLD);box.addView(big);return box;
  }
 
  void navigate(String key){if(!api.loggedIn()){loginPage();return;}if("share".equals(key)){sharePage();return;}current=key;int index=Arrays.asList(KEYS).indexOf(key);page(index<0?"Apps":TITLES[index]);if(index<0){home();return;}modules.show(key);}
@@ -192,7 +203,7 @@ public final class MainActivity extends Activity {
   int usable=h-(!inbox.items().isEmpty()?dp(58):0);
   if(usable>dp(430)){
    LinearLayout strip=col();strip.setPadding(dp(18),dp(13),dp(18),dp(14));
-   GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff103d37,0xff24655b});g.setCornerRadius(dp(23));strip.setBackground(g);
+   GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff103d37,0xff24655b});g.setCornerRadius(dp(RADIUS));strip.setBackground(g);
    Calendar day=Calendar.getInstance();int today=(day.get(Calendar.DAY_OF_WEEK)+5)%7;
    TextView date=text(new SimpleDateFormat("M 月 d 日   EEEE",Locale.CHINA).format(day.getTime()),19,Color.WHITE,true);strip.addView(date,-1,-2);
    day.add(Calendar.DATE,-today);gap(strip,9);LinearLayout week=row();strip.addView(week,-1,-2);
@@ -230,7 +241,7 @@ public final class MainActivity extends Activity {
    else editor.feedback("未授权定位，可手动填写地点");
   }
  }
- void loginPage(){modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
+ void loginPage(){DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
  void accessLogin(){
   if(loginStarting||loginDialog!=null)return;loginStarting=true;
   run(api::beginAccess,d->{
@@ -245,7 +256,7 @@ public final class MainActivity extends Activity {
    }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
   },()->loginStarting=false);
  }
- @Override protected void onDestroy(){if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
  void handle(Intent intent){if(intent==null)return;String action=intent.getAction();
   if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> all=new ArrayList<>();if(Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> many=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(many!=null)all.addAll(many);}else{Uri one=intent.getParcelableExtra(Intent.EXTRA_STREAM);if(one!=null)all.add(one);}ClipData clip=intent.getClipData();if(clip!=null)for(int j=0;j<clip.getItemCount();j++){Uri uri=clip.getItemAt(j).getUri();if(uri!=null&&!all.contains(uri))all.add(uri);}String t=intent.getStringExtra(Intent.EXTRA_TEXT);setIntent(new Intent(this,MainActivity.class));stage(all,t);}
  }
@@ -293,9 +304,9 @@ public final class MainActivity extends Activity {
  class Form{
   final LinearLayout content=col();final ScrollView scroll=new ScrollView(MainActivity.this);
   Form(){scroll.setVerticalScrollBarEnabled(false);scroll.setBackgroundColor(paper);content.setPadding(dp(20),dp(6),dp(20),dp(8));scroll.addView(content);}
-  EditText field(String label,String value,boolean multi){line(content,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(16);e.setMinHeight(dp(50));e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setBackground(bg(surface,14,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,14,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){e.setMinLines(4);e.setGravity(Gravity.TOP);}else e.setSingleLine(true);content.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(content,12);return e;}
+  EditText field(String label,String value,boolean multi){line(content,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(16);e.setMinHeight(dp(50));e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setBackground(bg(surface,14,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,14,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){e.setMinLines(4);e.setGravity(Gravity.TOP);}else e.setSingleLine(true);e.setTypeface(song);content.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(content,12);return e;}
   Spinner select(String label,String[] choices,int index){line(content,label,13,true);Spinner s=new Spinner(MainActivity.this);ArrayAdapter<String> adapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_dropdown_item,choices);s.setAdapter(adapter);s.setSelection(Math.max(0,Math.min(index,choices.length-1)));s.setMinimumHeight(dp(48));content.addView(s);gap(content,8);return s;}
-  CheckBox check(String label,boolean v){CheckBox c=new CheckBox(MainActivity.this);c.setText(label);c.setTextColor(ink);c.setChecked(v);content.addView(c);gap(content,6);return c;}
-  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setTitle(title).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.setOnShowListener(x->{styleSheet(d);Motion.reveal(content,dp(10),.75f);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();d.dismiss();on.accept(b);}catch(Exception e){toast(message(e));}});});d.show();}
+  CheckBox check(String label,boolean v){CheckBox c=new CheckBox(MainActivity.this);c.setText(label);c.setTypeface(song);c.setTextColor(ink);c.setChecked(v);content.addView(c);gap(content,6);return c;}
+  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setTitle(title).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.getWindow().setWindowAnimations(R.style.IrinSheetMotion);d.getWindow().setGravity(Gravity.BOTTOM);d.setOnShowListener(x->{styleSheet(d);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();d.dismiss();on.accept(b);}catch(Exception e){toast(message(e));}});});d.show();}
  }
 }

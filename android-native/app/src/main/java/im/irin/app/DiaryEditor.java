@@ -41,7 +41,7 @@ final class DiaryEditor {
   JSONArray media=array(j,"media");for(int i=0;i<media.length();i++)if(media.optJSONObject(i)!=null)kept.add(media.optJSONObject(i));
   dialog=new AlertDialog.Builder(a).setTitle(old==null?"写日记":"编辑日记").setView(form.scroll).setPositiveButton("保存",null).setNegativeButton("取消",null).create();
   dialog.setOnDismissListener(d->{if(cancel!=null)cancel.cancel();if(a.editor==this)a.editor=null;});
-  dialog.show();a.styleSheet(dialog);dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+  dialog.getWindow().setWindowAnimations(R.style.IrinSheetMotion);dialog.getWindow().setGravity(Gravity.BOTTOM);dialog.show();a.styleSheet(dialog);dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   dialog.getButton(-1).setOnClickListener(v->save());render();
  }
  void feedback(String msg){status.setVisibility(View.VISIBLE);status.setText(msg);}

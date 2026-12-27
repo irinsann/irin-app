@@ -39,7 +39,7 @@ final class FileBadge extends View {
   sheet.moveTo(9,8);sheet.quadTo(9,3,14,3);sheet.lineTo(29,3);sheet.lineTo(40,14);sheet.lineTo(40,40);sheet.quadTo(40,45,35,45);sheet.lineTo(14,45);sheet.quadTo(9,45,9,40);sheet.close();
   tab.moveTo(29,3);tab.lineTo(29,11);tab.quadTo(29,14,32,14);tab.lineTo(40,14);tab.close();
   brush.setStrokeCap(Paint.Cap.ROUND);brush.setStrokeJoin(Paint.Join.ROUND);
-  brush.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brush.setTextAlign(Paint.Align.CENTER);
+  brush.setTypeface(Typeface.create(a.song,Typeface.BOLD));brush.setTextAlign(Paint.Align.CENTER);
  }
  private void fill(int color){brush.setStyle(Paint.Style.FILL);brush.setColor(color);}
  private void pen(int color,float width){fill(color);brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(width);}
