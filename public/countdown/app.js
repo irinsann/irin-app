@@ -1,4 +1,4 @@
-import {todayDate,eventDays,compareEvents} from './dates.js?v=paper16';
+import {todayDate,eventDays,compareEvents} from './dates.js?v=paper17';
 import {uploadJson,mediaProgress} from '/pics/upload-progress.js?v=1';
 
 export function mount(ctx){
@@ -60,7 +60,7 @@ function render(){
 }
 async function load(){
   loaded=false;list.setAttribute('aria-busy','true');$('cd-add').disabled=true;showState('正在加载…');
-  try{const data=await api();events=data.events;loaded=true;render();$('cd-add').disabled=false;message('');}
+  try{const data=await api();events=data.events;loaded=true;render();$('cd-add').disabled=false;message('');openPlan();}
   catch(e){list.setAttribute('aria-busy','false');showState(navigator.onLine?'加载失败，请重试。':'当前离线，联网后查看倒数日。',load,'重试');}
 }
 function openEditor(event=null){
@@ -238,7 +238,13 @@ window.addEventListener('online',()=>{if(!loaded)load();});
 updateToday();load();
 
 
-return {activate(){refreshDay();}};
+function openPlan(){
+  if(!loaded||dialog.open)return;
+  const params=new URLSearchParams(location.search),date=params.get("day"),id=params.get("edit");
+  if(date&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date))openEditor({target_date:date});
+  else if(id){const item=events.find(e=>String(e.id)===id);if(item)openEditor(item);else message("未找到安排，请刷新");}
+}
+return {activate(){refreshDay();openPlan();}};
 }
 // Direct-document fallback for a previously cached shell.
 if(!globalThis.__irinSpa)mount({document:globalThis.document,window:globalThis,history:globalThis.history,location:globalThis.location,matchMedia:globalThis.matchMedia.bind(globalThis),setBodyOverflow:value=>{globalThis.document.body.style.overflow=value;}});
