@@ -22,9 +22,9 @@ final class DiaryFeed extends BaseAdapter {
   m=modules;a=m.a;stats=overview;epoch=a.epoch;
   filters=m.params(m.diaryFilters,"date","tag","location")+(m.diaryTrash?"&trash=1":"")+(m.diaryQ.isEmpty()?"":"&q="+path(m.diaryQ));
   list=new ListView(a);list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);
-  list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setClipToPadding(false);list.setPadding(0,a.dp(82),0,a.dp(20));
+  list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setClipToPadding(false);list.setPadding(0,a.dp(12),0,a.dp(84));
   list.addHeaderView(header,null,false);footer=a.col();list.addFooterView(footer,null,false);
-  marker=a.text("",14,a.muted,true);marker.setSingleLine(true);marker.setMaxWidth(a.getResources().getDisplayMetrics().widthPixels/2);marker.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);marker.setPadding(0,0,a.dp(6),0);marker.setVisibility(View.GONE);a.toolbar.addView(marker);
+  marker=a.text("",14,a.muted,true);marker.setSingleLine(true);marker.setMaxWidth(a.getResources().getDisplayMetrics().widthPixels/2);marker.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);marker.setPadding(a.dp(8),0,a.dp(8),0);marker.setVisibility(View.GONE);a.toolbar.addView(marker);
  }
  record Snapshot(String filters,long generation,long time,ArrayList<JSONObject> rows,int next,int first,int top,JSONObject totals){}
  JSONObject totals;
@@ -52,7 +52,7 @@ final class DiaryFeed extends BaseAdapter {
    public void onScroll(AbsListView v,int first,int count,int total){
     int i=first-1;
     String title=i>=0&&i<rows.size()?DiaryTime.heading(day(i)):"";
-    if(!marker.getText().toString().equals(title))marker.setText(title);marker.setVisibility(title.isEmpty()?View.GONE:View.VISIBLE);
+    if(!marker.getText().toString().equals(title))marker.setText(title);marker.setVisibility(title.isEmpty()?View.GONE:View.VISIBLE);if(active())a.toolbar.setVisibility(title.isEmpty()?View.GONE:View.VISIBLE);
     if(count>0&&!loading&&!failed&&next>0&&first+count>=total-5)list.post(()->{if(active()&&!loading&&!failed&&next>0)fetch(false);});
    }
   });

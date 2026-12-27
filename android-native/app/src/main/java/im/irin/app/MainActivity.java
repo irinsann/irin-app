@@ -107,6 +107,7 @@ public final class MainActivity extends Activity {
   if(swipe.isRefreshing())swipe.setRefreshing(false);
  }
  FrameLayout contentFrame;DiaryFeed feed;DiaryFeed.Snapshot diaryState;boolean returningDiary;
+ FrameLayout switchButton;
  ScrollView pages;
  void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
@@ -131,6 +132,12 @@ public final class MainActivity extends Activity {
   toolbar.setBackground(topGlass);toolbar.setClickable(true);toolbar.setPadding(dp(5),dp(4),dp(5),dp(4));
   FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(-2,dp(56),Gravity.TOP|Gravity.START);
   topParams.setMargins(dp(6),dp(8),dp(6),0);viewport.addView(toolbar,topParams);
+  switchButton=new FrameLayout(this);
+  GradientDrawable bubble=bg(surface,40,false);
+  bubble.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
+  switchButton.setBackground(bubble);switchButton.setClipToOutline(true);
+  FrameLayout.LayoutParams anchor=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.LEFT);
+  anchor.setMargins(dp(6),0,0,dp(14));viewport.addView(switchButton,anchor);
   setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  void page(String title){
   if(feed!=null){diaryState=feed.snapshot();contentFrame.removeView(feed.list);feed=null;}
@@ -142,14 +149,19 @@ public final class MainActivity extends Activity {
   pages.setOnScrollChangeListener((View.OnScrollChangeListener)null);
   boolean settings="settings".equals(current);
   detail=detail&&!(settings&&title.equals("设置"));
+  switchButton.removeAllViews();
+  switchButton.setVisibility(api.loggedIn()?View.VISIBLE:View.GONE);
   if(api.loggedIn()){
    ImageView icon=tool(settings?14:section(),"切换页面 · "+title,this::switcher);
    if(home){icon.clearColorFilter();icon.setImageResource(R.mipmap.ic_launcher);icon.setPadding(dp(5),dp(5),dp(5),dp(5));}
-   toolbar.addView(icon);
+   int inset=dp(home?8:15);icon.setPadding(inset,inset,inset,inset);
+   switchButton.addView(icon,new FrameLayout.LayoutParams(-1,-1));
    if(detail||"share".equals(current))toolbar.addView(tool(11,"返回",this::onBackPressed));
    else if(current.equals("drive"))toolbar.addView(tool(15,"下载中心",()->DriveDownloads.panel(this)));
-  }else toolbar.setVisibility(View.GONE);
-  if(api.loggedIn())toolbar.setVisibility(View.VISIBLE);
+  }
+  boolean hasTop=toolbar.getChildCount()>0;
+  toolbar.setVisibility(hasTop?View.VISIBLE:View.GONE);
+  pages.setPadding(0,hasTop?dp(70):0,0,api.loggedIn()?dp(68):0);
   swipe.setEnabled(api.loggedIn()&&!home&&!detail&&!settings);
   enter(body);Motion.reveal(toolbar,0,.88f);
   body.setFocusableInTouchMode(true);body.requestFocus();
@@ -170,7 +182,7 @@ public final class MainActivity extends Activity {
    }gap(grid,6);
   }
   ScrollView sc=new ScrollView(this);sc.addView(grid);sc.setVerticalScrollBarEnabled(false);
-  dialog.setContentView(sc);dialog.show();styleSheet(dialog);dialog.getWindow().setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);Motion.reveal(grid,0,.8f);
+  dialog.setContentView(sc);dialog.show();styleSheet(dialog);Motion.reveal(grid,0,.8f);
  }
  void styleSheet(Dialog dialog){
   Window w=dialog.getWindow();w.setWindowAnimations(R.style.IrinSheetMotion);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(bg(paper,26,false));
