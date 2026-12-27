@@ -44,48 +44,28 @@ final class Updates {
    if(!newer(version,BuildConfig.VERSION_NAME)){a.alert("已是最新版本","Irin "+BuildConfig.VERSION_NAME);return;}
    JSONArray assets=release.getJSONArray("assets");
    for(String abi:new String[]{Build.SUPPORTED_ABIS[0],"universal"}){
-    String name="Irin-"+version+"-"+abi+".apk";
+    String name="Irin-"+version+"-"+BuildConfig.FLAVOR+"-"+abi+".apk";
     for(int i=0;i<assets.length();i++){
      JSONObject asset=assets.getJSONObject(i);
      if(!name.equals(asset.optString("name")))continue;
      long size=asset.getLong("size");
-     if(size<=0||size>200000000)throw new IOException("安装包大小异常");
+     if(size<=0||size>1000000000)throw new IOException("安装包大小异常");
      String url="https://github.com/"+REPO+"/releases/download/"+tag+"/"+name;
-     new AlertDialog.Builder(a).setTitle("更新至 Irin "+version).setMessage(abi+"  ·  "+MainActivity.bytes(size)+"\n\n"+release.optString("body","")).setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->download(url,size,version)).show();return;
+     new AlertDialog.Builder(a).setTitle("更新至 Irin "+version).setMessage(abi+"  ·  "+MainActivity.bytes(size)+"\n\n"+release.optString("body","")).setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->DriveDownloads.upgrade(a,url,size,version,name)).show();return;
     }
    }
    throw new IOException("未找到适配此设备的安装包");
   },()->busy=false);
  }
- private void download(String url,long size,String version){
-  if(busy)return;busy=true;
-  AlertDialog dialog=new AlertDialog.Builder(a).setTitle("下载更新").setMessage("0%").setCancelable(false).setNegativeButton("取消",null).show();
-  java.util.concurrent.atomic.AtomicBoolean stop=new java.util.concurrent.atomic.AtomicBoolean();
-  dialog.setOnDismissListener(x->stop.set(true));
-  a.run(()->{
-   File dir=new File(a.getCacheDir(),"updates");dir.mkdirs();
-   File file=new File(dir,"Irin-"+version+".apk");boolean verified=false;
-   try{
-    try(Response r=fetch(url);InputStream in=r.body().byteStream();FileOutputStream out=new FileOutputStream(file)){
-     long count=0,last=-1;byte[] buf=new byte[65536];int n;
-     while((n=in.read(buf))!=-1){
-      if(stop.get())return (File)null;
-      count+=n;if(count>size)throw new IOException("安装包大小异常");out.write(buf,0,n);
-      long pct=count*100/size;if(pct!=last){last=pct;a.handler.post(()->dialog.setMessage(pct+"%"));}
-     }
-     if(count!=size)throw new IOException("下载不完整");
-    }
+ static void verify(Context a,File file,String version)throws Exception{
     PackageManager pm=a.getPackageManager();
     PackageInfo archive=pm.getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNING_CERTIFICATES);
     PackageInfo installed=pm.getPackageInfo(a.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
     if(archive==null||!a.getPackageName().equals(archive.packageName)||!version.equals(archive.versionName)
        ||archive.getLongVersionCode()<=installed.getLongVersionCode()||archive.signingInfo==null||installed.signingInfo==null
        ||!Arrays.equals(archive.signingInfo.getApkContentsSigners(),installed.signingInfo.getApkContentsSigners()))throw new IOException("应用版本或签名校验失败");
-    verified=true;return file;
-   }finally{if(!verified)file.delete();}
-  },file->{busy=false;boolean cancelled=stop.get();dialog.dismiss();if(file!=null&&!cancelled)install(file);},()->{busy=false;dialog.dismiss();});
  }
- private void install(File file){
+ void install(File file){
   if(!a.getPackageManager().canRequestPackageInstalls()){
    a.confirm("允许 Irin 安装更新后，返回此处继续安装",()->{
     a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())));

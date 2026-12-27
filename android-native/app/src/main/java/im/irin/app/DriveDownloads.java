@@ -18,12 +18,22 @@ public final class DriveDownloads extends Service {
  static final String CHANNEL="drive-download";
  final ExecutorService queue=Executors.newSingleThreadExecutor();
  static final class Job {
+  final Signals.Speed speed=new Signals.Speed();
+  String updateUrl,version;File apk;
+  java.lang.ref.WeakReference<MainActivity> owner;
+  final int notification=Signals.ids.incrementAndGet();
   final String id,name,mime;final long size;
   volatile long bytes;volatile String state="排队中";
   volatile Call call;volatile Uri saved;volatile boolean cancelled,removing;
   Job(JSONObject j){id=Api.str(j,"id");name=Inbox.safeName(Api.str(j,"name"));String type=Api.str(j,"mime");mime=type.isEmpty()?"application/octet-stream":type;size=j.optLong("size",-1);}
   void cancel(){cancelled=true;Call c=call;if(c!=null)c.cancel();}
+  int percent(){return (int)Math.min(100,bytes*100/Math.max(1,size));}
   boolean active(){return state.equals("排队中")||state.equals("下载中");}
+ }
+ static void upgrade(MainActivity a,String url,long size,String version,String name){
+  Job j=new Job(Api.obj("id","update-"+version,"name",name,"size",size));
+  j.updateUrl=url;j.version=version;j.owner=new java.lang.ref.WeakReference<>(a);
+  start(a,j);panel(a);
  }
  static void start(MainActivity a,Job job){
   for(Job other:jobs)if(other.active()&&other.id.equals(job.id)){a.toast("已在下载队列中");return;}
@@ -44,6 +54,7 @@ public final class DriveDownloads extends Service {
    TextView action=a.button("",false,()->{
     if(j.removing)return;
     if(j.active())j.cancel();
+    else if(j.apk!=null)a.updates.install(j.apk);
     else if(j.saved!=null){
      try{a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(j.saved,j.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
      catch(RuntimeException e){a.toast("找不到能打开此文件的应用");}
@@ -56,15 +67,18 @@ public final class DriveDownloads extends Service {
    remove.setTextColor(a.dark?0xffffafa5:0xffa83731);a.weight(buttons,remove);
    new Runnable(){public void run(){
     if(epoch!=a.epoch||a.isDestroyed())return;
-    boolean active=j.active();remove.setVisibility(active?View.GONE:View.VISIBLE);state.setText(j.state+"   "+MainActivity.bytes(j.bytes)+(active&&j.size>0?" / "+MainActivity.bytes(j.size):""));
+    boolean active=j.active();remove.setVisibility(active?View.GONE:View.VISIBLE);state.setText(j.state+"   "+MainActivity.bytes(j.bytes)+(active&&j.size>0?" / "+MainActivity.bytes(j.size):"")+(active?"  ·  "+j.percent()+"%  ·  "+j.speed.text():""));
     progress.setProgress((int)Math.min(1000,j.bytes*1000/Math.max(1,j.size)));progress.setVisibility(active?View.VISIBLE:View.GONE);
-    action.setText(active?"取消":j.saved!=null?"打开文件":"重新下载");
+    action.setText(active?"取消":j.apk!=null?"安装更新":j.saved!=null?"打开文件":"重新下载");
     if(active)a.handler.postDelayed(this,350);
    }}.run();
   }
  }
  static void askRemove(MainActivity a,Job j){
   if(j.active()||j.removing||!jobs.contains(j))return;
+  if(j.updateUrl!=null){
+   a.confirm("移除更新记录及本地安装包？",()->{if(!j.active()){if(j.apk!=null)j.apk.delete();jobs.remove(j);panel(a);}});return;
+  }
   boolean local=j.saved!=null;
   String cloud="将云盘源文件移至回收站";
   String[] choices=local?new String[]{"同时删除本机已下载文件",cloud}:new String[]{cloud};
@@ -102,7 +116,7 @@ public final class DriveDownloads extends Service {
  }
  Notification message(Job job){
   Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ir_5).setContentTitle("Irin 云盘").setOngoing(true).setOnlyAlertOnce(true);
-  if(job!=null)b.setContentText(job.name).setProgress(100,(int)Math.min(100,job.bytes*100/Math.max(1,job.size)),job.size<=0);
+  if(job!=null)b.setContentTitle(job.name).setContentText(job.percent()+"%  ·  "+job.speed.text()).setProgress(100,(int)Math.min(100,job.bytes*100/Math.max(1,job.size)),job.size<=0);
   return b.build();
  }
  @Override public int onStartCommand(Intent intent,int flags,int startId){
@@ -117,6 +131,7 @@ public final class DriveDownloads extends Service {
   try{
    if(job.cancelled)throw new InterruptedIOException();
    job.state="下载中";Api api=new Api(this);
+   if(job.updateUrl!=null){downloadApk(job);return;}
    job.call=api.http.newCall(api.request("GET","/drive/nodes/"+Api.path(job.id)+"/download",null));
    if(job.cancelled)throw new InterruptedIOException();
    try(Response res=job.call.execute()){
@@ -131,7 +146,7 @@ public final class DriveDownloads extends Service {
     try(InputStream in=res.body().byteStream();OutputStream out=cr.openOutputStream(pending,"w")){
      if(out==null)throw new IOException();byte[] buffer=new byte[131072];long last=0;int n;
      while((n=in.read(buffer))!=-1){
-      if(job.cancelled)throw new InterruptedIOException();out.write(buffer,0,n);job.bytes+=n;
+      if(job.cancelled)throw new InterruptedIOException();out.write(buffer,0,n);job.bytes+=n;job.speed.sample(job.bytes);
       long now=SystemClock.elapsedRealtime();if(now-last>900){last=now;getSystemService(NotificationManager.class).notify(61,message(job));}
      }
     }
@@ -140,7 +155,32 @@ public final class DriveDownloads extends Service {
     job.saved=pending;pending=null;job.state="已完成";
    }
   }catch(Exception e){job.state=job.cancelled?"已取消":"下载失败";}
-  finally{job.call=null;if(pending!=null)try{cr.delete(pending,null,null);}catch(Exception ignored){}}
+  finally{Signals.send(this,job.notification,Signals.notice(this,Signals.TRANSFER,job.state).setContentText(job.name).setAutoCancel(true));job.call=null;if(pending!=null)try{cr.delete(pending,null,null);}catch(Exception ignored){}}
+ }
+ void downloadApk(Job job)throws Exception{
+  File dir=new File(getCacheDir(),"updates");dir.mkdirs();
+  File file=File.createTempFile("irin-",".apk",dir);
+  try{
+   job.call=new okhttp3.OkHttpClient.Builder().followSslRedirects(false).build().newCall(new okhttp3.Request.Builder().url(job.updateUrl).build());
+   if(job.cancelled)throw new InterruptedIOException();
+   try(Response res=job.call.execute()){
+    if(!res.isSuccessful()||res.body()==null)throw new IOException();
+    try(InputStream in=res.body().byteStream();FileOutputStream out=new FileOutputStream(file)){
+     long last=0;byte[] buf=new byte[131072];int n;
+     while((n=in.read(buf))!=-1){
+      if(job.cancelled||job.bytes+n>job.size)throw new IOException();
+      out.write(buf,0,n);job.bytes+=n;job.speed.sample(job.bytes);
+      long now=SystemClock.elapsedRealtime();if(now-last>750){last=now;getSystemService(NotificationManager.class).notify(61,message(job));}
+     }
+    }
+   }
+   if(job.bytes!=job.size||job.cancelled)throw new IOException();
+   Updates.verify(this,file,job.version);
+   if(job.cancelled)throw new InterruptedIOException();
+   job.apk=file;job.state="已验证";
+   MainActivity a=job.owner.get();
+   if(a!=null)a.handler.post(()->{if(!a.isDestroyed()&&!a.isFinishing()&&a.hasWindowFocus()&&jobs.contains(job))a.confirm("更新已验证，立即安装？",()->a.updates.install(file));});
+  }finally{if(job.apk==null)file.delete();}
  }
  @Override public void onTimeout(int startId,int fgsType){for(Job j:jobs)if(j.active())j.cancel();stopSelf();}
  @Override public void onDestroy(){queue.shutdown();super.onDestroy();}
