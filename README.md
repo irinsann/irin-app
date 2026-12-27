@@ -2,6 +2,16 @@
 
 一个面向个人使用的轻量工作台，把日常记录、财务、订阅、媒体、专注计时、笔记、文件管理和倒数日整合到同一个 Web 应用中。原项目：[app.irin.im](https://app.irin.im)（私人站点，不开放访客登录）。
 
+## Android 客户端
+
+[下载最新正式版](https://github.com/irinsann/irin-app/releases/latest) · [构建说明](android-native/README.md)
+
+最低支持 Android 14（API 34）。每个版本提供两种内核、三种架构，共 6 个 APK。
+
+常用手机选择 `arm64-v8a`，老旧 32 位设备选择 `armeabi-v7a`，模拟器 / x86 平板 / ChromeOS 选择 `x86_64`。系统 WebView 版本正常的设备推荐 `webview`（体积小），低版本 WebView 或渲染异常设备推荐 `geckoview`（自带独立内核）。
+
+下载后可用同一版本的 `SHA256SUMS.txt` 核对文件。应用内更新会匹配当前安装的内核和架构。
+
 ## 功能
 
 | 模块 | 路由 | 能力 |

@@ -4,7 +4,6 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.*;
 import android.net.Uri;
-import android.os.Build;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import java.io.*;
@@ -43,16 +42,15 @@ final class Updates {
    String version=tag.substring(1);
    if(!newer(version,BuildConfig.VERSION_NAME)){a.alert("已是最新版本","Irin "+BuildConfig.VERSION_NAME);return;}
    JSONArray assets=release.getJSONArray("assets");
-   for(String abi:new String[]{Build.SUPPORTED_ABIS[0],"universal"}){
-    String name="Irin-"+version+"-"+BuildConfig.ENGINE+"-"+abi+".apk";
-    for(int i=0;i<assets.length();i++){
-     JSONObject asset=assets.getJSONObject(i);
-     if(!name.equals(asset.optString("name")))continue;
-     long size=asset.getLong("size");
-     if(size<=0||size>1000000000)throw new IOException("安装包大小异常");
-     String url="https://github.com/"+REPO+"/releases/download/"+tag+"/"+name;
-     new AlertDialog.Builder(a).setTitle("更新至 Irin "+version).setMessage(abi+"  ·  "+MainActivity.bytes(size)+"\n\n"+release.optString("body","")).setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->DriveDownloads.upgrade(a,url,size,version,name)).show();return;
-    }
+   String abi=NativeRuntime.architecture();
+   String name="Irin-"+version+"-"+BuildConfig.ENGINE+"-"+abi+".apk";
+   for(int i=0;i<assets.length();i++){
+    JSONObject asset=assets.getJSONObject(i);
+    if(!name.equals(asset.optString("name")))continue;
+    long size=asset.getLong("size");
+    if(size<=0||size>1000000000)throw new IOException("安装包大小异常");
+    String url="https://github.com/"+REPO+"/releases/download/"+tag+"/"+name;
+    new AlertDialog.Builder(a).setTitle("更新至 Irin "+version).setMessage(abi+"  ·  "+MainActivity.bytes(size)+"\n\n"+release.optString("body","")).setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->DriveDownloads.upgrade(a,url,size,version,name)).show();return;
    }
    throw new IOException("未找到适配此设备的安装包");
   },()->busy=false);
