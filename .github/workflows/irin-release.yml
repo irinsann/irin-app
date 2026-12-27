@@ -1,43 +1,88 @@
-name: Publish Irin signed APKs
+name: Sign and publish Irin Android
 on:
-  push:
-    branches: [main]
-    paths: ['.github/irin-release.json']
-  workflow_dispatch:
-permissions:
-  actions: read
-  contents: write
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      publish:
+        required: true
+        type: boolean
+permissions: {}
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  sign:
+    if: github.repository == 'irinsann/irin-app' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: android-signing
+    permissions:
+      actions: read
     env:
-      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          persist-credentials: false
-      - name: Verify locally signed builds and publish
+          name: Irin-Native-Unsigned-${{ inputs.version }}
+          path: unsigned
+      - name: Validate unsigned packages
         run: |
           set -euo pipefail
-          run=$(jq -r .run .github/irin-release.json)
-          commit=$(jq -r .commit .github/irin-release.json)
-          test "$(gh run view "$run" --json headSha --jq .headSha)" = "$commit"
-          gh run download "$run" -n Irin-Native-Unsigned-2.2.0 -D build
-          python3 - <<'PY'
-          import json,base64,zlib,hashlib,pathlib,struct
-          meta=json.load(open('.github/irin-release.json'))
-          for abi in ['arm64-v8a','armeabi-v7a','x86','x86_64','universal']:
-              f=meta['files'][abi]
-              raw=pathlib.Path('build/'+abi+'.apk').read_bytes()
-              pieces=json.loads(zlib.decompress(base64.b64decode(f['tail'])))
-              data=b''.join(base64.b64decode(h)+raw[y:y+n] for h,y,n in pieces)
-              assert hashlib.sha256(data).hexdigest()==f['sha256']
-              pathlib.Path('Irin-2.2.0-'+abi+'.apk').write_bytes(data)
-          PY
-          for apk in Irin-*.apk; do
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | grep 'SHA-256 digest: 1abeee6d798106c7a1b21063c83d97602488910b0f29d5a8e43ac5e5fdb1e9ca'
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd unsigned
+          sha256sum -c SHA256SUMS
+          for abi in armeabi-v7a arm64-v8a x86 x86_64 universal; do
+            "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$abi.apk" > info
+            grep -F "package: name='im.irin.app'" info | grep -F "versionName='$VERSION'"
           done
-          sha256sum Irin-*.apk > SHA256SUMS.txt
-          gh release create v2.2.0 Irin-*.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Irin 2.2.0 · Android' --notes 'Android 14 及以上。现代安卓手机通常选择 arm64-v8a。新增 x86_64 和 universal 通用包。首页固定一屏，隐藏滚动条，支持在「更多」中检查更新。登录需要对应站点的 Cloudflare Access 权限。'
-          gh release view v2.2.0 --json assets,isDraft,url --jq '{url,isDraft,files:[.assets[].name]}'
+      - name: Sign and verify all five APKs
+        env:
+          KEYSTORE_B64: ${{ secrets.IRIN_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.IRIN_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/irin.XXXXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "${KEYSTORE_B64:?Missing signing keystore}" | base64 --decode > "$key"
+          unset KEYSTORE_B64
+          mkdir signed
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          for abi in armeabi-v7a arm64-v8a x86 x86_64 universal; do
+            apk="signed/Irin-$VERSION-$abi.apk"
+            "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias irin --ks-pass env:STORE_PASS --v4-signing-enabled false --out "$apk" "unsigned/$abi.apk"
+            "$signer" verify --print-certs "$apk" | grep -Fx 'Signer #1 certificate SHA-256 digest: 1abeee6d798106c7a1b21063c83d97602488910b0f29d5a8e43ac5e5fdb1e9ca'
+          done
+          unset STORE_PASS
+          cd signed
+          sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Irin-signed-${{ inputs.version }}
+          path: signed/*
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    needs: sign
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Irin-signed-${{ inputs.version }}
+          path: signed
+      - name: Publish new versions only
+        working-directory: signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release already exists. Leaving it unchanged."
+            exit 0
+          fi
+          gh release create "v$VERSION" Irin-*.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title "Irin $VERSION · Android" --generate-notes --notes 'Android 14 及以上。现代安卓手机优先下载 arm64-v8a，其他设备可选 universal。'
