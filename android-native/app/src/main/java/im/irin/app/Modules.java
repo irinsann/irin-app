@@ -68,20 +68,30 @@ final class Modules {
  void diary(){
   LinearLayout overview=a.col();a.body.addView(overview);
   a.load(()->api.get("/diary/me"),r->{JSONObject d=item(r,"stats");metrics(overview,"碎片",s(d,"total_entries"),"记录天数",s(d,"total_days"),"连续记录",s(d,"streak_days"));});
-  a.actions(a.body,"写日记",()->diaryEdit(null,null),"AI 回忆",this::recall);
-  a.actions(a.body,diaryQ.isEmpty()?"搜索":diaryQ,()->search("搜索日迹",diaryQ,q->{diaryQ=q;refresh();}),diaryTrash?"返回日迹":"回收站",()->{diaryTrash=!diaryTrash;refresh();});
-  a.action(a.body,"历史上的今天 / AI 回顾",false,()->menu("回顾",new String[]{"历史上的今天","AI 回顾","导出日迹"},n->{if(n==0)a.run(()->api.get("/diary/on-this-day"),r->diaryResults("历史上的今天",array(r,"entries")));if(n==1)a.run(()->api.get("/diary/ai/summaries"),r->{JSONArray arr=array(r,"summaries");StringBuilder b=new StringBuilder();for(int i=0;i<arr.length();i++){JSONObject j=arr.optJSONObject(i);if(j!=null)b.append(first(j,"title","end_date")).append("\n").append(first(j,"summary","content")).append("\n\n");}textDialog("AI 回顾",b.length()==0?"暂无回顾":b.toString());});if(n==2)export("diary");}));
-  a.actions(a.body,"日历",()->calendar(java.time.YearMonth.now()),"标签与足迹",()->fields("日迹筛选",diaryFilters,new String[]{"日期 YYYY-MM-DD","标签","地点"}));
+  Runnable review=()->menu("回顾",new String[]{"历史上的今天","AI 回顾","导出日迹"},n->{if(n==0)a.run(()->api.get("/diary/on-this-day"),r->diaryResults("历史上的今天",array(r,"entries")));if(n==1)a.run(()->api.get("/diary/ai/summaries"),r->{JSONArray arr=array(r,"summaries");StringBuilder b=new StringBuilder();for(int i=0;i<arr.length();i++){JSONObject j=arr.optJSONObject(i);if(j!=null)b.append(first(j,"title","end_date")).append("\n").append(first(j,"summary","content")).append("\n\n");}textDialog("AI 回顾",b.length()==0?"暂无回顾":b.toString());});if(n==2)export("diary");});
+  LinearLayout tools=a.row();a.body.addView(tools);a.gap(a.body,12);
+  a.weight(tools,a.button("写日记",true,()->diaryEdit(null)));a.hgap(tools,6);
+  a.weight(tools,a.button("AI 回忆",false,this::recall));a.hgap(tools,6);
+  a.weight(tools,a.button("日历",false,()->calendar(java.time.YearMonth.now())));a.hgap(tools,6);
+  a.weight(tools,a.button("更多",false,()->menu("日迹",new String[]{"搜索日记","标签与足迹","那年今日与 AI 回顾",diaryTrash?"返回日迹":"回收站"},n->{
+   if(n==0)search("搜索日迹",diaryQ,q->{diaryQ=q;refresh();});
+   if(n==1)fields("日迹筛选",diaryFilters,new String[]{"日期 YYYY-MM-DD","标签","地点"});
+   if(n==2)review.run();
+   if(n==3){diaryTrash=!diaryTrash;refresh();}
+  })));
+  if(diaryTrash)a.action(a.body,"回收站  ·  返回日迹",false,()->{diaryTrash=false;refresh();});
+  if(!diaryQ.isEmpty())a.action(a.body,"清除搜索  ·  "+diaryQ,false,()->{diaryQ="";refresh();});
   reset(diaryFilters);diaryPage(0);
  }
  void diaryPage(int off){final String q="/diary/entries?limit=30&offset="+off+params(diaryFilters,"date","tag","location")+(diaryTrash?"&trash=1":"")+(diaryQ.isEmpty()?"":"&q="+path(diaryQ));a.load(()->api.get(q),r->{list(a.body,array(r,"entries"),j->{LinearLayout c=a.card(a.body);a.line(c,(j.optInt("pinned")==1?"置顶  ·  ":"")+s(j,"entry_date")+"    "+s(j,"location"),13,false);a.line(c,brief(s(j,"content")),16,true);a.line(c,join(array(j,"tags")),13,false);photos(c,array(j,"media"));c.setOnClickListener(v->diaryDetail(j));});if(!r.isNull("next_offset"))append("加载更多",()->diaryPage(r.optInt("next_offset")));});}
  void diaryResults(String title,JSONArray entries){a.page(title);list(a.body,entries,j->a.listItem(a.body,first(j,"entry_date","date"),brief(s(j,"content")),()->diaryDetail(j)));}
  void recall(){MainActivity.Form f=a.new Form();EditText q=f.field("想回忆什么？","",true);f.show("AI 回忆","查询",()->obj("query",value(q)),b->{a.toast("正在检索…");a.run(()->api.post("/diary/ai/recall",b),r->{a.page("AI 回忆");LinearLayout c=a.card(a.body);a.line(c,first(r,"answer","text"),16,true);JSONArray src=array(r,"sources");list(a.body,src,j->a.listItem(a.body,first(j,"entry_date","date"),brief(first(j,"content","excerpt","snippet")),()->diaryDetail(j)));});});}
- JSONArray mediaIds(JSONObject j){JSONArray x=new JSONArray(),m=array(j,"media");for(int n=0;n<m.length();n++){JSONObject k=m.optJSONObject(n);if(k!=null&&!s(k,"md5").isEmpty())x.put(s(k,"md5"));}return x;}
- void diaryDetail(JSONObject j){a.page(s(j,"entry_date"));LinearLayout c=a.card(a.body);a.line(c,s(j,"content"),17,true);a.line(c,s(j,"location"),13,false);a.line(c,join(array(j,"tags")),13,false);photos(c,array(j,"media"));JSONArray media=array(j,"media");for(int i=0;i<media.length();i++){JSONObject m=media.optJSONObject(i);if(m!=null)a.listItem(a.body,first(m,"original_name","mime_type"),"图片 / 视频",()->a.copy(first(m,"url","public_url")));}if(diaryTrash){a.action(a.body,"恢复",true,()->mutate(()->api.post("/diary/entries/"+id(j)+"/restore",obj())));return;}a.actions(a.body,"编辑",()->diaryEdit(j,null),"添加照片",()->pickUpload("/diary/media/upload","image/*",true,50L*1024*1024,result->{JSONArray ids=mediaIds(j);String md5=s(item(result,"media"),"md5");if(!md5.isEmpty())ids.put(md5);diaryEdit(j,ids);}));a.action(a.body,"移至回收站",false,()->remove("将这篇日记移至回收站？","/diary/entries/"+id(j),null,this::refresh));}
- void diaryEdit(JSONObject old,JSONArray media){JSONObject j=old==null?new JSONObject():old;MainActivity.Form f=a.new Form();EditText date=f.field("日期",first(j,"entry_date").isEmpty()?MainActivity.today():s(j,"entry_date"),false),content=f.field("日记",s(j,"content"),true),loc=f.field("地点",s(j,"location"),false);CheckBox pinned=f.check("置顶",j.optInt("pinned")==1||j.optBoolean("pinned"));f.show(old==null?"写日记":"编辑日记","保存",()->obj("entry_date",value(date),"content",content.getText().toString(),"location",value(loc),"pinned",pinned.isChecked(),"media_md5s",media==null?mediaIds(j):media),b->mutate(()->old==null?api.post("/diary/entries",b):api.patch("/diary/entries/"+id(j),b)));}
-
- // 记账
+ void diaryDetail(JSONObject j){a.page(s(j,"entry_date"));LinearLayout c=a.card(a.body);a.line(c,s(j,"content"),17,true);a.line(c,s(j,"location"),13,false);a.line(c,join(array(j,"tags")),13,false);photos(c,array(j,"media"));JSONArray media=array(j,"media");if(media.length()>0)a.action(a.body,"附件与链接",false,()->{
+   String[] names=new String[media.length()];for(int i=0;i<names.length;i++)names[i]=first(media.optJSONObject(i),"original_name","mime_type","md5");
+   menu("复制附件链接",names,i->{String url=first(media.optJSONObject(i),"url","public_url");a.copy(url.startsWith("/")?Api.ORIGIN+url:url);});});
+  if(diaryTrash){a.action(a.body,"恢复",true,()->mutate(()->api.post("/diary/entries/"+id(j)+"/restore",obj())));return;}a.action(a.body,"编辑日记与照片",true,()->diaryEdit(j));a.action(a.body,"移至回收站",false,()->remove("将这篇日记移至回收站？","/diary/entries/"+id(j),null,this::refresh));}
+ void diaryEdit(JSONObject old){a.editor=new DiaryEditor(this,old);}
+  // 记账
  void ledger(){LinearLayout top=a.col();a.body.addView(top);a.actions(a.body,"AI 记账",()->ledgerAi(false),"识图记账",()->ledgerAi(true));a.actions(a.body,"新增流水",()->txEdit(null,null),"账户 / 储值卡",this::ledgerAccounts);a.actions(a.body,ledgerMonth,()->{MainActivity.Form f=a.new Form();EditText m=f.field("月份 YYYY-MM",ledgerMonth,false);f.show("选择月份","确定",()->obj("m",value(m)),b->{ledgerMonth=s(b,"m");refresh();});},ledgerQ.isEmpty()?"搜索":ledgerQ,()->search("搜索流水",ledgerQ,q->{ledgerQ=q;refresh();}));a.actions(a.body,"筛选流水",this::ledgerFilters,"记账工具",this::ledgerTools);reset(ledgerFilter);
   String month=path(ledgerMonth),query="/ledger/transactions?month="+month+"&limit=500"+(ledgerQ.isEmpty()?"":"&q="+path(ledgerQ))+params(ledgerFilter,"tx_type","account_id","prepaid_card_id","category_id");
   a.load(()->api.get("/ledger/bootstrap?month="+month),r->{ledgerData=r;JSONObject summary=item(r,"summary");LinearLayout c=a.banner(ledgerMonth+"  ·  支出",cash(summary,"expense_cents"));a.gap(c,12);c.addView(a.text("收入  "+cash(summary,"income_cents")+"     结余  "+money(summary.optLong("income_cents")-summary.optLong("expense_cents")),14,Color.WHITE,false));top.addView(c);a.gap(top,10);
@@ -135,7 +145,22 @@ final class Modules {
   LinearLayout cap=a.col();a.body.addView(cap);a.load(()->api.get("/drive/stats"),d->{LinearLayout c=a.card(cap);a.line(c,MainActivity.bytes(d.optLong("used"))+"   /   "+MainActivity.bytes(d.optLong("quota"))+"      "+s(d,"files")+" 个文件",13,true);bar(c,d.optLong("used"),d.optLong("quota"));c.setOnClickListener(v->driveStats(d));});drivePage(0);
  }
  boolean driveBack(){if(folder==null)return false;if(!folderHistory.isEmpty()){folder=folderHistory.remove(folderHistory.size()-1);}else folder=null;driveView="files";driveQuery="";refresh();return true;}
- void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.load(()->api.get(p),r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();TextView icon=a.text(isFolder?"▰":"▧",24,a.accent,true);h.addView(icon,new LinearLayout.LayoutParams(a.dp(34),-2));LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);info.addView(title);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(folder);folder=s(j,"id");driveView="files";driveQuery="";refresh();}else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
+ View fileIcon(JSONObject j){
+  String name=s(j,"name").toLowerCase(Locale.ROOT),mime=s(j,"mime").toLowerCase(Locale.ROOT);
+  int dot=name.lastIndexOf('.');String ext=dot<=0?"":name.substring(dot+1);
+  boolean folder="folder".equals(s(j,"kind"));
+  boolean picture=mime.startsWith("image/")||ext.matches("png|jpg|webp|jpeg|gif|heic|avif|svg");
+  int tone=folder?0xffbe8220:picture?0xff3078ac:ext.equals("pdf")?0xffc04b42:ext.matches("xls|xlsx|csv")?0xff21875e:ext.matches("zip|rar|tar|7z|gz")?0xffb87531:mime.startsWith("video/")?0xff8456ad:mime.startsWith("audio/")?0xffba497c:0xff466e98;
+  if(a.dark)tone=Color.rgb(100+Color.red(tone)/2,100+Color.green(tone)/2,100+Color.blue(tone)/2);
+  FrameLayout frame=new FrameLayout(a);frame.setBackground(a.bg((tone&0xffffff)|0x18000000,12,false));frame.setContentDescription(folder?"文件夹":mime+" "+ext);
+  ImageView ic=a.glyph(folder?5:picture?6:4,tone,26);
+  boolean badge=!folder&&!picture;FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(a.dp(badge?21:26),a.dp(badge?21:26),Gravity.CENTER);if(badge)lp.bottomMargin=a.dp(12);frame.addView(ic,lp);
+  if(badge){
+   String label=ext.matches("[a-z0-9]{1,5}")?ext.toUpperCase(Locale.ROOT):mime.startsWith("video/")?"视频":mime.startsWith("audio/")?"音频":mime.startsWith("text/")?"文本":"文件";
+   TextView t=a.text(label,10,tone,true);t.setGravity(Gravity.CENTER);t.setSingleLine();t.setAutoSizeTextTypeUniformWithConfiguration(7,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);frame.addView(t,new FrameLayout.LayoutParams(-1,a.dp(19),Gravity.BOTTOM));}
+  return frame;
+ }
+ void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.load(()->api.get(p),r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();h.addView(fileIcon(j),new LinearLayout.LayoutParams(a.dp(42),a.dp(46)));a.hgap(h,12);LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);info.addView(title);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(folder);folder=s(j,"id");driveView="files";driveQuery="";refresh();}else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
  void driveDetail(JSONObject j){String name=s(j,"name"),p="/drive/nodes/"+id(j);boolean isFolder="folder".equals(s(j,"kind"));if("trash".equals(driveView)){choose(name,new String[]{"恢复","彻底删除"},n->{if(n==0)mutate(()->api.post(p+"/restore",obj()));else remove("永久删除 "+name+"？此操作不可撤销。",p+"?permanent=1",null,this::refresh);});return;}
   ArrayList<String> labels=new ArrayList<>(Arrays.asList("重命名","编辑备注与标签",j.optBoolean("starred")?"取消收藏":"收藏","移动","复制","创建分享"));if(!isFolder)labels.add("下载文件");labels.add("移至回收站");
   choose(name,labels.toArray(new String[0]),n->{switch(n){case 0:MainActivity.Form f=a.new Form();EditText v=f.field("名称",name,false);f.show("重命名","保存",()->obj("name",value(v)),b->mutate(()->api.patch(p,b)));break;case 1:MainActivity.Form g=a.new Form();EditText note=g.field("备注",s(j,"note"),true),tags=g.field("标签",join(array(j,"tags")).replace(" · ",","),false);g.show("详细信息","保存",()->obj("note",value(note),"tags",tags(value(tags))),b->mutate(()->api.patch(p,b)));break;case 2:mutate(()->api.patch(p,obj("starred",!j.optBoolean("starred"))));break;case 3:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("移动到 "+label+"？",()->mutate(()->api.patch(p,obj("parent_id",dest)))));break;case 4:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("复制到 "+label+"？",()->mutate(()->api.post(p+"/copy",obj("parent_id",dest)))));break;case 5:newShare(j);break;default:if(!isFolder&&n==6)a.saveFile(name,first(j,"mime").isEmpty()?"application/octet-stream":s(j,"mime"),p+"/download");else remove("移至回收站？",p,null,this::refresh);}});
@@ -147,10 +172,60 @@ final class Modules {
  void pics(){a.actions(a.body,"上传图片 / 视频",()->a.pick("*/*",true,uris->{if(uris.isEmpty())return;a.toast("正在上传原始文件");a.run(()->{int n=0;for(Uri u:uris){upload(u,"/pics/upload",false,90L*1024*1024);n++;}return n;},n->{a.toast("已上传 "+n+" 个媒体");refresh();});}),picsQ.isEmpty()?"搜索":picsQ,()->search("搜索图床",picsQ,q->{picsQ=q;refresh();}));a.action(a.body,"格式与标签",false,()->fields("筛选图床",picFilter,new String[]{"格式，如 jpg","标签"}));reset(picFilter);picsPage(1);}
  void picsPage(int page){a.load(()->api.get("/pics/images?limit=36&page="+page+params(picFilter,"ext","tag")+(picsQ.isEmpty()?"":"&q="+path(picsQ))),r->{JSONArray rows=array(r,"items");if(rows.length()>0)a.action(a.body,"批量复制直链",false,()->copyImages(rows));list(a.body,rows,j->{LinearLayout c=a.card(a.body);LinearLayout row=a.row();String url=s(j,"url");if("image".equals(s(j,"kind"))){ImageView thumb=new ImageView(a);thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);thumb.setBackground(a.bg(a.soft,9,false));row.addView(thumb,new LinearLayout.LayoutParams(a.dp(68),a.dp(68)));a.hgap(row,12);thumbnail(url,thumb);}LinearLayout info=a.col();a.line(info,first(j,"original_name","key"),15,true);a.line(info,MainActivity.bytes(j.optLong("size"))+" · "+s(j,"ext"),12,false);a.line(info,join(array(j,"tags")),12,false);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));c.addView(row);c.setOnClickListener(v->picDetail(j));});if(r.optBoolean("hasMore"))append("加载更多",()->picsPage(page+1));});}
  final java.util.concurrent.ExecutorService images=java.util.concurrent.Executors.newFixedThreadPool(3);
- final android.util.LruCache<String,Bitmap> thumbs=new android.util.LruCache<>(48);
- void thumbnail(String url,ImageView image){try{if(!url.matches("/diary/api/media/[a-zA-Z0-9.]+"))URIcheck(url);}catch(Exception e){return;}Bitmap cached=thumbs.get(url);if(cached!=null){image.setImageBitmap(cached);return;}int gen=a.epoch;
- images.execute(()->{if(gen!=a.epoch)return;try(Response res=api.http.newCall((url.startsWith("/")?api.request("GET",url.replace("/diary/api/","/diary/"),null):new Request.Builder().url(url).build())).execute()){if(!res.isSuccessful()||res.body()==null)return;long size=res.body().contentLength();if(size>8*1024*1024)return;byte[] b;try(InputStream in=res.body().byteStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[32768];int n;while((n=in.read(buf))!=-1){if(out.size()+n>8*1024*1024)return;out.write(buf,0,n);}b=out.toByteArray();}BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(b,0,b.length,opt);if(opt.outWidth<=0||opt.outHeight<=0)return;int sample=1;while(opt.outWidth/sample>320||opt.outHeight/sample>320)sample*=2;opt.inJustDecodeBounds=false;opt.inSampleSize=sample;Bitmap bmp=BitmapFactory.decodeByteArray(b,0,b.length,opt);a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);image.setImageBitmap(bmp);image.setAlpha(.25f);image.animate().alpha(1).setDuration(155).start();}});}catch(Exception ignored){}});}
- void URIcheck(String url)throws Exception{java.net.URI u=java.net.URI.create(url),o=java.net.URI.create(Api.ORIGIN);String host=o.getHost();String suffix=host.contains(".")?host.substring(host.indexOf('.')+1):host;if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!("assets."+suffix).equals(u.getHost()))throw new IOException("不可信的图片域名");}
+ final android.util.LruCache<String,Bitmap> thumbs=new android.util.LruCache<>(24*1024*1024){
+  @Override protected int sizeOf(String key,Bitmap bmp){return bmp.getAllocationByteCount();}
+ };
+ Call imageCall(String url)throws Exception{
+  if(url.matches("/diary/api/media/[a-zA-Z0-9.]+"))return api.http.newCall(api.request("GET",url.replace("/diary/api/","/diary/"),null));
+  URIcheck(url);return api.http.newCall(new Request.Builder().url(url).build());
+ }
+ void thumbnail(String url,ImageView image){
+  int page=a.epoch;
+  ViewTreeObserver.OnPreDrawListener listener=new ViewTreeObserver.OnPreDrawListener(){
+   public boolean onPreDraw(){
+    if(page!=a.epoch||image.getGlobalVisibleRect(new Rect())){
+     if(image.getViewTreeObserver().isAlive())image.getViewTreeObserver().removeOnPreDrawListener(this);
+     if(page==a.epoch)fetchPreview(url,image);
+    }
+    return true;
+   }
+  };
+  image.getViewTreeObserver().addOnPreDrawListener(listener);
+  image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+   public void onViewAttachedToWindow(View v){}
+   public void onViewDetachedFromWindow(View v){if(v.getViewTreeObserver().isAlive())v.getViewTreeObserver().removeOnPreDrawListener(listener);image.setImageDrawable(null);}
+  });
+ }
+ void fetchPreview(String url,ImageView image){
+  Bitmap cached=thumbs.get(url);if(cached!=null){image.setImageBitmap(cached);return;}
+  int gen=a.epoch;
+  images.execute(()->{
+   if(gen!=a.epoch)return;
+   File tmp=null;
+   try(Response res=imageCall(url).execute()){
+    if(!res.isSuccessful()||res.body()==null)return;
+    tmp=File.createTempFile("irin-preview-",".tmp",a.getCacheDir());
+    try(InputStream in=res.body().byteStream();OutputStream out=new FileOutputStream(tmp)){
+     byte[] buf=new byte[32768];int n;long size=0;
+     while((n=in.read(buf))!=-1){if(gen!=a.epoch||(size+=n)>100L*1024*1024)return;out.write(buf,0,n);}
+    }
+    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeFile(tmp.getPath(),opt);
+    int w=opt.outWidth,h=opt.outHeight;if(w<=0||h<=0)return;
+    int sample=1;while(w/sample>1800||(long)(w/sample)*(h/sample)>3500000)sample*=2;
+    Bitmap bmp;
+    if(h>2L*w||w>3L*h){
+     BitmapRegionDecoder decoder=BitmapRegionDecoder.newInstance(tmp.getPath());
+     try{
+      int right=Math.min(w,h*3),bottom=Math.min(h,w*2);
+      opt.inSampleSize=1;while(right/opt.inSampleSize>1600||bottom/opt.inSampleSize>2400)opt.inSampleSize*=2;
+      opt.inJustDecodeBounds=false;bmp=decoder.decodeRegion(new Rect(0,0,right,bottom),opt);
+     }finally{decoder.recycle();}
+    }else{opt.inSampleSize=sample;opt.inJustDecodeBounds=false;bmp=BitmapFactory.decodeFile(tmp.getPath(),opt);}
+    a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);image.setImageBitmap(bmp);image.setAlpha(.32f);image.animate().alpha(1).setDuration(150).start();}});
+   }catch(Exception ignored){}finally{if(tmp!=null)tmp.delete();}
+  });
+ }
+  void URIcheck(String url)throws Exception{java.net.URI u=java.net.URI.create(url),o=java.net.URI.create(Api.ORIGIN);String host=o.getHost();String suffix=host.contains(".")?host.substring(host.indexOf('.')+1):host;if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!("assets."+suffix).equals(u.getHost()))throw new IOException("不可信的图片域名");}
  void picDetail(JSONObject j){a.page("媒体详情");LinearLayout c=a.card(a.body);a.line(c,first(j,"original_name","key"),20,true);a.line(c,MainActivity.bytes(j.optLong("size"))+"  "+s(j,"mime_type"),14,false);a.line(c,s(j,"note"),15,true);a.line(c,join(array(j,"tags")),13,false);a.actions(a.body,"复制链接",()->a.copy(s(j,"url")),"分享链接",()->a.shareText(s(j,"url")));a.action(a.body,"复制 Markdown",false,()->a.copy(s(item(j,"formats"),"markdown")));a.action(a.body,"编辑信息",false,()->{MainActivity.Form f=a.new Form();EditText note=f.field("备注",s(j,"note"),true),tag=f.field("标签",join(array(j,"tags")).replace(" · ",","),false);f.show("编辑信息","保存",()->obj("note",value(note),"tags",tags(value(tag))),b->mutate(()->api.patch("/pics/images/"+path(s(j,"md5")),b)));});a.action(a.body,"删除媒体",false,()->remove("永久删除此媒体？引用该图片的内容可能受影响。","/pics/images/"+path(s(j,"md5")),null,this::refresh));}
  void mediaList(JSONArray imgs,java.util.function.Consumer<JSONObject> remove){photos(a.body,imgs);for(int i=0;i<imgs.length();i++){JSONObject j=imgs.optJSONObject(i);if(j!=null)a.listItem(a.body,first(j,"orig_filename","original_name","name","mime_type"),"图片附件",()->{if(remove==null)a.copy(s(j,"url"));else choose("图片",new String[]{"复制链接","移除图片"},n->{if(n==0)a.copy(s(j,"url"));else remove.accept(j);});});}}
  // 订阅管理
@@ -191,8 +266,8 @@ final class Modules {
  }
  void pair(LinearLayout l,String key,String value){LinearLayout row=a.row();TextView name=a.text(key,15,a.ink,true);a.weight(row,name);a.hgap(row,6);TextView val=a.text(value,16,a.accent,true);val.setMaxWidth(a.dp(164));row.addView(val);l.addView(row);a.gap(l,6);}
  void metrics(LinearLayout parent,String... data){
-  LinearLayout c=a.card(parent),r=a.row();c.addView(r);
-  for(int i=0;i<data.length;i+=2){LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);a.weight(r,cell);cell.addView(a.text(data[i],12,a.muted,false));a.gap(cell,4);TextView val=a.text(data[i+1],18,a.accent,true);val.setGravity(Gravity.CENTER);val.setSingleLine();val.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(val,-1,a.dp(32));}
+  LinearLayout c=a.card(parent),r=a.row();c.addView(r);if(a.current.equals("diary")){c.setBackground(a.bg(a.soft,20,false));c.setPadding(a.dp(6),a.dp(10),a.dp(6),a.dp(8));}
+  for(int i=0;i<data.length;i+=2){LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);a.weight(r,cell);TextView key=a.text(data[i],13,a.muted,false);key.setGravity(Gravity.CENTER);cell.addView(key,-1,-2);a.gap(cell,4);TextView val=a.text(data[i+1],18,a.accent,true);val.setGravity(Gravity.CENTER);val.setSingleLine();val.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(val,-1,a.dp(32));}
  }
  void bar(LinearLayout parent,long value,long total){
   FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(0);fill.animate().scaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total)))).setDuration(280).start();a.gap(parent,8);
@@ -241,13 +316,27 @@ final class Modules {
   });
  }
  void photos(LinearLayout parent,JSONArray media){
-  LinearLayout row=null;int n=0;
-  for(int i=0;i<media.length();i++){JSONObject m=media.optJSONObject(i);if(m==null)continue;String url=first(m,"url","public_url");if(url.isEmpty()||s(m,"mime_type").startsWith("video"))continue;
-   if(n%3==0){row=a.row();parent.addView(row);a.gap(parent,5);}else a.hgap(row,5);
-   ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription(first(m,"original_name","name","url"));row.addView(iv,new LinearLayout.LayoutParams(0,a.dp(media.length()==1?160:95),1));thumbnail(url,iv);
-   iv.setOnClickListener(v->{try{if(url.startsWith("/diary/api/media/"))a.openBrowser(Api.ORIGIN+url);else{URIcheck(url);a.openBrowser(url);}}catch(Exception e){a.toast("无法打开附件");}});n++;}
+  ArrayList<String> urls=new ArrayList<>();
+  for(int i=0;i<media.length();i++){JSONObject m=media.optJSONObject(i);if(m==null)continue;String url=first(m,"url","public_url");if(!url.isEmpty()&&!s(m,"mime_type").startsWith("video"))urls.add(url);}
+  LinearLayout row=null;
+  for(int i=0;i<urls.size();i++){
+   int index=i;String url=urls.get(i);boolean single=urls.size()==1;
+   if(i%3==0){row=a.row();parent.addView(row);a.gap(parent,6);}else a.hgap(row,5);
+   ImageView iv=new ImageView(a){
+    protected void onMeasure(int ws,int hs){
+     super.onMeasure(ws,hs);
+     if(single&&getDrawable()!=null){int w=getMeasuredWidth();float ratio=(float)getDrawable().getIntrinsicHeight()/Math.max(1,getDrawable().getIntrinsicWidth());setMeasuredDimension(w,Math.max(a.dp(80),Math.min(a.dp(360),Math.round(w*ratio))));}
+    }
+    protected void onLayout(boolean change,int l,int t,int r,int b){
+     super.onLayout(change,l,t,r,b);if(!single||getDrawable()==null)return;
+     float scale=(float)getWidth()/Math.max(1,getDrawable().getIntrinsicWidth());Matrix matrix=new Matrix();matrix.setScale(scale,scale);setImageMatrix(matrix);
+    }
+   };
+   iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));row.addView(iv,new LinearLayout.LayoutParams(0,single?-2:a.dp(100),1));if(single)iv.setMinimumHeight(a.dp(130));thumbnail(url,iv);
+   iv.setOnClickListener(v->new PhotoViewer(a,urls,index));
+  }
  }
- void preview(String content){
+  void preview(String content){
   ScrollView scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);LinearLayout page=a.col();page.setPadding(a.dp(20),a.dp(12),a.dp(20),a.dp(16));scroll.addView(page);
   for(String raw:content.split("\n")){int level=0;while(level<raw.length()&&raw.charAt(level)=='#')level++;if(!raw.startsWith(" ",level))level=0;
    String line=raw.substring(level).stripLeading();if(line.isBlank()){a.gap(page,10);continue;}if(line.startsWith("- ")||line.startsWith("* "))line="•  "+line.substring(2);

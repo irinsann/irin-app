@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
   v.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));return v;
  }
  ImageView tool(int id,String name,Runnable task){
-  ImageView v=glyph(id,ink,46);v.setPadding(dp(11),dp(11),dp(11),dp(11));tap(v,surface,23,false);
+  ImageView v=glyph(id,ink,46);v.setPadding(dp(11),dp(11),dp(11),dp(11));tap(v,paper,23,false);
   v.setContentDescription(name);v.setOnClickListener(x->task.run());return v;
  }
  void listItem(LinearLayout l,String label,String detailText,Runnable click){
@@ -82,24 +82,20 @@ public final class MainActivity extends Activity {
  }
  void empty(LinearLayout l,String s){TextView t=text(s,14,muted,false);t.setGravity(Gravity.CENTER);t.setPadding(dp(10),dp(28),dp(10),dp(28));l.addView(t);}
  ScrollView pages;LinearLayout dashboard;
- void build(){theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));dashboard=col();dashboard.setVisibility(View.GONE);root.addView(dashboard,new LinearLayout.LayoutParams(-1,0,1));dock=row();dock.setPadding(dp(6),dp(6),dp(6),dp(6));dock.setBackground(bg(surface,34,false));dock.setElevation(dp(3));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(8));root.addView(dock,lp);setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
+ void build(){theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));dashboard=col();dashboard.setVisibility(View.GONE);root.addView(dashboard,new LinearLayout.LayoutParams(-1,0,1));dock=row();dock.setPadding(dp(6),dp(6),dp(6),dp(6));dock.setBackground(bg(surface,34,false));dock.setElevation(0);dock.setOutlineProvider(null);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(8));root.addView(dock,lp);setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  void page(String title){
   dashboard.setVisibility(View.GONE);pages.setVisibility(View.VISIBLE);epoch++;body.removeAllViews();toolbar.removeAllViews();((ScrollView)body.getParent()).scrollTo(0,0);
   boolean home=current.equals("home");detail=!home&&!"share".equals(current)&&!title.equals(TITLES[section()]);
   if(home){ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);toolbar.addView(logo,dp(42),dp(42));}
   else toolbar.addView(tool(11,"返回",this::onBackPressed));
-  hgap(toolbar,10);TextView t=text(title,home?29:22,ink,true);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);weight(toolbar,t);
+  hgap(toolbar,home?10:2);TextView t=text(title,home?29:23,ink,true);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);weight(toolbar,t);
   if(api.loggedIn())toolbar.addView(home?tool(13,"快速新建",this::quick):tool(12,"刷新列表",()->{api.invalidate();modules.thumbs.evictAll();navigate(current);}));
-  if(!home&&api.loggedIn()&&!current.equals("share")){
-   TextView web=text("网页版",13,accent,true);web.setGravity(Gravity.CENTER);web.setPadding(dp(10),0,dp(10),0);web.setMinHeight(dp(44));tap(web,paper,16,false);
-   String route=current;web.setOnClickListener(v->openBrowser(Api.ORIGIN+"/"+route));toolbar.addView(web,toolbar.getChildCount()-1);
-  }
   nav();if(!home)enter(body);
  }
  void quick(){
   sheet("快速新建",new String[]{"写日记","记一笔","添加倒数日","写笔记","上传到云盘"},i->{
    int k=new int[]{0,1,3,4,5}[i];navigate(KEYS[k]);
-   switch(i){case 0:modules.diaryEdit(null,null);break;case 1:modules.txEdit(null,null);break;case 2:modules.eventEdit(null);break;case 3:modules.noteEdit(null);break;case 4:pick("*/*",true,u->stage(u,null));}
+   switch(i){case 0:modules.diaryEdit(null);break;case 1:modules.txEdit(null,null);break;case 2:modules.eventEdit(null);break;case 3:modules.noteEdit(null);break;case 4:pick("*/*",true,u->stage(u,null));}
   });
  }
  String lastDock="";LinearLayout builtDock;void nav(){if(builtDock==dock&&lastDock.equals(current)&&api.loggedIn()&&dock.getVisibility()==View.VISIBLE)return;builtDock=dock;lastDock=current;
@@ -180,7 +176,15 @@ public final class MainActivity extends Activity {
  private AlertDialog loginDialog;
  private boolean loginStarting;
  void openBrowser(String url){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
- void loginPage(){modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
+ DiaryEditor editor;
+ @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+  super.onRequestPermissionsResult(code,permissions,results);
+  if(code==73&&editor!=null){
+   if(editor.granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)||editor.granted(android.Manifest.permission.ACCESS_FINE_LOCATION))editor.locate();
+   else editor.feedback("未授权定位，可手动填写地点");
+  }
+ }
+ void loginPage(){if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
  void accessLogin(){
   if(loginStarting||loginDialog!=null)return;loginStarting=true;
   run(api::beginAccess,d->{
@@ -195,7 +199,7 @@ public final class MainActivity extends Activity {
    }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
   },()->loginStarting=false);
  }
- @Override protected void onDestroy(){if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
  void handle(Intent intent){if(intent==null)return;String action=intent.getAction();
   if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> all=new ArrayList<>();if(Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> many=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(many!=null)all.addAll(many);}else{Uri one=intent.getParcelableExtra(Intent.EXTRA_STREAM);if(one!=null)all.add(one);}ClipData clip=intent.getClipData();if(clip!=null)for(int j=0;j<clip.getItemCount();j++){Uri uri=clip.getItemAt(j).getUri();if(uri!=null&&!all.contains(uri))all.add(uri);}String t=intent.getStringExtra(Intent.EXTRA_TEXT);setIntent(new Intent(this,MainActivity.class));stage(all,t);}
  }
