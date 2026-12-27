@@ -24,7 +24,7 @@ parts, SHA-256 fingerprints, and resumable 32 MiB requests. Nothing is
 uploaded to the public image host by the share receiver. The inbox retains
 failed files and removes local staging files after confirmed completion.
 
-Build with JDK 17, Gradle 8.13, Android SDK 36 and NDK 28.2.13676358. The APK requires Android 14 (API 34) and arm64-v8a:
+Build with JDK 17, Gradle 8.13, Android SDK 36 and NDK 28.2.13676358. The APK requires Android 14 (API 34) and is built separately for armeabi-v7a, arm64-v8a and x86. Download signed APKs from [Releases](https://github.com/irinsann/irin-app/releases).
 
 ```sh
 cd android-native

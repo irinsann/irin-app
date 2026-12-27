@@ -10,10 +10,10 @@ android {
     defaultConfig {
         applicationId 'im.irin.app'
         minSdk 34
-        ndk { abiFilters "arm64-v8a" }
+
         targetSdk 35
-        versionCode 5
-        versionName '2.1.0'
+        versionCode 6
+        versionName '2.1.1'
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
         def accessIssuer = providers.gradleProperty('irinAccessIssuer').orElse('').get()
         if (!accessAudience.matches('[a-fA-F0-9]{64}')) throw new GradleException('Cloudflare Access application audience required')
@@ -23,6 +23,14 @@ android {
         buildConfigField 'String', 'IRIN_ORIGIN', '"https://' + parsed.host + '"'
     }
     packaging { resources { excludes += ['META-INF/versions/**/module-info.class', 'META-INF/INDEX.LIST'] } }
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86'
+            universalApk false
+        }
+    }
     buildFeatures { buildConfig true }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
