@@ -72,5 +72,5 @@ def song = tasks.register('prepareSong') {
         dest.bytes = data
     }
 }
-android.sourceSets.main.res.srcDir(songDir)
+android.sourceSets.main.res.srcDir(songDir.get().asFile)
 tasks.named('preBuild').configure { dependsOn(song) }
