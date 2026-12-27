@@ -87,7 +87,7 @@ final class DiaryFeed extends BaseAdapter {
   box.removeAllViews();JSONObject j=rows.get(i);String date=day(i);
   if(i==0||!date.equals(day(i-1))){
    TextView heading=a.text(DiaryTime.heading(date),19,a.ink,true);
-   heading.setPadding(a.dp(5),a.dp(13),0,a.dp(11));heading.setOnClickListener(v->{
+   heading.setPadding(a.dp(5),a.dp(6),0,a.dp(7));heading.setOnClickListener(v->{
     boolean same=date.equals(m.diaryFilters[0]);Arrays.fill(m.diaryFilters,"");m.diaryQ="";if(!same)m.diaryFilters[0]=date;m.refresh();
    });box.addView(heading,-1,-2);
   }

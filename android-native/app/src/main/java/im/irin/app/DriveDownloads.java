@@ -20,7 +20,7 @@ public final class DriveDownloads extends Service {
  static final class Job {
   final String id,name,mime;final long size;
   volatile long bytes;volatile String state="排队中";
-  volatile Call call;volatile Uri saved;volatile boolean cancelled;
+  volatile Call call;volatile Uri saved;volatile boolean cancelled,removing;
   Job(JSONObject j){id=Api.str(j,"id");name=Inbox.safeName(Api.str(j,"name"));String type=Api.str(j,"mime");mime=type.isEmpty()?"application/octet-stream":type;size=j.optLong("size",-1);}
   void cancel(){cancelled=true;Call c=call;if(c!=null)c.cancel();}
   boolean active(){return state.equals("排队中")||state.equals("下载中");}
@@ -42,21 +42,59 @@ public final class DriveDownloads extends Service {
    ProgressBar progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
    progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));card.addView(progress,-1,a.dp(14));
    TextView action=a.button("",false,()->{
+    if(j.removing)return;
     if(j.active())j.cancel();
     else if(j.saved!=null){
      try{a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(j.saved,j.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
      catch(RuntimeException e){a.toast("找不到能打开此文件的应用");}
     }else{start(a,j);panel(a);}
    });
-   card.addView(action,-1,-2);
+   a.gap(card,6);
+   LinearLayout buttons=a.row();card.addView(buttons,-1,-2);
+   a.weight(buttons,action);a.hgap(buttons,8);
+   TextView remove=a.button("删除",false,()->askRemove(a,j));
+   remove.setTextColor(a.dark?0xffffafa5:0xffa83731);a.weight(buttons,remove);
    new Runnable(){public void run(){
     if(epoch!=a.epoch||a.isDestroyed())return;
-    boolean active=j.active();state.setText(j.state+"   "+MainActivity.bytes(j.bytes)+(j.size>0?" / "+MainActivity.bytes(j.size):""));
+    boolean active=j.active();remove.setVisibility(active?View.GONE:View.VISIBLE);state.setText(j.state+"   "+MainActivity.bytes(j.bytes)+(active&&j.size>0?" / "+MainActivity.bytes(j.size):""));
     progress.setProgress((int)Math.min(1000,j.bytes*1000/Math.max(1,j.size)));progress.setVisibility(active?View.VISIBLE:View.GONE);
     action.setText(active?"取消":j.saved!=null?"打开文件":"重新下载");
     if(active)a.handler.postDelayed(this,350);
    }}.run();
   }
+ }
+ static void askRemove(MainActivity a,Job j){
+  if(j.active()||j.removing||!jobs.contains(j))return;
+  boolean local=j.saved!=null;
+  String cloud="将云盘源文件移至回收站";
+  String[] choices=local?new String[]{"同时删除本机已下载文件",cloud}:new String[]{cloud};
+  boolean[] checked=new boolean[choices.length];
+  new AlertDialog.Builder(a).setTitle("删除下载记录？\n"+j.name)
+   .setMultiChoiceItems(choices,checked,(d,i,on)->checked[i]=on)
+   .setNegativeButton("取消",null).setPositiveButton("删除",(d,i)->{
+    boolean trash=checked[choices.length-1],disk=local&&checked[0];
+    Runnable proceed=()->remove(a,j,disk,trash);
+    if(trash)a.confirm("确认将云盘中的「"+j.name+"」移至回收站？"+(disk?"本机文件也将删除。":""),proceed);
+    else proceed.run();
+   }).show();
+ }
+ static void remove(MainActivity a,Job j,boolean disk,boolean trash){
+  if(j.active()||j.removing||!jobs.contains(j))return;
+  int epoch=a.epoch;
+  j.removing=true;
+  a.run(()->{
+   if(disk&&j.saved!=null){
+    if(a.getContentResolver().delete(j.saved,null,null)==0){
+     try(android.database.Cursor c=a.getContentResolver().query(j.saved,new String[]{"_id"},null,null,null)){
+      if(c==null||c.moveToFirst())throw new IOException("本机文件删除失败，已保留记录");
+     }
+    }
+    j.saved=null;j.state="本机文件已删除";
+   }
+   if(trash&&jobs.contains(j))a.api.delete("/drive/nodes/"+Uri.encode(j.id),null);
+   return true;
+  },ok->{jobs.remove(j);if(epoch==a.epoch)panel(a);a.toast(trash?"源文件已移至回收站":"已删除下载记录");},
+  ()->{j.removing=false;if(epoch==a.epoch)panel(a);});
  }
  @Override public IBinder onBind(Intent intent){return null;}
  @Override public void onCreate(){
