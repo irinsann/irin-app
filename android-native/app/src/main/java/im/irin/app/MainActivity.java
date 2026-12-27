@@ -230,9 +230,24 @@ public final class MainActivity extends Activity {
   }
  }
  private java.util.concurrent.atomic.AtomicBoolean loginCancel;
- private AlertDialog loginDialog;
+ private Dialog loginDialog;
  private boolean loginStarting;
- void openBrowser(String url){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
+ BrowserPane browser;
+ Dialog browserWindow(String url){
+  if(!url.startsWith("https://"))throw new IllegalArgumentException("仅允许 HTTPS");
+  Dialog window=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
+  LinearLayout wrap=col();wrap.setBackgroundColor(paper);
+  wrap.setOnApplyWindowInsetsListener((v,in)->{var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(b.left,b.top,b.right,b.bottom);return in;});
+  BrowserPane pane=new BrowserPane(this,true);browser=pane;
+  LinearLayout r=row();weight(r,button("返回",false,()->{if(!pane.back())window.dismiss();}));
+  weight(r,button("关闭",false,window::dismiss));wrap.addView(r);wrap.addView(pane,new LinearLayout.LayoutParams(-1,0,1));
+  window.setContentView(wrap);window.setOnKeyListener((d,key,e)->key==KeyEvent.KEYCODE_BACK&&e.getAction()==KeyEvent.ACTION_UP&&pane.back());
+  window.setOnDismissListener(d->{pane.destroy();if(browser==pane)browser=null;if(window==loginDialog){loginCancel.set(true);loginDialog=null;loginCancel=null;}});
+  window.show();pane.load(url);return window;
+ }
+ void openBrowser(String url){browserWindow(url);}
+ @Override protected void onPause(){if(browser!=null)browser.active(false);super.onPause();}
+ @Override protected void onResume(){super.onResume();if(browser!=null)browser.active(true);}
  DiaryEditor editor;
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
@@ -241,15 +256,13 @@ public final class MainActivity extends Activity {
    else editor.feedback("未授权定位，可手动填写地点");
   }
  }
- void loginPage(){diaryState=null;DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
+ void loginPage(){diaryState=null;DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);EditText server=new EditText(this);server.setText(api.ORIGIN);server.setHint("https://");server.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);server.setTextColor(ink);server.setSelectAllOnFocus(true);c.addView(server,-1,-2);gap(c,10);
+ action(c,"登录 Irin",true,()->{try{String origin=Api.server(server.getText().toString());if(!origin.equals(api.ORIGIN)){getSharedPreferences("irin",0).edit().putString("origin",origin).apply();api=new Api(this);modules=new Modules(this);}accessLogin();}catch(Exception e){server.setError(message(e));}});action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
  void accessLogin(){
   if(loginStarting||loginDialog!=null)return;loginStarting=true;
   run(api::beginAccess,d->{
    loginStarting=false;java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean(false);loginCancel=cancel;
-   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("正在等待安全登录").setMessage("在浏览器中使用原有账号完成验证，成功后返回 Irin。").setPositiveButton("打开登录网页",null).setNegativeButton("取消",(x,n)->cancel.set(true)).create();
-   loginDialog=dialog;dialog.setOnCancelListener(x->cancel.set(true));dialog.setOnDismissListener(x->{cancel.set(true);if(loginDialog==dialog){loginDialog=null;loginCancel=null;}});dialog.show();
-   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{openBrowser(d.browserUrl);}catch(Exception e){alert("无法打开浏览器",message(e));}});
-   try{openBrowser(d.browserUrl);}catch(Exception e){toast("请点打开登录网页");}
+   Dialog dialog=browserWindow(d.browserUrl);loginDialog=dialog;
    pool.execute(()->{try{
     boolean ok=api.pollAccess(d,cancel);
     handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();if(ok){toast("登录成功");if(!inbox.items().isEmpty())sharePage();else navigate("home");}});

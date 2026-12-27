@@ -21,7 +21,7 @@ final class NoteEditor {
  final EditText title,content,tags;
  final CheckBox pin;
  final TextView mode,save,photo;
- final WebView preview;
+ final BrowserPane preview;
  final HorizontalScrollView bar;
  final String noteId,creation;
  JSONObject note;
@@ -43,13 +43,13 @@ final class NoteEditor {
   pin=new CheckBox(a);pin.setText("置顶");pin.setTypeface(a.song);pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);meta.addView(pin);
   content=field("开始写 Markdown…",str(j,"content"),17,true);content.setGravity(Gravity.TOP|Gravity.START);content.setBackground(a.bg(a.surface,18,false));
   content.setLineSpacing(a.dp(5),1.08f);page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
-  preview=new WebView(a);configure();page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
+  preview=new BrowserPane(a,false);page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
   bar=new HorizontalScrollView(a);bar.setHorizontalScrollBarEnabled(false);tools=a.row();bar.addView(tools);page.addView(bar,-1,-2);
   photo=a.button("图片",false,this::picture);tools.addView(photo);
   insert("标题","## ","");insert("粗体","**","**");insert("斜体","*","*");insert("引用","> ","");insert("列表","- ","");insert("任务","- [ ] ","");insert("链接","[","](https://)");insert("删除线","~~","~~");insert("代码","\n```\n","\n```\n");insert("表格","\n| 列一 | 列二 |\n| --- | --- |\n|  |  |\n","");
   dialog.setContentView(page);dialog.setCancelable(false);
   dialog.setOnKeyListener((d,key,event)->{if(key!=KeyEvent.KEYCODE_BACK)return false;if(event.getAction()==KeyEvent.ACTION_UP)exit();return true;});
-  dialog.setOnDismissListener(d->{revision++;preview.stopLoading();page.removeView(preview);preview.destroy();if(a.notebook==this)a.notebook=null;});
+  dialog.setOnDismissListener(d->{revision++;page.removeView(preview);preview.destroy();if(a.notebook==this)a.notebook=null;});
   dialog.show();if(m.notesTrash&&read){mode.setVisibility(View.GONE);save.setVisibility(View.GONE);}toggle(read);Motion.reveal(page,a.dp(46),.56f);
  }
  EditText field(String hint,String text,int size,boolean multiline){
@@ -62,29 +62,6 @@ final class NoteEditor {
    String value=content.getText().subSequence(x,y).toString();content.getText().replace(x,y,before+value+after);content.setSelection(x+before.length()+value.length());content.requestFocus();
   }));
  }
- void configure(){
-  preview.setVerticalScrollBarEnabled(false);preview.setHorizontalScrollBarEnabled(false);preview.setBackgroundColor(a.paper);
-  WebSettings prefs=preview.getSettings();prefs.setJavaScriptEnabled(false);prefs.setAllowContentAccess(false);prefs.setAllowFileAccess(false);prefs.setCacheMode(WebSettings.LOAD_NO_CACHE);
-  preview.setWebViewClient(new WebViewClient(){
-   @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest req){
-    Uri u=req.getUrl();
-    if("https".equals(u.getScheme())&&"notes.invalid".equals(u.getHost())&&u.getFragment()!=null)return false;
-    if(req.hasGesture()&&"https".equals(u.getScheme()))a.confirm("打开外部链接？\n"+u,()->a.openBrowser(u.toString()));
-    return true;
-   }
-   @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
-    String url=req.getUrl().toString();
-    try{
-     if(url.equals("https://notes.invalid/song.ttf"))return new WebResourceResponse("font/ttf",null,a.getResources().openRawResource(R.font.irin_song));
-     if("assets.irin.im".equals(req.getUrl().getHost())){
-      m.URIcheck(url);String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(MimeTypeMap.getFileExtensionFromUrl(url).toLowerCase(Locale.ROOT));
-      if(mime!=null&&mime.startsWith("image/")&&!mime.contains("svg"))return new WebResourceResponse(mime,null,m.original(url));
-     }
-    }catch(Exception ignored){}
-    return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
-   }
-  });
- }
  void toggle(boolean read){
   reading=read;mode.setText(read?"编辑":"预览");int state=read?View.GONE:View.VISIBLE;
   content.setVisibility(state);bar.setVisibility(state);tags.setVisibility(state);pin.setVisibility(state);title.setEnabled(!read);preview.setVisibility(read?View.VISIBLE:View.GONE);
@@ -92,7 +69,7 @@ final class NoteEditor {
   a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(page.getWindowToken(),0);
   String source=content.getText().toString();
   String css="@font-face{font-family:song;src:url('/song.ttf')}body{font:17px/1.82 song,serif;overflow-wrap:anywhere;padding:0 6px 48px;color:"+(a.dark?"#e8eee8":"#152d26")+"}a{color:"+(a.dark?"#a8dcc9":"#116753")+"}img{max-width:100%;height:auto;border-radius:18px}pre,code{font-family:song,serif;background:#80948925;border-radius:6px}pre{padding:14px;overflow:auto}blockquote{margin:12px 0;padding-left:14px;border-left:3px solid #649788}table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid #87998f;padding:6px 10px}h1,h2,h3{line-height:1.35}";
-  a.run(()->Markdown.render(source),html->{if(revision==gen&&dialog.isShowing())preview.loadDataWithBaseURL("https://notes.invalid/","<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline';font-src https://notes.invalid;img-src https://assets.irin.im\"><style>"+css+"</style>"+html,"text/html","UTF-8",null);});
+  a.run(()->Markdown.render(source),html->{if(revision==gen&&dialog.isShowing())preview.html("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline';font-src https://notes.invalid;img-src https://assets.irin.im\"><style>"+css+"</style>"+html);});
  }
  JSONObject payload(){
   return obj("id",noteId,"mutation_id",note==null?creation:m.uid(),"base_version",note==null?1:note.optInt("version"),"title",m.value(title),"content",content.getText().toString(),"tags",m.tags(m.value(tags)),"is_pinned",pin.isChecked()?1:0);

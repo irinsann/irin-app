@@ -4,7 +4,7 @@ def parsed = new URI(origin)
 if (parsed.scheme != 'https' || !parsed.host || parsed.rawUserInfo || parsed.port != -1 || (parsed.path && parsed.path != '/') || parsed.query || parsed.fragment) throw new GradleException('HTTPS origin required')
 android {
     namespace 'im.irin.app'
-    compileSdk 36
+    compileSdk 37
     ndkVersion "28.2.13676358"
     externalNativeBuild { ndkBuild { path file("src/main/cpp/Android.mk") } }
     defaultConfig {

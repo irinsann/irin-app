@@ -18,13 +18,14 @@ import javax.crypto.spec.GCMParameterSpec;
 import java.nio.charset.StandardCharsets;
 
 final class Api {
- static final String ORIGIN=BuildConfig.IRIN_ORIGIN, ACCESS_AUD=BuildConfig.ACCESS_AUDIENCE, ACCESS_ISSUER=BuildConfig.ACCESS_ISSUER;
+ final String ORIGIN;String ACCESS_AUD=BuildConfig.ACCESS_AUDIENCE, ACCESS_ISSUER=BuildConfig.ACCESS_ISSUER;
  static final MediaType JSON=MediaType.parse("application/json; charset=utf-8"), BIN=MediaType.parse("application/octet-stream");
  final OkHttpClient http=new OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(100,TimeUnit.SECONDS).writeTimeout(180,TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
  final Vault vault;
  volatile JSONObject token;
  final OkHttpClient relayHttp=http.newBuilder().callTimeout(70,TimeUnit.SECONDS).readTimeout(65,TimeUnit.SECONDS).build();
- Api(Context c){vault=new Vault(c);token=vault.get("access_session_v3");vault.delete("token");vault.delete("pending");vault.delete("client");}
+ Api(Context c){ORIGIN=c.getSharedPreferences("irin",0).getString("origin",BuildConfig.IRIN_ORIGIN);
+  vault=new Vault(c);token=vault.get(sessionKey());vault.delete("token");vault.delete("pending");vault.delete("client");}
  static JSONObject obj(Object... a){JSONObject o=new JSONObject();try{for(int i=0;i<a.length;i+=2)o.put((String)a[i],a[i+1]==null?JSONObject.NULL:a[i+1]);}catch(JSONException e){throw new IllegalArgumentException(e);}return o;}
  static JSONArray array(JSONObject o,String k){JSONArray a=o.optJSONArray(k);return a==null?new JSONArray():a;}
  static JSONObject item(JSONObject o,String k){JSONObject a=o.optJSONObject(k);return a==null?new JSONObject():a;}
@@ -32,7 +33,7 @@ final class Api {
  static String path(String s){return Uri.encode(s);}
  static class Failure extends IOException{final int status;Failure(int s,String m){super(m);status=s;}}
  boolean loggedIn(){JSONObject t=token;return t!=null&&!str(t,"access_token").isEmpty()&&t.optLong("expires_at")>System.currentTimeMillis();}
- synchronized void clear(){invalidate();token=null;vault.delete("access_session_v3");}
+ synchronized void clear(){invalidate();token=null;vault.delete(sessionKey());}
  private JSONObject raw(Request r)throws Exception {
   try(Response res=http.newCall(r).execute()){
    String body=res.body()==null?"":res.body().string(); JSONObject o;
@@ -42,7 +43,7 @@ final class Api {
   }
  }
  /** Standard Access CLI browser login (no Managed OAuth grant or callback). */
- static final class AccessLogin {
+ final class AccessLogin {
   final AccessBox box=new AccessBox();
   final String browserUrl,relayUrl;
   final long expires=android.os.SystemClock.elapsedRealtime()+600000L;
@@ -53,7 +54,25 @@ final class Api {
    relayUrl=HttpUrl.get("https://login.cloudflareaccess.org/transfer/").newBuilder().addPathSegment(capability).build().toString();
   }
  }
- AccessLogin beginAccess(){return new AccessLogin();}
+ String sessionKey(){return ORIGIN.equals(BuildConfig.IRIN_ORIGIN)?"access_session_v3":"access:"+ORIGIN;}
+ static String server(String input){
+  HttpUrl u=HttpUrl.parse(input.trim());
+  if(u==null||!u.isHttps()||!u.username().isEmpty()||!u.password().isEmpty()||!u.encodedPath().equals("/")||u.query()!=null||u.fragment()!=null)throw new IllegalArgumentException("请输入 HTTPS 服务器根地址");
+  return u.toString().substring(0,u.toString().length()-1);
+ }
+ AccessLogin beginAccess()throws Exception{
+  if(!ORIGIN.equals(BuildConfig.IRIN_ORIGIN)){
+   try(Response res=http.newCall(new Request.Builder().url(ORIGIN+"/").header("cf-access-metadata-request","true").head().build()).execute()){
+    String meta=res.header("cf-access-metadata","");
+    if(meta.split("[.]").length!=3)throw new IOException("服务器未提供 Cloudflare Access 元数据");
+    JSONObject c=new JSONObject(new String(java.util.Base64.getUrlDecoder().decode(meta.split("[.]")[1]),StandardCharsets.UTF_8));
+    String aud=str(c,"aud"),iss=str(c,"iss");
+    if(!str(c,"hostname").equals(HttpUrl.get(ORIGIN).host())||!aud.matches("[a-fA-F0-9]{64}")||!iss.matches("https://[a-zA-Z0-9-]+[.]cloudflareaccess[.]com"))throw new IOException("服务器 Access 配置不匹配");
+    ACCESS_AUD=aud;ACCESS_ISSUER=iss;
+   }
+  }
+  return new AccessLogin();
+ }
  private long tokenExpiry(String jwt)throws Exception{
   String[] seg=jwt.split("\\.",-1);
   if(seg.length!=3||seg[0].isEmpty()||seg[1].isEmpty()||seg[2].isEmpty()||jwt.length()>32768)throw new IOException("Access 返回无效凭据");
@@ -88,7 +107,7 @@ final class Api {
        // credential. Store it only after the protected session endpoint succeeds.
        JSONObject session=unwrap(raw(new Request.Builder().url(ORIGIN+"/api/v1/session").header("CF-Access-Token",jwt).header("Accept","application/json").get().build()));
        if(!session.optBoolean("authenticated"))throw new IOException("Access 账号授权未通过");
-       synchronized(this){if(cancelled.get())return false;JSONObject t=obj("access_token",jwt,"expires_at",expires);vault.put("access_session_v3",t);token=t;}
+       synchronized(this){if(cancelled.get())return false;JSONObject t=obj("access_token",jwt,"expires_at",expires);vault.put(sessionKey(),t);token=t;}
        return true;
       }finally{java.util.Arrays.fill(decoded,(byte)0);}
      }

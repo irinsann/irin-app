@@ -148,7 +148,7 @@ final class Modules {
  void recall(){MainActivity.Form f=a.new Form();EditText q=f.field("想回忆什么？","",true);f.show("AI 回忆","查询",()->obj("query",value(q)),b->{a.toast("正在检索…");a.run(()->api.post("/diary/ai/recall",b),r->{a.page("AI 回忆");LinearLayout c=a.card(a.body);a.line(c,first(r,"answer","text"),16,true);JSONArray src=array(r,"sources");list(a.body,src,j->a.listItem(a.body,stamp(j),brief(first(j,"content","excerpt","snippet")),()->diaryDetail(j)));});});}
  void diaryDetail(JSONObject j){a.page(stamp(j));LinearLayout c=a.card(a.body);diaryPost(c,j,true);JSONArray media=array(j,"media");if(media.length()>0)a.action(a.body,"附件与链接",false,()->{
    String[] names=new String[media.length()];for(int i=0;i<names.length;i++)names[i]=first(media.optJSONObject(i),"original_name","mime_type","md5");
-   menu("复制附件链接",names,i->{String url=first(media.optJSONObject(i),"url","public_url");a.copy(url.startsWith("/")?Api.ORIGIN+url:url);});});
+   menu("复制附件链接",names,i->{String url=first(media.optJSONObject(i),"url","public_url");a.copy(url.startsWith("/")?api.ORIGIN+url:url);});});
   if(diaryTrash){a.action(a.body,"恢复",true,()->mutate(()->api.post("/diary/entries/"+id(j)+"/restore",obj())));return;}a.action(a.body,"编辑日记与照片",true,()->diaryEdit(j));a.action(a.body,"移至回收站",false,()->remove("将这篇日记移至回收站？","/diary/entries/"+id(j),null,this::refresh));}
  void diaryEdit(JSONObject old){a.editor=new DiaryEditor(this,old);}
   // 记账
@@ -266,7 +266,7 @@ final class Modules {
    }catch(Exception ignored){}
   });
  }
-  void URIcheck(String url)throws Exception{java.net.URI u=java.net.URI.create(url),o=java.net.URI.create(Api.ORIGIN);String host=o.getHost();String suffix=host.contains(".")?host.substring(host.indexOf('.')+1):host;if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!("assets."+suffix).equals(u.getHost()))throw new IOException("不可信的图片域名");}
+  void URIcheck(String url)throws Exception{java.net.URI u=java.net.URI.create(url),o=java.net.URI.create(api.ORIGIN);String host=o.getHost();String suffix=host.contains(".")?host.substring(host.indexOf('.')+1):host;if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!("assets."+suffix).equals(u.getHost()))throw new IOException("不可信的图片域名");}
  void picDetail(JSONObject j){a.page("媒体详情");LinearLayout c=a.card(a.body);a.line(c,first(j,"original_name","key"),20,true);a.line(c,MainActivity.bytes(j.optLong("size"))+"  "+s(j,"mime_type"),14,false);a.line(c,s(j,"note"),15,true);a.line(c,join(array(j,"tags")),13,false);a.actions(a.body,"复制链接",()->a.copy(s(j,"url")),"分享链接",()->a.shareText(s(j,"url")));a.action(a.body,"复制 Markdown",false,()->a.copy(s(item(j,"formats"),"markdown")));a.action(a.body,"编辑信息",false,()->{MainActivity.Form f=a.new Form();EditText note=f.field("备注",s(j,"note"),true),tag=f.field("标签",join(array(j,"tags")).replace(" · ",","),false);f.show("编辑信息","保存",()->obj("note",value(note),"tags",tags(value(tag))),b->mutate(()->api.patch("/pics/images/"+path(s(j,"md5")),b)));});a.action(a.body,"删除媒体",false,()->remove("永久删除此媒体？引用该图片的内容可能受影响。","/pics/images/"+path(s(j,"md5")),null,this::refresh));}
  void mediaList(JSONArray imgs,java.util.function.Consumer<JSONObject> remove){photos(a.body,imgs);for(int i=0;i<imgs.length();i++){JSONObject j=imgs.optJSONObject(i);if(j!=null)a.listItem(a.body,first(j,"orig_filename","original_name","name","mime_type"),"图片附件",()->{if(remove==null)a.copy(s(j,"url"));else choose("图片",new String[]{"复制链接","移除图片"},n->{if(n==0)a.copy(s(j,"url"));else remove.accept(j);});});}}
  // 订阅管理
