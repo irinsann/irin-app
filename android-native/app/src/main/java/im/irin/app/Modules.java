@@ -244,7 +244,7 @@ final class Modules {
   LinearLayout row=null;int n=0;
   for(int i=0;i<media.length();i++){JSONObject m=media.optJSONObject(i);if(m==null)continue;String url=first(m,"url","public_url");if(url.isEmpty()||s(m,"mime_type").startsWith("video"))continue;
    if(n%3==0){row=a.row();parent.addView(row);a.gap(parent,5);}else a.hgap(row,5);
-   ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription(first(m,"original_name","name","url"));row.addView(iv,new LinearLayout.LayoutParams(0,a.dp(media.length==1?160:95),1));thumbnail(url,iv);
+   ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription(first(m,"original_name","name","url"));row.addView(iv,new LinearLayout.LayoutParams(0,a.dp(media.length()==1?160:95),1));thumbnail(url,iv);
    iv.setOnClickListener(v->{try{if(url.startsWith("/diary/api/media/"))a.openBrowser(Api.ORIGIN+url);else{URIcheck(url);a.openBrowser(url);}}catch(Exception e){a.toast("无法打开附件");}});n++;}
  }
  void preview(String content){
