@@ -11,7 +11,8 @@ final class DiaryFeed extends BaseAdapter {
  final Modules m;
  final ListView list;
  final TextView marker;
- final LinearLayout stats,footer;
+ final LinearLayout footer;
+ final TextView[] counters;
  final ArrayList<JSONObject> rows=new ArrayList<>();
  final HashSet<String> seen=new HashSet<>();
  final String filters;
@@ -19,10 +20,12 @@ final class DiaryFeed extends BaseAdapter {
  int next=0,request;
  boolean loading,failed;
  DiaryFeed(Modules modules,LinearLayout header,LinearLayout overview){
-  m=modules;a=m.a;stats=overview;epoch=a.epoch;
+  m=modules;a=m.a;epoch=a.epoch;
+  counters=m.metrics(overview,"碎片","—","记录天数","—","连续记录","—");
   filters=m.params(m.diaryFilters,"date","tag","location")+(m.diaryTrash?"&trash=1":"")+(m.diaryQ.isEmpty()?"":"&q="+path(m.diaryQ));
   list=new ListView(a);list.setDivider(null);list.setSelector(android.R.color.transparent);list.setVerticalScrollBarEnabled(false);
-  list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setClipToPadding(false);list.setPadding(0,a.dp(12),0,a.dp(84));
+  list.setOverScrollMode(View.OVER_SCROLL_NEVER);list.setClipToPadding(false);list.setPadding(0,0,0,a.dp(84));
+  header.setPadding(0,a.dp(12),0,0);
   list.addHeaderView(header,null,false);footer=a.col();list.addFooterView(footer,null,false);
   marker=a.text("",14,a.muted,true);marker.setSingleLine(true);marker.setMaxWidth(a.getResources().getDisplayMetrics().widthPixels/2);marker.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);marker.setPadding(a.dp(8),0,a.dp(8),0);marker.setVisibility(View.GONE);a.toolbar.addView(marker);
  }
@@ -34,7 +37,7 @@ final class DiaryFeed extends BaseAdapter {
   return new Snapshot(filters,loaded,android.os.SystemClock.elapsedRealtime(),new ArrayList<>(rows),next,list.getFirstVisiblePosition(),list.getChildAt(0).getTop()-list.getListPaddingTop(),totals);
  }
  void summary(JSONObject d){
-  totals=d;stats.removeAllViews();m.metrics(stats,"碎片",str(d,"total_entries"),"记录天数",str(d,"total_days"),"连续记录",str(d,"streak_days"));
+  totals=d;counters[0].setText(str(d,"total_entries"));counters[1].setText(str(d,"total_days"));counters[2].setText(str(d,"streak_days"));
  }
  void mount(){
   Snapshot saved=a.diaryState;a.diaryState=null;
@@ -56,7 +59,7 @@ final class DiaryFeed extends BaseAdapter {
     if(count>0&&!loading&&!failed&&next>0&&first+count>=total-5)list.post(()->{if(active()&&!loading&&!failed&&next>0)fetch(false);});
    }
   });
-  if(restore){list.setSelectionFromTop(saved.first,saved.top);if(totals==null)statsOnly();}
+  if(restore){if(saved.first!=0||saved.top<0)list.setSelectionFromTop(saved.first,Math.min(0,saved.top));if(totals==null)statsOnly();}
   else initial();
  
  }
@@ -90,7 +93,7 @@ final class DiaryFeed extends BaseAdapter {
      }
      int cursor=data.optInt("next_offset",-1);next=cursor>off&&entries.length()>0?cursor:-1;
      loading=false;footer.removeAllViews();if(rows.isEmpty())a.empty(footer,"暂无日记");
-     notifyDataSetChanged();if(first){list.setSelection(0);a.swipe.setRefreshing(false);}
+     notifyDataSetChanged();if(first){a.swipe.setRefreshing(false);}
     });
    }catch(Exception e){a.handler.post(()->{
     if(!active()||serial!=request)return;

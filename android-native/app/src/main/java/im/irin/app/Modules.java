@@ -93,7 +93,7 @@ final class Modules {
  // 日迹
  void diary(){
   LinearLayout header=a.col();
-  LinearLayout overview=a.col();overview.setMinimumHeight(a.dp(86));header.addView(overview);
+  LinearLayout overview=a.col();header.addView(overview);
   Runnable review=()->menu("回顾",new String[]{"历史上的今天","AI 回顾","导出日迹"},n->{if(n==0)a.run(()->api.get("/diary/on-this-day"),r->diaryResults("历史上的今天",array(r,"entries")));if(n==1)a.run(()->api.get("/diary/ai/summaries"),r->{JSONArray arr=array(r,"summaries");StringBuilder b=new StringBuilder();for(int i=0;i<arr.length();i++){JSONObject j=arr.optJSONObject(i);if(j!=null)b.append(first(j,"title","end_date")).append("\n").append(first(j,"summary","content")).append("\n\n");}textDialog("AI 回顾",b.length()==0?"暂无回顾":b.toString());});if(n==2)export("diary");});
   LinearLayout tools=a.row();header.addView(tools);a.gap(header,12);
   a.weight(tools,a.button("写日记",true,()->diaryEdit(null)));a.hgap(tools,6);
@@ -335,9 +335,11 @@ final class Modules {
   d.getListView().setVerticalScrollBarEnabled(false);d.getButton(-3).setOnClickListener(v->{Arrays.fill(checked,true);for(int i=0;i<checked.length;i++)d.getListView().setItemChecked(i,true);});
  }
  void pair(LinearLayout l,String key,String value){LinearLayout row=a.row();TextView name=a.text(key,15,a.ink,true);a.weight(row,name);a.hgap(row,6);TextView val=a.text(value,16,a.accent,true);val.setMaxWidth(a.dp(164));row.addView(val);l.addView(row);a.gap(l,6);}
- void metrics(LinearLayout parent,String... data){
+ TextView[] metrics(LinearLayout parent,String... data){
+  TextView[] values=new TextView[data.length/2];
   LinearLayout c=a.card(parent),r=a.row();c.addView(r);if(a.current.equals("diary")){c.setBackground(a.bg(a.soft,20,false));c.setPadding(a.dp(6),a.dp(10),a.dp(6),a.dp(8));}
-  for(int i=0;i<data.length;i+=2){LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);a.weight(r,cell);TextView key=a.text(data[i],13,a.muted,false);key.setGravity(Gravity.CENTER);cell.addView(key,-1,-2);a.gap(cell,1);TextView val=a.text(data[i+1],18,a.accent,true);val.setGravity(Gravity.CENTER);val.setSingleLine();val.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(val,-1,a.dp(32));}
+  for(int i=0;i<data.length;i+=2){LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);a.weight(r,cell);TextView key=a.text(data[i],13,a.muted,false);key.setGravity(Gravity.CENTER);cell.addView(key,-1,-2);a.gap(cell,1);TextView val=a.text(data[i+1],18,a.accent,true);val.setGravity(Gravity.CENTER);val.setSingleLine();val.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(val,-1,a.dp(32));values[i/2]=val;}
+  return values;
  }
  void bar(LinearLayout parent,long value,long total){
   FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(0);fill.animate().scaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total)))).setInterpolator(Motion.EASE).setDuration(Motion.ARRIVE).start();a.gap(parent,8);

@@ -133,9 +133,18 @@ public final class MainActivity extends Activity {
   FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(-2,dp(56),Gravity.TOP|Gravity.START);
   topParams.setMargins(dp(6),dp(8),dp(6),0);viewport.addView(toolbar,topParams);
   switchButton=new FrameLayout(this);
-  GradientDrawable bubble=bg(surface,40,false);
-  bubble.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
-  switchButton.setBackground(bubble);switchButton.setClipToOutline(true);
+  tap(switchButton,getColor(R.color.logo_background),40,false);
+  switchButton.setOutlineProvider(new android.view.ViewOutlineProvider(){
+   public void getOutline(View view,android.graphics.Outline outline){outline.setOval(0,0,view.getWidth(),view.getHeight());}
+  });
+  switchButton.setClipToOutline(true);
+  ImageView brandMark=new ImageView(this);
+  brandMark.setImageResource(R.drawable.logo_foreground);
+  brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  brandMark.setScaleX(1.25f);brandMark.setScaleY(1.25f);
+  switchButton.addView(brandMark,new FrameLayout.LayoutParams(-1,-1));
+  switchButton.setContentDescription("切换页面");
+  switchButton.setOnClickListener(v->switcher());
   FrameLayout.LayoutParams anchor=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.LEFT);
   anchor.setMargins(dp(6),0,0,dp(14));viewport.addView(switchButton,anchor);
   setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
@@ -149,13 +158,8 @@ public final class MainActivity extends Activity {
   pages.setOnScrollChangeListener((View.OnScrollChangeListener)null);
   boolean settings="settings".equals(current);
   detail=detail&&!(settings&&title.equals("设置"));
-  switchButton.removeAllViews();
   switchButton.setVisibility(api.loggedIn()?View.VISIBLE:View.GONE);
   if(api.loggedIn()){
-   ImageView icon=tool(settings?14:section(),"切换页面 · "+title,this::switcher);
-   if(home){icon.clearColorFilter();icon.setImageResource(R.mipmap.ic_launcher);icon.setPadding(dp(5),dp(5),dp(5),dp(5));}
-   int inset=dp(home?8:15);icon.setPadding(inset,inset,inset,inset);
-   switchButton.addView(icon,new FrameLayout.LayoutParams(-1,-1));
    if(detail||"share".equals(current))toolbar.addView(tool(11,"返回",this::onBackPressed));
    else if(current.equals("drive"))toolbar.addView(tool(15,"下载中心",()->DriveDownloads.panel(this)));
   }
@@ -177,7 +181,7 @@ public final class MainActivity extends Activity {
     LinearLayout tile=row();tile.setPadding(dp(10),dp(12),dp(6),dp(12));tap(tile,key.equals(current)?soft:surface,18,false);
     ImageView ic=glyph(k==0?8:k==9?14:k-1,accent,24);
     if(k==0){ic.clearColorFilter();ic.setImageResource(R.mipmap.ic_launcher);}
-    tile.addView(ic);hgap(tile,8);tile.addView(text(title,15,ink,true));tile.setOnClickListener(v->{dialog.dismiss();navigate(key);});
+    tile.addView(ic);hgap(tile,8);tile.addView(text(title,15,ink,true));tile.setOnClickListener(v->{dialog.dismiss();if(detail||!key.equals(current))navigate(key);});
     if(k>i)hgap(r,8);weight(r,tile);
    }gap(grid,6);
   }

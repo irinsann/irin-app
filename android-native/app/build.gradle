@@ -14,8 +14,8 @@ android {
         minSdk 34
 
         targetSdk 35
-        versionCode 30000001
-        versionName '3.0.1'
+        versionCode 30000002
+        versionName '3.0.2'
         if(project.hasProperty('releaseCode')) versionCode project.releaseCode.toInteger()
         if(project.hasProperty('releaseName')) versionName project.releaseName
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
