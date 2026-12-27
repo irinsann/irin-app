@@ -7,6 +7,12 @@ import java.util.Locale;
 final class DiaryTime {
  static final ZoneOffset ZONE=ZoneOffset.ofHours(8);
  private static final DateTimeFormatter CLOCK=DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT);
+ static String heading(String date){
+  try{
+   LocalDate d=LocalDate.parse(date);
+   return (d.getYear()==LocalDate.now(ZONE).getYear()?"":d.getYear()+"年")+d.getMonthValue()+"月"+d.getDayOfMonth()+"日  星期"+"一二三四五六日".charAt(d.getDayOfWeek().getValue()-1);
+  }catch(DateTimeException e){return date;}
+ }
  static String today(){return LocalDate.now(ZONE).toString();}
  static String display(String entryDate,String created){
   if(created==null||created.trim().isEmpty())return entryDate;

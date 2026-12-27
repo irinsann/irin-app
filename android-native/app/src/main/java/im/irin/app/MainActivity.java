@@ -83,6 +83,7 @@ public final class MainActivity extends Activity {
  void pull(){
   if(!api.loggedIn()){swipe.setRefreshing(false);loginPage();return;}
   if(previous!=null||detail||"home".equals(current)||"share".equals(current)){swipe.setRefreshing(false);return;}
+  if(feed!=null){feed.reload();return;}
   api.invalidate();epoch++;requests=0;pullFailed=false;
   previous=body;body=col();body.setPadding(0,dp(12),0,previous.getPaddingBottom());
   modules.show(current);
@@ -96,13 +97,15 @@ public final class MainActivity extends Activity {
   }
   if(swipe.isRefreshing())swipe.setRefreshing(false);
  }
+ FrameLayout contentFrame;DiaryFeed feed;
  ScrollView pages;LinearLayout dashboard;
- void build(){theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
+ void build(){feed=null;theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
   swipe=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
   swipe.setColorSchemeColors(accent);swipe.setProgressBackgroundColorSchemeColor(surface);
   swipe.setDistanceToTriggerSync(dp(66));swipe.setOnRefreshListener(this::pull);
-  scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);swipe.addView(scroll,-1,-1);
+  scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);contentFrame=new FrameLayout(this);contentFrame.addView(scroll,-1,-1);swipe.addView(contentFrame,-1,-1);
+  swipe.setOnChildScrollUpCallback((outer,child)->feed!=null?feed.list.canScrollVertically(-1):pages.canScrollVertically(-1));
   viewport.addView(swipe,-1,-1);
   dashboard=col();dashboard.setVisibility(View.GONE);
   FrameLayout.LayoutParams homeSpace=new FrameLayout.LayoutParams(-1,-1);homeSpace.bottomMargin=dp(84);viewport.addView(dashboard,homeSpace);
@@ -122,6 +125,8 @@ public final class MainActivity extends Activity {
   });
   setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  void page(String title){
+  if(feed!=null){contentFrame.removeView(feed.list);feed=null;}
+  pages.setVisibility(View.VISIBLE);
   if(previous!=null){body=previous;previous=null;}
   requests=0;if(swipe.isRefreshing())swipe.setRefreshing(false);
   dashboard.setVisibility(View.GONE);swipe.setVisibility(View.VISIBLE);epoch++;body.removeAllViews();toolbar.removeAllViews();pages.scrollTo(0,0);
@@ -147,7 +152,7 @@ public final class MainActivity extends Activity {
    LinearLayout b=col();b.setGravity(Gravity.CENTER);int color=active?accent:muted;
    tap(b,active&&!home?soft:Color.TRANSPARENT,28,false);ImageView mark=glyph(ids[i],home?(dark?paper:Color.WHITE):color,home?48:22);if(home){mark.setPadding(dp(10),dp(10),dp(10),dp(10));mark.setBackground(bg(accent,24,false));}b.addView(mark);
    if(!home){gap(b,2);TextView caption=text(labels[i],12,color,active);caption.setGravity(Gravity.CENTER);caption.setSingleLine();b.addView(caption,-1,-2);}
-   b.setSelected(active);b.setContentDescription(labels[i]);b.setOnClickListener(v->{if(dest.equals("more"))more();else if(!dest.equals(current)||detail)navigate(dest);else pages.smoothScrollTo(0,0);});
+   b.setSelected(active);b.setContentDescription(labels[i]);b.setOnClickListener(v->{if(dest.equals("more"))more();else if(!dest.equals(current)||detail)navigate(dest);else if(feed!=null)feed.list.setSelection(0);else pages.smoothScrollTo(0,0);});
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),0,dp(2),0);b.setMinimumHeight(dp(52));dock.addView(b,lp);if(active)Motion.reveal(mark,dp(3),.65f);
   }
  }
@@ -161,7 +166,7 @@ public final class MainActivity extends Activity {
   for(int i=0;i<names.length;i++){int n=i;TextView v=button(names[i],false,()->{dialog.dismiss();onPick.accept(n);});v.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);tap(v,surface,15,false);v.setTextSize(16);v.setMinHeight(dp(50));if(names[i].contains("删除")||names[i].contains("退出"))v.setTextColor(dark?0xffffa899:0xffa63426);l.addView(v,-1,-2);gap(l,5);}
   dialog.setContentView(sc);dialog.setCanceledOnTouchOutside(true);dialog.show();styleSheet(dialog);Motion.reveal(l,dp(14),.68f);
  }
- void more(){sheet("更多",new String[]{"番茄钟","倒数日","记事本","图床","订阅管理","检查更新  ·  "+BuildConfig.VERSION_NAME,"退出登录"},n->{if(n==5)updates.check();else if(n==6)confirm("退出登录？",()->run(()->{api.logout();return true;},x->loginPage()));else navigate(KEYS[new int[]{2,3,4,6,7}[n]]);});}
+ void more(){sheet("更多",new String[]{"番茄钟","倒数日","记事本","图床","订阅管理","检查更新  ·  "+BuildConfig.VERSION_NAME,"图片缓存","退出登录"},n->{if(n==5)updates.check();else if(n==6)modules.cacheInfo();else if(n==7)confirm("退出登录？",()->run(()->{api.logout();return true;},x->loginPage()));else navigate(KEYS[new int[]{2,3,4,6,7}[n]]);});}
  LinearLayout banner(String title,String sub){
   LinearLayout box=col();box.setPadding(dp(21),dp(19),dp(21),dp(20));GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff183c34,0xff376350});g.setCornerRadius(dp(24));box.setBackground(g);
   box.addView(text(title,14,0xffc7dfcf,false));gap(box,5);TextView big=text(sub,30,Color.WHITE,true);big.setTypeface(Typeface.SERIF,Typeface.BOLD);box.addView(big);return box;
@@ -225,7 +230,7 @@ public final class MainActivity extends Activity {
    else editor.feedback("未授权定位，可手动填写地点");
   }
  }
- void loginPage(){if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
+ void loginPage(){modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();dashboard.removeAllViews();current="home";page("Irin");LinearLayout c=card(body);gap(c,18);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,18);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,12);action(c,"登录 Irin",true,this::accessLogin);action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
  void accessLogin(){
   if(loginStarting||loginDialog!=null)return;loginStarting=true;
   run(api::beginAccess,d->{

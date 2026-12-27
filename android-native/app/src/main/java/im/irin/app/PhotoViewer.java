@@ -24,7 +24,7 @@ final class PhotoViewer extends View {
  private float scale,fit,x,y;
  private int index,width,height;
  private volatile int generation;
- private volatile Call call;
+
  private boolean busy,dirty,closing,multi,fromTop;
  private final List<android.net.Uri> local;
  private final LinearLayout scene;
@@ -73,7 +73,7 @@ final class PhotoViewer extends View {
  boolean pinchActive(){return pinch.isInProgress();}
  TextView control(String s,Runnable action){TextView t=host.text(s,15,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setMinWidth(host.dp(76));t.setMinHeight(host.dp(48));t.setOnClickListener(v->action.run());return t;}
  void clear(){
-  generation++;removeCallbacks(redraw);Call c=call;if(c!=null)c.cancel();
+  generation++;removeCallbacks(redraw);
   BitmapRegionDecoder old=decoder;decoder=null;if(old!=null)worker.execute(old::recycle);
   region=base=null;busy=dirty=false;invalidate();
  }
@@ -88,26 +88,28 @@ final class PhotoViewer extends View {
   int g=generation;String url=urls.get(i);busy=true;
   label.setText("正在读取原图…");
   worker.execute(()->{
-   File tmp=null;BitmapRegionDecoder dec=null;
+   BitmapRegionDecoder dec=null;
    try{
     if(g!=generation)return;
-    Call req=local==null?host.modules.imageCall(url):null;call=req;if(g!=generation){if(req!=null)req.cancel();return;}
-    tmp=File.createTempFile("photo-",".tmp",host.getCacheDir());
-    try(Response res=req==null?null:req.execute()){
-     if(res!=null&&(!res.isSuccessful()||res.body()==null))throw new IOException();
-     try(InputStream in=res==null?host.getContentResolver().openInputStream(local.get(i)):res.body().byteStream();OutputStream out=new FileOutputStream(tmp)){
-      byte[] buf=new byte[65536];int n;long total=0;
-      while((n=in.read(buf))!=-1){if(g!=generation)return;if((total+=n)>100L*1024*1024)throw new IOException();out.write(buf,0,n);}
+    if(local==null){
+     try(FileInputStream source=host.modules.original(url)){
+      if(g!=generation)return;
+      dec=BitmapRegionDecoder.newInstance(source.getFD());
+     }
+    }else{
+     try(InputStream in=host.getContentResolver().openInputStream(local.get(i))){
+      if(in==null)throw new IOException();
+      dec=BitmapRegionDecoder.newInstance(in);
      }
     }
-    dec=BitmapRegionDecoder.newInstance(tmp.getPath());if(dec==null)throw new IOException();
+    if(dec==null)throw new IOException();
     BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=1;
     int w=dec.getWidth(),h=dec.getHeight();while(Math.max(w,h)/opts.inSampleSize>2048)opts.inSampleSize*=2;
     Bitmap small=dec.decodeRegion(new Rect(0,0,w,h),opts);
     BitmapRegionDecoder ready=dec;dec=null;
     host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;label.setText((index+1)+" / "+urls.size()+"    "+w+" × "+h);fitWidth();});
    }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;label.setText("读取失败，点此重试");}});}
-   finally{if(tmp!=null)tmp.delete();if(dec!=null)dec.recycle();}
+   finally{if(dec!=null)dec.recycle();}
   });
  }
  @Override protected void onSizeChanged(int w,int h,int ow,int oh){fitWidth();}

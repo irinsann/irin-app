@@ -21,7 +21,33 @@ final class Modules {
  boolean diaryTrash=false,notesTrash=false;String ledgerMonth=MainActivity.today().substring(0,7);
  JSONObject ledgerData=new JSONObject();JSONObject pomSettings=new JSONObject(); 
  final ArrayList<String> folderHistory=new ArrayList<>();
- Modules(MainActivity activity){a=activity;api=a.api;}
+ final OriginalCache originals;
+ Modules(MainActivity activity){a=activity;api=a.api;originals=new OriginalCache(new File(a.getCacheDir(),"originals"),OriginalCache.LIMIT);}
+ void purge(){thumbs.evictAll();a.pool.execute(()->{try{originals.clear();}catch(IOException ignored){}});}
+ void cacheInfo(){
+  a.run(originals::used,size->new AlertDialog.Builder(a).setTitle("图片缓存")
+   .setMessage(String.format(Locale.CHINA,"已使用 %.2f MB  /  2 GB",size/1000000.0))
+   .setNegativeButton("取消",null).setPositiveButton("清空缓存",(dialog,n)->a.run(()->{originals.clear();return true;},ok->{thumbs.evictAll();a.toast("缓存已清空");})).show());
+ }
+ FileInputStream original(String url)throws Exception{
+  JSONObject account=api.token;
+  if(account==null||!api.loggedIn())throw new IOException("请重新登录");
+  return originals.read(str(account,"access_token")+"|"+url,out->{
+   if(account!=api.token)throw new IOException("登录已变更");
+   try(Response res=imageCall(url).execute()){
+    if(!res.isSuccessful()||res.body()==null)throw new IOException("原图读取失败");
+    long length=res.body().contentLength(),written=0;
+    try(InputStream in=res.body().byteStream()){
+     byte[] buffer=new byte[65536];int n;
+     while((n=in.read(buffer))!=-1){
+      if(account!=api.token||Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+      out.write(buffer,0,n);written+=n;
+     }
+    }
+    if(length>=0&&written!=length)throw new IOException("原图不完整");
+   }
+  });
+ }
  String s(JSONObject j,String k){return str(j,k);}
  String id(JSONObject j){return path(s(j,"id"));}
  String value(EditText v){return v.getText().toString().trim();}
@@ -66,10 +92,10 @@ final class Modules {
 
  // 日迹
  void diary(){
-  LinearLayout overview=a.col();a.body.addView(overview);
-  a.load(()->api.get("/diary/me"),r->{JSONObject d=item(r,"stats");metrics(overview,"碎片",s(d,"total_entries"),"记录天数",s(d,"total_days"),"连续记录",s(d,"streak_days"));});
+  LinearLayout header=a.col();
+  LinearLayout overview=a.col();header.addView(overview);
   Runnable review=()->menu("回顾",new String[]{"历史上的今天","AI 回顾","导出日迹"},n->{if(n==0)a.run(()->api.get("/diary/on-this-day"),r->diaryResults("历史上的今天",array(r,"entries")));if(n==1)a.run(()->api.get("/diary/ai/summaries"),r->{JSONArray arr=array(r,"summaries");StringBuilder b=new StringBuilder();for(int i=0;i<arr.length();i++){JSONObject j=arr.optJSONObject(i);if(j!=null)b.append(first(j,"title","end_date")).append("\n").append(first(j,"summary","content")).append("\n\n");}textDialog("AI 回顾",b.length()==0?"暂无回顾":b.toString());});if(n==2)export("diary");});
-  LinearLayout tools=a.row();a.body.addView(tools);a.gap(a.body,12);
+  LinearLayout tools=a.row();header.addView(tools);a.gap(header,12);
   a.weight(tools,a.button("写日记",true,()->diaryEdit(null)));a.hgap(tools,6);
   a.weight(tools,a.button("AI 回忆",false,this::recall));a.hgap(tools,6);
   a.weight(tools,a.button("日历",false,()->calendar(java.time.YearMonth.now(DiaryTime.ZONE))));a.hgap(tools,6);
@@ -79,13 +105,15 @@ final class Modules {
    if(n==2)review.run();
    if(n==3){diaryTrash=!diaryTrash;refresh();}
   })));
-  if(diaryTrash)a.action(a.body,"回收站  ·  返回日迹",false,()->{diaryTrash=false;refresh();});
-  if(!diaryQ.isEmpty())a.action(a.body,"清除搜索  ·  "+diaryQ,false,()->{diaryQ="";refresh();});
-  if(!diaryFilters[1].isEmpty())a.action(a.body,"#"+diaryFilters[1]+"   ×   清除筛选",false,()->{Arrays.fill(diaryFilters,"");refresh();});else reset(diaryFilters);diaryPage(0);
+  if(diaryTrash)a.action(header,"回收站  ·  返回日迹",false,()->{diaryTrash=false;refresh();});
+  if(!diaryQ.isEmpty())a.action(header,"清除搜索  ·  "+diaryQ,false,()->{diaryQ="";refresh();});
+  if(!diaryFilters[1].isEmpty())a.action(header,"#"+diaryFilters[1]+"   ×   清除筛选",false,()->{Arrays.fill(diaryFilters,"");refresh();});else if(!diaryFilters[0].isEmpty()||!diaryFilters[2].isEmpty())a.action(header,"清除筛选",false,()->{Arrays.fill(diaryFilters,"");refresh();});
+  new DiaryFeed(this,header,overview).mount();
  }
  String stamp(JSONObject j){return DiaryTime.display(first(j,"entry_date","date"),s(j,"created_at"));}
  void diaryPost(LinearLayout card,JSONObject j,boolean full){
-  if(!full)a.line(card,(j.optBoolean("pinned")||j.optInt("pinned")==1?"置顶  ·  ":"")+stamp(j),13,false);
+  if(!full){String label=stamp(j);int pos=label.indexOf("  ");String clock=pos<0?"":label.substring(pos+2);
+   a.line(card,(j.optBoolean("pinned")||j.optInt("pinned")==1?"置顶  ·  ":"")+clock,13,false);}
   LinkedHashSet<String> tags=new LinkedHashSet<>();
   JSONArray labels=array(j,"tags");
   for(int n=0;n<labels.length();n++){
@@ -100,7 +128,7 @@ final class Modules {
    text=text.substring(0,pos).stripTrailing();
   }
   if(!text.isEmpty()){
-   TextView prose=a.text(full?text:brief(text),full?17:16,a.ink,false);
+   TextView prose=a.text(text,full?17:16,a.ink,false);
    prose.setLineSpacing(a.dp(3),1.08f);prose.setTextIsSelectable(full);card.addView(prose);a.gap(card,8);
   }
   photos(card,array(j,"media"));
@@ -116,7 +144,6 @@ final class Modules {
    footer.addView(pin,a.dp(16),a.dp(16));a.hgap(footer,5);a.weight(footer,a.text(place,13,a.muted,false));card.addView(footer,-1,-2);
   }
  }
- void diaryPage(int off){final String q="/diary/entries?limit=30&offset="+off+params(diaryFilters,"date","tag","location")+(diaryTrash?"&trash=1":"")+(diaryQ.isEmpty()?"":"&q="+path(diaryQ));a.load(()->api.get(q),r->{list(a.body,array(r,"entries"),j->{LinearLayout c=a.card(a.body);diaryPost(c,j,false);c.setOnClickListener(v->diaryDetail(j));});if(!r.isNull("next_offset"))append("加载更多",()->diaryPage(r.optInt("next_offset")));});}
  void diaryResults(String title,JSONArray entries){a.page(title);list(a.body,entries,j->a.listItem(a.body,stamp(j),brief(s(j,"content")),()->diaryDetail(j)));}
  void recall(){MainActivity.Form f=a.new Form();EditText q=f.field("想回忆什么？","",true);f.show("AI 回忆","查询",()->obj("query",value(q)),b->{a.toast("正在检索…");a.run(()->api.post("/diary/ai/recall",b),r->{a.page("AI 回忆");LinearLayout c=a.card(a.body);a.line(c,first(r,"answer","text"),16,true);JSONArray src=array(r,"sources");list(a.body,src,j->a.listItem(a.body,stamp(j),brief(first(j,"content","excerpt","snippet")),()->diaryDetail(j)));});});}
  void diaryDetail(JSONObject j){a.page(stamp(j));LinearLayout c=a.card(a.body);diaryPost(c,j,true);JSONArray media=array(j,"media");if(media.length()>0)a.action(a.body,"附件与链接",false,()->{
@@ -210,48 +237,32 @@ final class Modules {
  }
  void thumbnail(String url,ImageView image){
   int page=a.epoch;
-  ViewTreeObserver.OnPreDrawListener listener=new ViewTreeObserver.OnPreDrawListener(){
-   public boolean onPreDraw(){
-    if(page!=a.epoch||image.getGlobalVisibleRect(new Rect())){
-     if(image.getViewTreeObserver().isAlive())image.getViewTreeObserver().removeOnPreDrawListener(this);
-     if(page==a.epoch)fetchPreview(url,image);
-    }
-    return true;
-   }
-  };
-  image.getViewTreeObserver().addOnPreDrawListener(listener);
   image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-   public void onViewAttachedToWindow(View v){}
-   public void onViewDetachedFromWindow(View v){if(v.getViewTreeObserver().isAlive())v.getViewTreeObserver().removeOnPreDrawListener(listener);image.setImageDrawable(null);}
+   public void onViewAttachedToWindow(View v){if(page==a.epoch)fetchPreview(url,image);}
+   public void onViewDetachedFromWindow(View v){image.setImageDrawable(null);}
   });
+  if(image.isAttachedToWindow())fetchPreview(url,image);
  }
  void fetchPreview(String url,ImageView image){
   Bitmap cached=thumbs.get(url);if(cached!=null){image.setImageBitmap(cached);return;}
   int gen=a.epoch;
   images.execute(()->{
-   if(gen!=a.epoch)return;
-   File tmp=null;
-   try(Response res=imageCall(url).execute()){
-    if(!res.isSuccessful()||res.body()==null)return;
-    tmp=File.createTempFile("irin-preview-",".tmp",a.getCacheDir());
-    try(InputStream in=res.body().byteStream();OutputStream out=new FileOutputStream(tmp)){
-     byte[] buf=new byte[32768];int n;long size=0;
-     while((n=in.read(buf))!=-1){if(gen!=a.epoch||(size+=n)>100L*1024*1024)return;out.write(buf,0,n);}
-    }
-    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeFile(tmp.getPath(),opt);
+   if(gen!=a.epoch||!image.isAttachedToWindow())return;
+   try(FileInputStream source=original(url)){
+    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeFileDescriptor(source.getFD(),null,opt);
     int w=opt.outWidth,h=opt.outHeight;if(w<=0||h<=0)return;
     int sample=1;while(w/sample>1800||(long)(w/sample)*(h/sample)>3500000)sample*=2;
     Bitmap bmp;
     if(h>2L*w||w>3L*h){
-     BitmapRegionDecoder decoder=BitmapRegionDecoder.newInstance(tmp.getPath());
+     BitmapRegionDecoder decoder=BitmapRegionDecoder.newInstance(source.getFD());
      try{
       int right=Math.min(w,h*3),bottom=Math.min(h,w*2);
       opt.inSampleSize=1;while(right/opt.inSampleSize>1600||bottom/opt.inSampleSize>2400)opt.inSampleSize*=2;
       opt.inJustDecodeBounds=false;bmp=decoder.decodeRegion(new Rect(0,0,right,bottom),opt);
      }finally{decoder.recycle();}
-    }else{opt.inSampleSize=sample;opt.inJustDecodeBounds=false;bmp=BitmapFactory.decodeFile(tmp.getPath(),opt);}
-    a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);image.setImageBitmap(bmp);Motion.reveal(image,0,.4f);}});
-   }catch(Exception ignored){}finally{if(tmp!=null)tmp.delete();}
+    }else{opt.inSampleSize=sample;opt.inJustDecodeBounds=false;bmp=BitmapFactory.decodeFileDescriptor(source.getFD(),null,opt);}
+    a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);if(!image.isAttachedToWindow())return;image.setImageBitmap(bmp);Motion.reveal(image,0,.4f);}});
+   }catch(Exception ignored){}
   });
  }
   void URIcheck(String url)throws Exception{java.net.URI u=java.net.URI.create(url),o=java.net.URI.create(Api.ORIGIN);String host=o.getHost();String suffix=host.contains(".")?host.substring(host.indexOf('.')+1):host;if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!("assets."+suffix).equals(u.getHost()))throw new IOException("不可信的图片域名");}
