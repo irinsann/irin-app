@@ -48,7 +48,7 @@ final class DiaryEditor {
  void pick(){if(saving)return;a.pick("image/*",true,uris->{if(!dialog.isShowing())return;for(Uri u:uris)if("content".equals(u.getScheme())&&!local.contains(u))local.add(u);render();});}
  void render(){
   attachments.removeAllViews();int n=0;
-  for(JSONObject j:kept){ImageView iv=row(++n,()->{kept.remove(j);render();});String url=m.first(j,"url","public_url");m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0));}
+  for(JSONObject j:kept){ImageView iv=row(++n,()->{kept.remove(j);render();});String url=m.first(j,"url","public_url");if(m.video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setOnClickListener(v->m.playVideo(url));continue;}m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0));}
   for(Uri uri:local){
    ImageView iv=row(++n,()->{local.remove(uri);render();});
    iv.setOnClickListener(v->PhotoViewer.draft(a,local,local.indexOf(uri)));

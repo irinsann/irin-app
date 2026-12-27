@@ -12,8 +12,8 @@ android {
         minSdk 34
 
         targetSdk 35
-        versionCode 14
-        versionName '2.8.1'
+        versionCode 15
+        versionName '2.9.0'
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
         def accessIssuer = providers.gradleProperty('irinAccessIssuer').orElse('').get()
         if (!accessAudience.matches('[a-fA-F0-9]{64}')) throw new GradleException('Cloudflare Access application audience required')
@@ -40,6 +40,9 @@ dependencies {
         implementation "org.commonmark:${artifact}:0.24.0"
     }
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    for (artifact in ['media3-exoplayer','media3-ui','media3-datasource-okhttp']) {
+        implementation "androidx.media3:${artifact}:1.5.1"
+    }
     implementation 'androidx.core:core:1.13.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'org.bouncycastle:bcprov-jdk15to18:1.83'

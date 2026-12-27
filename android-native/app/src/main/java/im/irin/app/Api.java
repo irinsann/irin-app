@@ -118,11 +118,16 @@ final class Api {
  final java.util.concurrent.ConcurrentHashMap<String,java.util.concurrent.FutureTask<JSONObject>> active=new java.util.concurrent.ConcurrentHashMap<>();
  volatile long generation;
  synchronized void invalidate(){generation++;recent.evictAll();}
+ JSONObject cached(String p){
+  if(!loggedIn())return null;
+  JSONObject hit=recent.get(generation+" "+p);
+  return hit!=null&&android.os.SystemClock.elapsedRealtime()-hit.optLong("time")<90000?hit.optJSONObject("value"):null;
+ }
  JSONObject get(String p)throws Exception{
   if(!loggedIn())throw new Failure(401,"会话已过期");
   long gen=generation;String key=gen+" "+p;
   JSONObject hit=recent.get(key);
-  if(hit!=null&&android.os.SystemClock.elapsedRealtime()-hit.optLong("time")<25000)return hit.getJSONObject("value");
+  if(hit!=null&&android.os.SystemClock.elapsedRealtime()-hit.optLong("time")<90000)return hit.getJSONObject("value");
   java.util.concurrent.FutureTask<JSONObject> task=new java.util.concurrent.FutureTask<>(()->{
    JSONObject r=call("GET",p,null);
    synchronized(this){if(gen==generation)recent.put(key,obj("time",android.os.SystemClock.elapsedRealtime(),"value",r));}

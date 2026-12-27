@@ -26,7 +26,25 @@ final class DiaryFeed extends BaseAdapter {
   list.addHeaderView(header,null,false);footer=a.col();list.addFooterView(footer,null,false);
   marker=a.text("",14,a.muted,true);marker.setSingleLine(true);marker.setMaxWidth(a.getResources().getDisplayMetrics().widthPixels/2);marker.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);marker.setPadding(0,0,a.dp(6),0);a.toolbar.addView(marker);
  }
+ record Snapshot(String filters,long generation,long time,ArrayList<JSONObject> rows,int next,int first,int top,JSONObject totals){}
+ JSONObject totals;
+ long loaded;
+ Snapshot snapshot(){
+  if(!a.api.loggedIn()||rows.isEmpty()||list.getChildCount()==0)return null;
+  return new Snapshot(filters,loaded,android.os.SystemClock.elapsedRealtime(),new ArrayList<>(rows),next,list.getFirstVisiblePosition(),list.getChildAt(0).getTop()-list.getListPaddingTop(),totals);
+ }
+ void summary(JSONObject d){
+  totals=d;stats.removeAllViews();m.metrics(stats,"碎片",str(d,"total_entries"),"记录天数",str(d,"total_days"),"连续记录",str(d,"streak_days"));
+ }
  void mount(){
+  Snapshot saved=a.diaryState;a.diaryState=null;
+  boolean restore=saved!=null&&(a.returningDiary||android.os.SystemClock.elapsedRealtime()-saved.time<90000)&&filters.equals(saved.filters)&&saved.generation==a.api.generation;
+  a.returningDiary=false;
+  if(restore){
+   loaded=saved.generation;rows.addAll(saved.rows);next=saved.next;
+   for(JSONObject j:rows)seen.add(str(j,"id"));
+   if(saved.totals!=null)summary(saved.totals);
+  }
   a.feed=this;a.pages.setVisibility(View.GONE);a.contentFrame.addView(list,-1,-1);
   list.setAdapter(this);
   list.setOnScrollListener(new AbsListView.OnScrollListener(){
@@ -38,29 +56,34 @@ final class DiaryFeed extends BaseAdapter {
     if(count>0&&!loading&&!failed&&next>0&&first+count>=total-5)list.post(()->{if(active()&&!loading&&!failed&&next>0)fetch(false);});
    }
   });
-  reload();
+  if(restore){list.setSelectionFromTop(saved.first,saved.top);if(totals==null)statsOnly();}
+  else initial();
+ 
  }
  boolean active(){return a.feed==this&&epoch==a.epoch&&!a.isDestroyed();}
  void reload(){
   if(!active())return;
-  a.api.invalidate();fetch(true);
+  a.api.invalidate();initial();
+ }
+ void initial(){fetch(true);statsOnly();}
+ void statsOnly(){
   int serial=request;
   a.pool.execute(()->{
    try{JSONObject d=item(a.api.get("/diary/me"),"stats");
-    a.handler.post(()->{if(active()){stats.removeAllViews();m.metrics(stats,"碎片",str(d,"total_entries"),"记录天数",str(d,"total_days"),"连续记录",str(d,"streak_days"));}});
+    a.handler.post(()->{if(active())summary(d);});
    }catch(Exception ignored){}
   });
  }
  void fetch(boolean first){
   if(!active()||(!first&&(loading||next<0)))return;
-  int off=first?0:next;int serial=++request;loading=true;failed=false;footer.removeAllViews();
+  long version=a.api.generation;int off=first?0:next;int serial=++request;loading=true;failed=false;footer.removeAllViews();
   if(first)a.handler.postDelayed(()->{if(active()&&serial==request&&loading&&!a.swipe.isRefreshing())a.swipe.setRefreshing(true);},320);
   else{ProgressBar spinner=new ProgressBar(a);spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(a.accent));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(a.dp(24),a.dp(24));lp.gravity=Gravity.CENTER;footer.addView(spinner,lp);}
   a.pool.execute(()->{
    try{JSONObject data=a.api.get("/diary/entries?limit=30&offset="+off+filters);
     a.handler.post(()->{
      if(!active()||serial!=request)return;
-     if(first){seen.clear();rows.clear();}
+     if(first){loaded=version;seen.clear();rows.clear();}
      JSONArray entries=array(data,"entries");
      for(int i=0;i<entries.length();i++){
       JSONObject j=entries.optJSONObject(i);if(j!=null&&seen.add(str(j,"id")))rows.add(j);

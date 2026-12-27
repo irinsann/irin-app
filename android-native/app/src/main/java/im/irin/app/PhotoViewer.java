@@ -46,19 +46,31 @@ final class PhotoViewer extends View {
   root.addView(top,-1,-2);root.addView(this,new LinearLayout.LayoutParams(-1,0,1));
   if(items.size()>1){LinearLayout nav=a.row();a.weight(nav,control("上一张",()->show(index-1)));a.weight(nav,control("下一张",()->show(index+1)));root.addView(nav,-1,-2);}
   gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
-   public boolean onDown(MotionEvent e){fromTop=y>=-1;return true;}
+   public boolean onDown(MotionEvent e){fromTop=decoder==null||y>=-1;return true;}
    public boolean onDoubleTap(MotionEvent e){if(scale>fit*1.1f)fitWidth();else zoom(2.5f,e.getX(),e.getY());return true;}
-   public boolean onScroll(MotionEvent down,MotionEvent now,float dx,float dy){if(!pinchActive()&&decoder!=null){x-=dx;y-=dy;move();}return true;}
-   public boolean onFling(MotionEvent d,MotionEvent e,float vx,float vy){
-    if(d==null||multi||closing)return true;
-    if(fromTop&&scale<=fit*1.01f&&vy>Math.max(800,Math.abs(vx)*1.5f)&&e.getY()-d.getY()>a.dp(68)){closePhoto();return true;}
-    if(items.size()>1&&scale<=fit*1.01f&&Math.abs(vx)>Math.max(650,Math.abs(vy)*2)&&Math.abs(e.getX()-d.getX())>a.dp(50))show(index+(vx<0?1:-1));return true;
+   public boolean onScroll(MotionEvent down,MotionEvent now,float dx,float dy){
+    if(down==null||multi||pinchActive())return true;
+    float tx=now.getX()-down.getX(),ty=now.getY()-down.getY();
+    if(axis==0){
+     boolean normal=decoder==null||scale<=fit*1.01f;
+     axis=normal&&Math.abs(tx)>Math.abs(ty)&&items.size()>1?1:
+          normal&&fromTop&&ty>Math.abs(tx)?2:3;
+    }
+    if(axis==1){
+     int next=index+(tx<0?1:-1);
+     offset=next<0||next>=urls.size()?tx*.23f:tx;invalidate();
+    }else if(axis==2){offset=Math.max(0,ty);invalidate();}
+    else if(decoder!=null){x-=dx;y-=dy;move();}
+    return true;
    }
+   public boolean onFling(MotionEvent d,MotionEvent e,float vx,float vy){speed=axis==1?vx:vy;return true;}
    public boolean onSingleTapConfirmed(MotionEvent e){if(!multi&&dialog.isShowing())performClick();return true;}
   });
   pinch=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
    public boolean onScale(ScaleGestureDetector d){zoom(d.getScaleFactor(),d.getFocusX(),d.getFocusY());return true;}
   });
+  dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+  dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
   dialog.setContentView(root);dialog.setOnDismissListener(d->{clear();worker.shutdown();});
   dialog.show();label.setOnClickListener(v->{if(decoder==null&&!busy)show(index);});
   show(start);
@@ -79,14 +91,11 @@ final class PhotoViewer extends View {
  }
  void show(int i){
   if(closing||worker.isShutdown()||i<0||i>=urls.size())return;
-  int previous=index;clear();index=i;
-  if(android.animation.ValueAnimator.areAnimatorsEnabled()){
-   animate().cancel();setAlpha(.5f);setTranslationX(host.dp(24)*Integer.compare(i,previous));setScaleX(.98f);setScaleY(.98f);
-   animate().alpha(1).translationX(0).scaleX(1).scaleY(1).setInterpolator(Motion.EASE).setDuration(Motion.ARRIVE).start();
-  }
-  Bitmap cached=local==null?host.modules.thumbs.get(urls.get(i)):null;if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
+  clear();index=i;
+  scale=fit=x=y=0;
+  Bitmap cached=preview(i);if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
   int g=generation;String url=urls.get(i);busy=true;
-  label.setText("正在读取原图…");
+  label.setText((index+1)+" / "+urls.size());warm(i-1);warm(i+1);
   worker.execute(()->{
    BitmapRegionDecoder dec=null;
    try{
@@ -107,7 +116,7 @@ final class PhotoViewer extends View {
     int w=dec.getWidth(),h=dec.getHeight();while(Math.max(w,h)/opts.inSampleSize>2048)opts.inSampleSize*=2;
     Bitmap small=dec.decodeRegion(new Rect(0,0,w,h),opts);
     BitmapRegionDecoder ready=dec;dec=null;
-    host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;label.setText((index+1)+" / "+urls.size()+"    "+w+" × "+h);fitWidth();});
+    host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;label.setText((index+1)+" / "+urls.size());fitWidth();});
    }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;label.setText("读取失败，点此重试");}});}
    finally{if(dec!=null)dec.recycle();}
   });
@@ -137,13 +146,78 @@ final class PhotoViewer extends View {
    Bitmap ready=b;host.handler.post(()->{if(g!=generation)return;busy=false;if(ready!=null){region=ready;painted.set(r);invalidate();}if(dirty)postOnAnimation(redraw);});
   });
  }
+ private float offset,speed;
+ private int axis;
+ private boolean settling;
+ private final android.util.LruCache<Integer,Bitmap> neighbors=new android.util.LruCache<>(3);
+ private Bitmap preview(int i){
+  Bitmap b=neighbors.get(i);
+  return b!=null?b:local==null?host.modules.thumbs.get(urls.get(i)):null;
+ }
+ private void warm(int i){
+  if(i<0||i>=urls.size()||neighbors.get(i)!=null)return;
+  host.modules.images.execute(()->{
+   try(InputStream in=local==null?host.modules.original(urls.get(i)):host.getContentResolver().openInputStream(local.get(i))){
+    if(in==null||worker.isShutdown())return;
+    android.graphics.ImageDecoder.Source src=local==null?null:android.graphics.ImageDecoder.createSource(host.getContentResolver(),local.get(i));
+    Bitmap b;
+    if(src!=null)b=ImageDecoder.decodeBitmap(src,(d,info,source)->d.setTargetSampleSize(Math.max(1,(Math.max(info.getSize().getWidth(),info.getSize().getHeight())+1199)/1200)));
+    else{
+     BitmapRegionDecoder r=BitmapRegionDecoder.newInstance(in);
+     try{BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=1;
+      while(Math.max(r.getWidth(),r.getHeight())/opt.inSampleSize>1600)opt.inSampleSize*=2;
+      b=r.decodeRegion(new Rect(0,0,r.getWidth(),r.getHeight()),opt);
+     }finally{r.recycle();}
+    }
+    if(b!=null)host.handler.post(()->{if(!worker.isShutdown()){neighbors.put(i,b);invalidate();}});
+   }catch(Exception ignored){}
+  });
+ }
  @Override protected void onDraw(Canvas c){
+  if(axis==2){
+   float f=Math.min(1,offset/Math.max(1,getHeight()*.6f));scene.setBackgroundColor(Color.argb((int)(255*(1-f)),0,0,0));
+   c.save();c.translate(0,offset);c.scale(1-.24f*f,1-.24f*f,getWidth()/2f,getHeight()/2f);drawPhoto(c);c.restore();return;
+  }
+  c.save();c.translate(offset,0);drawPhoto(c);c.restore();
+  if(axis==1&&offset!=0){
+   int next=index+(offset<0?1:-1);
+   if(next<0||next>=urls.size())return;
+   Bitmap b=preview(next);if(b==null)return;
+   float k=getWidth()/(float)b.getWidth(),left=offset+(next-index)*getWidth(),top=Math.max(0,(getHeight()-k*b.getHeight())/2);
+   c.drawBitmap(b,null,new RectF(left,top,left+getWidth(),top+k*b.getHeight()),paint);
+  }
+ }
+ private void drawPhoto(Canvas c){
   if(decoder==null){
-   if(base!=null){float k=Math.min(getWidth()/(float)width,getHeight()/(float)height);float dx=(getWidth()-k*width)/2,dy=(getHeight()-k*height)/2;c.drawBitmap(base,null,new RectF(dx,dy,dx+k*width,dy+k*height),paint);}
+   if(base!=null){float k=getWidth()/(float)width;float dx=0,dy=Math.max(0,(getHeight()-k*height)/2);c.drawBitmap(base,null,new RectF(dx,dy,dx+k*width,dy+k*height),paint);}
    return;
   }c.save();c.translate(x,y);c.scale(scale,scale);
   if(base!=null)c.drawBitmap(base,null,new RectF(0,0,width,height),paint);
   if(region!=null)c.drawBitmap(region,null,painted,paint);c.restore();
  }
- @Override public boolean onTouchEvent(MotionEvent e){if(closing)return true;if(e.getActionMasked()==MotionEvent.ACTION_DOWN)multi=false;if(e.getPointerCount()>1)multi=true;pinch.onTouchEvent(e);gestures.onTouchEvent(e);return true;}
+ private void resetDrag(){axis=0;offset=speed=0;scene.setBackgroundColor(Color.BLACK);invalidate();}
+ private void settle(boolean up){
+  if(axis!=1&&axis!=2){resetDrag();return;}
+  int next=index+(offset<0?1:-1);
+  boolean fast=offset*speed>0&&Math.abs(speed)>host.dp(650)&&Math.abs(offset)>host.dp(16);
+  boolean change=up&&axis==1&&next>=0&&next<urls.size()&&(Math.abs(offset)>getWidth()*.22f||fast);
+  boolean exit=up&&axis==2&&(offset>getHeight()*.16f||fast);
+  float target=change?Math.signum(offset)*getWidth():exit?getHeight():0;
+  settling=true;
+  android.animation.ValueAnimator anim=android.animation.ValueAnimator.ofFloat(offset,target);
+  anim.setDuration(190);anim.setInterpolator(Motion.EASE);
+  anim.addUpdateListener(v->{offset=(float)v.getAnimatedValue();invalidate();});
+  anim.addListener(new android.animation.AnimatorListenerAdapter(){public void onAnimationEnd(android.animation.Animator an){
+   settling=false;if(exit){dialog.dismiss();return;}resetDrag();if(change)show(next);
+  }});anim.start();
+ }
+ @Override public boolean onTouchEvent(MotionEvent e){
+  if(closing||settling)return true;
+  int action=e.getActionMasked();
+  if(action==MotionEvent.ACTION_DOWN){multi=false;resetDrag();}
+  if(e.getPointerCount()>1){multi=true;resetDrag();}
+  pinch.onTouchEvent(e);gestures.onTouchEvent(e);
+  if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)settle(!multi&&action==MotionEvent.ACTION_UP);
+  return true;
+ }
 }
