@@ -84,7 +84,7 @@ final class PhotoViewer extends View {
    animate().cancel();setAlpha(.5f);setTranslationX(host.dp(24)*Integer.compare(i,previous));setScaleX(.98f);setScaleY(.98f);
    animate().alpha(1).translationX(0).scaleX(1).scaleY(1).setDuration(165).start();
   }
-  Bitmap cached=host.modules.thumbs.get(url);if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
+  Bitmap cached=local==null?host.modules.thumbs.get(urls.get(i)):null;if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
   int g=generation;String url=urls.get(i);busy=true;
   label.setText("正在读取原图…");
   worker.execute(()->{
