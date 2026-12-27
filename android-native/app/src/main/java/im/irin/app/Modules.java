@@ -254,7 +254,7 @@ final class Modules {
     int sample=1;while(w/sample>1800||(long)(w/sample)*(h/sample)>3500000)sample*=2;
     Bitmap bmp;
     if(h>2L*w||w>3L*h){
-     BitmapRegionDecoder decoder=BitmapRegionDecoder.newInstance(source.getFD());
+     BitmapRegionDecoder decoder;try(android.os.ParcelFileDescriptor fd=android.os.ParcelFileDescriptor.dup(source.getFD())){decoder=BitmapRegionDecoder.newInstance(fd);}
      try{
       int right=Math.min(w,h*3),bottom=Math.min(h,w*2);
       opt.inSampleSize=1;while(right/opt.inSampleSize>1600||bottom/opt.inSampleSize>2400)opt.inSampleSize*=2;

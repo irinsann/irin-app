@@ -94,7 +94,7 @@ final class PhotoViewer extends View {
     if(local==null){
      try(FileInputStream source=host.modules.original(url)){
       if(g!=generation)return;
-      dec=BitmapRegionDecoder.newInstance(source.getFD());
+      try(android.os.ParcelFileDescriptor fd=android.os.ParcelFileDescriptor.dup(source.getFD())){dec=BitmapRegionDecoder.newInstance(fd);}
      }
     }else{
      try(InputStream in=host.getContentResolver().openInputStream(local.get(i))){
