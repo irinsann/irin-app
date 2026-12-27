@@ -76,7 +76,7 @@ jobs:
           # An unauthenticated transfer must not yield a credential.
           relay="https://login.cloudflareaccess.org/transfer/"+u.quote(capability,safe="")
           try:
-              with get(relay,"application/octet-stream",6,{"User-Agent":"Irin-Android/2.0.2"}) as res:
+              with get(relay,"application/octet-stream",6,{"User-Agent":"Irin-Android/2.1.0"}) as res:
                   assert res.code!=200 or not res.read(1),"Unexpected credential before user authorization"
                   print("Transfer awaits browser approval:",res.code)
           except (TimeoutError, OSError):
@@ -98,25 +98,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p native-build
-          cp android-native/app/build/outputs/apk/release/app-release-unsigned.apk native-build/Irin-2.0.2-unsigned.apk
+          cp android-native/app/build/outputs/apk/release/app-release-unsigned.apk native-build/Irin-2.1.0-unsigned.apk
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" native-build/apksigner.jar
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging native-build/Irin-2.0.2-unsigned.apk > native-build/package-info.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging native-build/Irin-2.1.0-unsigned.apk > native-build/package-info.txt
           grep -E "package: name=|minSdkVersion|targetSdkVersion|launchable-activity|native-code" native-build/package-info.txt
           grep -Fx "minSdkVersion:'34'" native-build/package-info.txt
           grep -Fx "native-code: 'arm64-v8a'" native-build/package-info.txt
           python3 - <<'PY'
           import zipfile, struct
-          with zipfile.ZipFile("native-build/Irin-2.0.2-unsigned.apk") as z:
+          with zipfile.ZipFile("native-build/Irin-2.1.0-unsigned.apk") as z:
             names=[n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
             assert names==["lib/arm64-v8a/libirin_runtime.so"],names
             elf=z.read(names[0])
             assert elf[:4]==b"\x7fELF" and elf[4]==2 and struct.unpack_from("<H",elf,18)[0]==183
           PY
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 native-build/Irin-2.0.2-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 native-build/Irin-2.1.0-unsigned.apk
           (cd native-build && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: Irin-Native-Unsigned-2.0.2
+          name: Irin-Native-Unsigned-2.1.0
           path: native-build/*
           retention-days: 7
           if-no-files-found: error
