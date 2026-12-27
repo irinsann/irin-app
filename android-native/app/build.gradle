@@ -12,8 +12,10 @@ android {
         minSdk 34
 
         targetSdk 35
-        versionCode 15
-        versionName '2.9.0'
+        versionCode 30000000
+        versionName '3.0.0'
+        if(project.hasProperty('releaseCode')) versionCode project.releaseCode.toInteger()
+        if(project.hasProperty('releaseName')) versionName project.releaseName
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
         def accessIssuer = providers.gradleProperty('irinAccessIssuer').orElse('').get()
         if (!accessAudience.matches('[a-fA-F0-9]{64}')) throw new GradleException('Cloudflare Access application audience required')
@@ -23,6 +25,11 @@ android {
         buildConfigField 'String', 'IRIN_ORIGIN', '"https://' + parsed.host + '"'
     }
     packaging { resources { excludes += ['META-INF/versions/**/module-info.class', 'META-INF/INDEX.LIST'] } }
+    flavorDimensions += 'engine'
+    productFlavors {
+        webview { dimension 'engine'; isDefault = true }
+        geckoview { dimension 'engine' }
+    }
     splits {
         abi {
             enable true
@@ -36,6 +43,7 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
+    geckoviewImplementation "org.mozilla.geckoview:geckoview:${providers.gradleProperty('geckoVersion').orElse('162.0.20261218144139').get()}" 
     for (artifact in ['commonmark','commonmark-ext-gfm-tables','commonmark-ext-gfm-strikethrough','commonmark-ext-task-list-items','commonmark-ext-autolink','commonmark-ext-footnotes']) {
         implementation "org.commonmark:${artifact}:0.24.0"
     }

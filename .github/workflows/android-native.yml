@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['android-native/**', '.github/workflows/android-native.yml']
+  schedule:
+    - cron: '0 2 1,16 * *'
   workflow_dispatch:
     inputs:
       publish:
@@ -24,12 +26,10 @@ jobs:
       - name: Read version from Gradle
         id: app
         run: |
-          version=$(awk -F"'" '/^[ ]*versionName /{print $2}' android-native/app/build.gradle)
-          code=$(awk '/^[ ]*versionCode /{print $2}' android-native/app/build.gradle)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]] || exit 1
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "CODE=$code" >> "$GITHUB_ENV"
+          set -euo pipefail
+          python3 android-native/resolve.py | tee -a "$GITHUB_ENV" > versions
+          sed -n 's/^VERSION=/version=/p' versions >> "$GITHUB_OUTPUT"
+          cat versions
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -111,15 +111,16 @@ jobs:
           fi
       - name: Compile native UI
         working-directory: android-native
-        run: gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease -PirinOrigin=https://app.irin.im -PirinAccessAudience="$IRIN_ACCESS_AUD" -PirinAccessIssuer="$IRIN_ACCESS_ISSUER"
+        run: gradle --no-daemon :app:testWebviewReleaseUnitTest :app:testGeckoviewReleaseUnitTest :app:assembleRelease -PreleaseCode="$CODE" -PreleaseName="$VERSION" -PgeckoVersion="$GECKO" -PirinOrigin=https://app.irin.im -PirinAccessAudience="$IRIN_ACCESS_AUD" -PirinAccessIssuer="$IRIN_ACCESS_ISSUER"
       - name: Prepare unsigned APK and Android signing tools
         run: |
           set -euo pipefail
           mkdir -p native-build
           tools="$ANDROID_HOME/build-tools/36.0.0"
+          for engine in webview geckoview; do
           for abi in armeabi-v7a arm64-v8a x86 x86_64 universal; do
-            apk="native-build/$abi.apk"
-            cp "android-native/app/build/outputs/apk/release/app-$abi-release-unsigned.apk" "$apk"
+            apk="native-build/$engine-$abi.apk"
+            cp "android-native/app/build/outputs/apk/$engine/release/app-$engine-$abi-release-unsigned.apk" "$apk"
             "$tools/aapt2" dump badging "$apk" > "$apk.txt"
             grep -Fx "minSdkVersion:'34'" "$apk.txt"
             if [ "$abi" = universal ]; then
@@ -128,7 +129,14 @@ jobs:
               grep -Fx "native-code: '$abi'" "$apk.txt"
             fi
             grep "versionCode='$CODE' versionName='$VERSION'" "$apk.txt"
+            unzip -Z1 "$apk" > lib-list
+            if [[ "$engine" == geckoview ]]; then
+              grep -E '^lib/.+/libxul.so$' lib-list
+            else
+              ! grep -q 'libxul.so' lib-list || exit 1
+            fi
             "$tools/zipalign" -c -P 16 4 "$apk"
+          done
           done
           (cd native-build && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
@@ -158,11 +166,13 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cd unsigned
           sha256sum -c SHA256SUMS
+          for engine in webview geckoview; do
           for abi in armeabi-v7a arm64-v8a x86 x86_64 universal; do
-            "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$abi.apk" > info
+            "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$engine-$abi.apk" > info
             grep -F "package: name='im.irin.app'" info | grep -F "versionName='$VERSION'"
           done
-      - name: Sign and verify all five APKs
+          done
+      - name: Sign and verify all ten APKs
         env:
           KEYSTORE_B64: ${{ secrets.IRIN_KEYSTORE_B64 }}
           STORE_PASS: ${{ secrets.IRIN_STORE_PASSWORD }}
@@ -175,13 +185,16 @@ jobs:
           unset KEYSTORE_B64
           mkdir signed
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          for engine in webview geckoview; do
           for abi in armeabi-v7a arm64-v8a x86 x86_64 universal; do
-            apk="signed/Irin-$VERSION-$abi.apk"
-            "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias irin --ks-pass env:STORE_PASS --v4-signing-enabled false --out "$apk" "unsigned/$abi.apk"
+            apk="signed/Irin-$VERSION-$engine-$abi.apk"
+            "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias irin --ks-pass env:STORE_PASS --v4-signing-enabled false --out "$apk" "unsigned/$engine-$abi.apk"
             "$signer" verify --print-certs "$apk" | grep -Fx 'Signer #1 certificate SHA-256 digest: 1abeee6d798106c7a1b21063c83d97602488910b0f29d5a8e43ac5e5fdb1e9ca'
+          done
           done
           unset STORE_PASS
           cd signed
+          test "$(ls *.apk | wc -l)" -eq 10
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -191,7 +204,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: [build, sign]
-    if: github.event_name == 'push' || inputs.publish
+    if: inputs.publish || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
