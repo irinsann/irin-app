@@ -7,6 +7,7 @@ final class BrowserPane extends FrameLayout {
  private final GeckoView view;
  private final GeckoSession session;
  private boolean canBack;
+ static void clearResources(MainActivity a){if(runtime==null)runtime=GeckoRuntime.create(a.getApplicationContext());runtime.getStorageController().clearData(StorageController.ClearFlags.ALL_CACHES);}
  BrowserPane(MainActivity a,boolean login){
   super(a);
   if(runtime==null)runtime=GeckoRuntime.create(a.getApplicationContext());

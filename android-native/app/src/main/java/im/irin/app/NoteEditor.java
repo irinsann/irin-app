@@ -65,10 +65,10 @@ final class NoteEditor {
  void toggle(boolean read){
   reading=read;mode.setText(read?"编辑":"预览");int state=read?View.GONE:View.VISIBLE;
   content.setVisibility(state);bar.setVisibility(state);tags.setVisibility(state);pin.setVisibility(state);title.setEnabled(!read);preview.setVisibility(read?View.VISIBLE:View.GONE);
-  int gen=++revision;if(!read){Motion.reveal(content,a.dp(22),.7f);return;}
+  int gen=++revision;if(!read){Motion.reveal(content,0,.8f);return;}
   a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(page.getWindowToken(),0);
   String source=content.getText().toString();
-  String css="@font-face{font-family:song;src:url('/song.ttf')}body{font:17px/1.82 song,serif;overflow-wrap:anywhere;padding:0 6px 48px;color:"+(a.dark?"#e8eee8":"#152d26")+"}a{color:"+(a.dark?"#a8dcc9":"#116753")+"}img{max-width:100%;height:auto;border-radius:18px}pre,code{font-family:song,serif;background:#80948925;border-radius:6px}pre{padding:14px;overflow:auto}blockquote{margin:12px 0;padding-left:14px;border-left:3px solid #649788}table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid #87998f;padding:6px 10px}h1,h2,h3{line-height:1.35}";
+  String css="@font-face{font-family:song;src:url('/song.ttf')}body{background:"+(a.dark?"#101916":"#ffffff")+";font:"+Design.size(17,a.prefs().getInt("scale",0))+"px/1.7 "+(a.prefs().getInt("font",0)==0?"song,serif":"sans-serif")+";overflow-wrap:anywhere;padding:0 6px 48px;color:"+(a.dark?"#e8eee8":"#152d26")+"}a{color:"+(a.dark?"#a8dcc9":"#116753")+"}img{max-width:100%;height:auto;border-radius:18px}pre,code{font-family:song,serif;background:#80948925;border-radius:6px}pre{padding:14px;overflow:auto}blockquote{margin:12px 0;padding-left:14px;border-left:3px solid #649788}table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid #87998f;padding:6px 10px}h1,h2,h3{line-height:1.35}";
   a.run(()->Markdown.render(source),html->{if(revision==gen&&dialog.isShowing())preview.html("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline';font-src https://notes.invalid;img-src https://assets.irin.im\"><style>"+css+"</style>"+html);});
  }
  JSONObject payload(){

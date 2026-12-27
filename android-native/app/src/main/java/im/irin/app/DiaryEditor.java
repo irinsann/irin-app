@@ -33,7 +33,7 @@ final class DiaryEditor {
   m=modules;a=m.a;old=entry;JSONObject j=old==null?new JSONObject():old;
   form=a.new Form();day=form.field("日期",old==null?DiaryTime.today():str(j,"entry_date"),false);
   body=form.field("正文",str(j,"content"),true);body.setHint("写下此刻…");body.setMinLines(5);
-  a.actions(form.content,"添加照片",this::pick,"当前位置",this::locate);
+  a.actions(form.content,"添加图片或视频",this::pick,"当前位置",this::locate);
   status=a.text("",13,a.accent,false);status.setVisibility(View.GONE);form.content.addView(status);
   attachments=a.col();form.content.addView(attachments);
   place=form.field("地点",str(j,"location"),false);place.setHint("手动填写或点当前位置");
@@ -45,13 +45,17 @@ final class DiaryEditor {
   dialog.getButton(-1).setOnClickListener(v->save());render();
  }
  void feedback(String msg){status.setVisibility(View.VISIBLE);status.setText(msg);}
- void pick(){if(saving)return;a.pick("image/*",true,uris->{if(!dialog.isShowing())return;for(Uri u:uris)if("content".equals(u.getScheme())&&!local.contains(u))local.add(u);render();});}
+ void pick(){if(saving)return;a.pick("irin/media",true,uris->{if(!dialog.isShowing())return;for(Uri u:uris)if("content".equals(u.getScheme())&&!local.contains(u))local.add(u);render();});}
+ boolean isVideo(Uri u){return String.valueOf(a.getContentResolver().getType(u)).startsWith("video/");}
  void render(){
   attachments.removeAllViews();int n=0;
   for(JSONObject j:kept){ImageView iv=row(++n,()->{kept.remove(j);render();});String url=m.first(j,"url","public_url");if(m.video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setOnClickListener(v->m.playVideo(url));continue;}m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0));}
   for(Uri uri:local){
    ImageView iv=row(++n,()->{local.remove(uri);render();});
-   iv.setOnClickListener(v->PhotoViewer.draft(a,local,local.indexOf(uri)));
+   iv.setOnClickListener(v->{
+    if(isVideo(uri)){Dialog preview=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);VideoView player=new VideoView(a);player.setMediaController(new MediaController(a));player.setVideoURI(uri);preview.setContentView(player);preview.setOnDismissListener(x->player.stopPlayback());preview.show();player.start();return;}
+    ArrayList<Uri> photos=new ArrayList<>();for(Uri u:local)if(!isVideo(u))photos.add(u);PhotoViewer.draft(a,photos,photos.indexOf(uri));
+   });
    m.images.execute(()->{try{android.graphics.Bitmap b=a.getContentResolver().loadThumbnail(uri,new android.util.Size(200,200),null);a.handler.post(()->{if(iv.isAttachedToWindow())iv.setImageBitmap(b);});}catch(Exception ignored){}});
   }
  }
@@ -103,7 +107,7 @@ final class DiaryEditor {
    int count=0;for(Uri uri:local){
     String hint="正在上传原图  "+(++count)+" / "+local.size();a.handler.post(()->feedback(hint));
     String md5=uploaded.get(uri);
-    if(md5==null){JSONObject media=item(m.upload(uri,"/diary/media/upload",true,50L*1024*1024),"media");md5=str(media,"md5");if(md5.isEmpty())throw new IOException("上传未返回图片标识");uploaded.put(uri,md5);}
+    if(md5==null){JSONObject media=item(m.upload(uri,"/diary/media/upload",true,50L*1024*1024),"media");md5=str(media,"md5");if(md5.isEmpty())throw new IOException("上传未返回媒体标识");uploaded.put(uri,md5);}
     ids.put(md5);
    }
    return old==null?a.api.post("/diary/entries",payload):a.api.patch("/diary/entries/"+m.id(old),payload);

@@ -14,6 +14,7 @@ import org.json.*;
 import static im.irin.app.Api.*;
 final class BrowserPane extends FrameLayout {
  final WebView web;
+ static void clearResources(MainActivity a){WebView v=new WebView(a);v.clearCache(true);v.destroy();}
  BrowserPane(MainActivity a,boolean login){
   super(a);web=new WebView(a);addView(web,-1,-1);
   if(!login){configure(web,a,a.modules);return;}

@@ -13,7 +13,7 @@ final class PhotoViewer extends View {
  private final MainActivity host;
  private final Dialog dialog;
  private final List<String> urls;
- private final TextView label;
+
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private final GestureDetector gestures;
  private final ScaleGestureDetector pinch;
@@ -40,7 +40,7 @@ final class PhotoViewer extends View {
   setClickable(true);setContentDescription("图片，轻触关闭，双击缩放");
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
   LinearLayout root=a.col();scene=root;root.setBackgroundColor(Color.BLACK);
-  label=a.text("",14,Color.WHITE,false);root.addView(this,-1,-1);
+  root.addView(this,-1,-1);
   setVerticalScrollBarEnabled(false);setHorizontalScrollBarEnabled(false);
   gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
    public boolean onDown(MotionEvent e){fromTop=decoder==null||y>=-1;return true;}
@@ -72,7 +72,7 @@ final class PhotoViewer extends View {
   dialog.show();Window window=dialog.getWindow();window.setDecorFitsSystemWindows(false);
   WindowManager.LayoutParams lp=window.getAttributes();lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;window.setAttributes(lp);
   WindowInsetsController controller=window.getInsetsController();if(controller!=null){controller.hide(WindowInsets.Type.systemBars());controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}
-  label.setOnClickListener(v->{if(decoder==null&&!busy)show(index);});
+
   show(start);
  }
  @Override public boolean performClick(){super.performClick();if(decoder==null&&!busy)show(index);else closePhoto();return true;}
@@ -95,7 +95,7 @@ final class PhotoViewer extends View {
   scale=fit=x=y=0;
   Bitmap cached=preview(i);if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
   int g=generation;String url=urls.get(i);busy=true;
-  label.setText((index+1)+" / "+urls.size());warm(i-1);warm(i+1);
+  warm(i-1);warm(i+1);
   worker.execute(()->{
    BitmapRegionDecoder dec=null;
    try{
@@ -116,7 +116,7 @@ final class PhotoViewer extends View {
     int w=dec.getWidth(),h=dec.getHeight();while(Math.max(w,h)/opts.inSampleSize>2048)opts.inSampleSize*=2;
     Bitmap small=dec.decodeRegion(new Rect(0,0,w,h),opts);
     BitmapRegionDecoder ready=dec;dec=null;
-    host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;label.setText((index+1)+" / "+urls.size());fitWidth();});
+    host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;fitWidth();});
    }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;host.toast("读取失败，轻触重试");}});}
    finally{if(dec!=null)dec.recycle();}
   });

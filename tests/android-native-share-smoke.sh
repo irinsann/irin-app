@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 APK="$1"
-adb install -r "$APK"
+adb install -g -r "$APK"
 adb shell cmd package resolve-activity --brief -a android.intent.action.SEND -t application/pdf -p im.irin.app | tee /tmp/irin-share-target.txt
 grep -Eq 'im\.irin\.app/(im\.irin\.app)?\.MainActivity' /tmp/irin-share-target.txt
 adb shell cmd package resolve-activity --brief -a android.intent.action.SEND_MULTIPLE -t image/jpeg -p im.irin.app | tee /tmp/irin-share-multi-target.txt

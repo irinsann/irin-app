@@ -12,7 +12,7 @@ code=int(re.search(r"versionCode (\d+)",gradle)[1])
 if os.environ.get("GITHUB_EVENT_NAME")=="schedule":
     date=datetime.datetime.now(datetime.timezone.utc).date()
     # Deterministic for retries on the same UTC day, monotonic across months.
-    serial=(date-datetime.date(2020,1,1)).days
+    serial=max(1,(date.year-2027)*24+(date.month-1)*2+1+int(date.day>=16))
     name=name.rsplit(".",1)[0]+"."+str(serial+int(name.split(".")[-1]))
     code+=serial
 for key,val in dict(VERSION=name,CODE=code,GECKO=stable).items():
