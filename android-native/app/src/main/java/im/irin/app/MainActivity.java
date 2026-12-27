@@ -82,7 +82,26 @@ public final class MainActivity extends Activity {
  }
  void empty(LinearLayout l,String s){TextView t=text(s,14,muted,false);t.setGravity(Gravity.CENTER);t.setPadding(dp(10),dp(28),dp(10),dp(28));l.addView(t);}
  ScrollView pages;LinearLayout dashboard;
- void build(){theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));dashboard=col();dashboard.setVisibility(View.GONE);root.addView(dashboard,new LinearLayout.LayoutParams(-1,0,1));dock=row();dock.setPadding(dp(6),dp(6),dp(6),dp(6));dock.setBackground(bg(surface,34,false));dock.setElevation(0);dock.setOutlineProvider(null);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,0,0,dp(8));root.addView(dock,lp);setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
+ void build(){theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(14),0,dp(14),0);toolbar=row();toolbar.setMinimumHeight(dp(60));root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
+  root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
+  viewport.addView(scroll,-1,-1);
+  dashboard=col();dashboard.setVisibility(View.GONE);
+  FrameLayout.LayoutParams homeSpace=new FrameLayout.LayoutParams(-1,-1);homeSpace.bottomMargin=dp(84);viewport.addView(dashboard,homeSpace);
+  dock=row();dock.setPadding(dp(5),dp(5),dp(5),dp(5));
+  GradientDrawable capsule=bg((surface&0xffffff)|0xf6000000,40,false);
+  capsule.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
+  dock.setBackground(capsule);dock.setElevation(0);dock.setOutlineProvider(null);dock.setClickable(true);
+  FrameLayout.LayoutParams floating=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+  floating.setMargins(dp(6),0,dp(6),dp(14));viewport.addView(dock,floating);
+  viewport.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+   if(v!=viewport||dock.getParent()!=v)return;
+   int reserve=dock.getVisibility()==View.VISIBLE?dock.getHeight()+dp(22):0;
+   if(body.getPaddingBottom()!=reserve+dp(8))body.setPadding(0,dp(12),0,reserve+dp(8));
+   if(homeSpace.bottomMargin!=reserve){homeSpace.bottomMargin=reserve;dashboard.setLayoutParams(homeSpace);
+    if(dashboard.getVisibility()==View.VISIBLE)dashboard.post(()->{if(dashboard.getParent()==v&&dashboard.getVisibility()==View.VISIBLE)drawHome(dashboard);});}
+   int width=Math.min(dp(480),Math.max(1,r-l-dp(12)));if(floating.width!=width){floating.width=width;dock.setLayoutParams(floating);}
+  });
+  setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  void page(String title){
   dashboard.setVisibility(View.GONE);pages.setVisibility(View.VISIBLE);epoch++;body.removeAllViews();toolbar.removeAllViews();((ScrollView)body.getParent()).scrollTo(0,0);
   boolean home=current.equals("home");detail=!home&&!"share".equals(current)&&!title.equals(TITLES[section()]);
@@ -104,10 +123,10 @@ public final class MainActivity extends Activity {
   for(int i=0;i<5;i++){
    String dest=keys[i];boolean home=i==2,active=current.equals(dest)||i==4&&!Arrays.asList(keys).contains(current);
    LinearLayout b=col();b.setGravity(Gravity.CENTER);int color=active?accent:muted;
-   tap(b,active?soft:surface,28,false);ImageView mark=glyph(ids[i],home?(dark?paper:Color.WHITE):color,home?48:22);if(home){mark.setPadding(dp(10),dp(10),dp(10),dp(10));mark.setBackground(bg(accent,24,false));}b.addView(mark);
+   tap(b,active&&!home?soft:Color.TRANSPARENT,28,false);ImageView mark=glyph(ids[i],home?(dark?paper:Color.WHITE):color,home?48:22);if(home){mark.setPadding(dp(10),dp(10),dp(10),dp(10));mark.setBackground(bg(accent,24,false));}b.addView(mark);
    if(!home){gap(b,2);TextView caption=text(labels[i],12,color,active);caption.setGravity(Gravity.CENTER);caption.setSingleLine();b.addView(caption,-1,-2);}
    b.setSelected(active);b.setContentDescription(labels[i]);b.setOnClickListener(v->{if(dest.equals("more"))more();else if(!dest.equals(current)||detail)navigate(dest);else ((ScrollView)body.getParent()).smoothScrollTo(0,0);});
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),0,dp(2),0);b.setMinimumHeight(dp(56));dock.addView(b,lp);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),0,dp(2),0);b.setMinimumHeight(dp(52));dock.addView(b,lp);
   }
  }
  void styleSheet(Dialog dialog){

@@ -25,31 +25,50 @@ final class PhotoViewer extends View {
  private int index,width,height;
  private volatile int generation;
  private volatile Call call;
- private boolean busy,dirty;
+ private boolean busy,dirty,closing,multi,fromTop;
+ private final List<android.net.Uri> local;
+ private final LinearLayout scene;
  private final Runnable redraw=this::decode;
  PhotoViewer(MainActivity a,List<String> items,int start){
-  super(a);host=a;urls=items;
+  this(a,items,start,null);
+ }
+ static void draft(MainActivity a,List<android.net.Uri> selected,int start){
+  new PhotoViewer(a,Collections.nCopies(selected.size(),""),start,new ArrayList<>(selected));
+ }
+ private PhotoViewer(MainActivity a,List<String> items,int start,List<android.net.Uri> picked){
+  super(a);host=a;urls=items;local=picked;
+  setClickable(true);setContentDescription("图片，轻触关闭，双击缩放");
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
-  LinearLayout root=a.col();root.setBackgroundColor(Color.BLACK);
+  LinearLayout root=a.col();scene=root;root.setBackgroundColor(Color.BLACK);
   root.setOnApplyWindowInsetsListener((v,in)->{var bars=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return in;});
   LinearLayout top=a.row();label=a.text("",14,Color.WHITE,false);label.setGravity(Gravity.CENTER);
-  top.addView(control("关闭",dialog::dismiss));a.weight(top,label);top.addView(control("适宽",this::fitWidth));
+  top.addView(control("关闭",this::closePhoto));a.weight(top,label);top.addView(control("适宽",this::fitWidth));
   root.addView(top,-1,-2);root.addView(this,new LinearLayout.LayoutParams(-1,0,1));
   if(items.size()>1){LinearLayout nav=a.row();a.weight(nav,control("上一张",()->show(index-1)));a.weight(nav,control("下一张",()->show(index+1)));root.addView(nav,-1,-2);}
   gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
-   public boolean onDown(MotionEvent e){return true;}
+   public boolean onDown(MotionEvent e){fromTop=y>=-1;return true;}
    public boolean onDoubleTap(MotionEvent e){if(scale>fit*1.1f)fitWidth();else zoom(2.5f,e.getX(),e.getY());return true;}
    public boolean onScroll(MotionEvent down,MotionEvent now,float dx,float dy){if(!pinchActive()&&decoder!=null){x-=dx;y-=dy;move();}return true;}
    public boolean onFling(MotionEvent d,MotionEvent e,float vx,float vy){
-    if(d!=null&&items.size()>1&&scale<=fit*1.01f&&Math.abs(vx)>Math.max(650,Math.abs(vy)*2)&&Math.abs(e.getX()-d.getX())>a.dp(50))show(index+(vx<0?1:-1));return true;
+    if(d==null||multi||closing)return true;
+    if(fromTop&&scale<=fit*1.01f&&vy>Math.max(800,Math.abs(vx)*1.5f)&&e.getY()-d.getY()>a.dp(68)){closePhoto();return true;}
+    if(items.size()>1&&scale<=fit*1.01f&&Math.abs(vx)>Math.max(650,Math.abs(vy)*2)&&Math.abs(e.getX()-d.getX())>a.dp(50))show(index+(vx<0?1:-1));return true;
    }
-   public boolean onSingleTapConfirmed(MotionEvent e){if(decoder==null&&!busy)show(index);return true;}
+   public boolean onSingleTapConfirmed(MotionEvent e){if(!multi&&dialog.isShowing())performClick();return true;}
   });
   pinch=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
    public boolean onScale(ScaleGestureDetector d){zoom(d.getScaleFactor(),d.getFocusX(),d.getFocusY());return true;}
   });
   dialog.setContentView(root);dialog.setOnDismissListener(d->{clear();worker.shutdown();});
-  dialog.show();show(start);
+  dialog.show();label.setOnClickListener(v->{if(decoder==null&&!busy)show(index);});
+  show(start);
+ }
+ @Override public boolean performClick(){super.performClick();closePhoto();return true;}
+ void closePhoto(){
+  if(closing||!dialog.isShowing())return;closing=true;
+  if(!android.animation.ValueAnimator.areAnimatorsEnabled()){dialog.dismiss();return;}
+  scene.animate().alpha(0).setDuration(125).withEndAction(dialog::dismiss).start();
+  animate().scaleX(.96f).scaleY(.96f).translationY(host.dp(8)).setDuration(125).start();
  }
  boolean pinchActive(){return pinch.isInProgress();}
  TextView control(String s,Runnable action){TextView t=host.text(s,15,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setMinWidth(host.dp(76));t.setMinHeight(host.dp(48));t.setOnClickListener(v->action.run());return t;}
@@ -59,18 +78,24 @@ final class PhotoViewer extends View {
   region=base=null;busy=dirty=false;invalidate();
  }
  void show(int i){
-  if(i<0||i>=urls.size())return;
-  clear();index=i;int g=generation;String url=urls.get(i);busy=true;
+  if(closing||worker.isShutdown()||i<0||i>=urls.size())return;
+  int previous=index;clear();index=i;
+  if(android.animation.ValueAnimator.areAnimatorsEnabled()){
+   animate().cancel();setAlpha(.5f);setTranslationX(host.dp(24)*Integer.compare(i,previous));setScaleX(.98f);setScaleY(.98f);
+   animate().alpha(1).translationX(0).scaleX(1).scaleY(1).setDuration(165).start();
+  }
+  Bitmap cached=host.modules.thumbs.get(url);if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
+  int g=generation;String url=urls.get(i);busy=true;
   label.setText("正在读取原图…");
   worker.execute(()->{
    File tmp=null;BitmapRegionDecoder dec=null;
    try{
     if(g!=generation)return;
-    Call req=host.modules.imageCall(url);call=req;if(g!=generation){req.cancel();return;}
+    Call req=local==null?host.modules.imageCall(url):null;call=req;if(g!=generation){if(req!=null)req.cancel();return;}
     tmp=File.createTempFile("photo-",".tmp",host.getCacheDir());
-    try(Response res=req.execute()){
-     if(!res.isSuccessful()||res.body()==null)throw new IOException();
-     try(InputStream in=res.body().byteStream();OutputStream out=new FileOutputStream(tmp)){
+    try(Response res=req==null?null:req.execute()){
+     if(res!=null&&(!res.isSuccessful()||res.body()==null))throw new IOException();
+     try(InputStream in=res==null?host.getContentResolver().openInputStream(local.get(i)):res.body().byteStream();OutputStream out=new FileOutputStream(tmp)){
       byte[] buf=new byte[65536];int n;long total=0;
       while((n=in.read(buf))!=-1){if(g!=generation)return;if((total+=n)>100L*1024*1024)throw new IOException();out.write(buf,0,n);}
      }
@@ -81,7 +106,7 @@ final class PhotoViewer extends View {
     Bitmap small=dec.decodeRegion(new Rect(0,0,w,h),opts);
     BitmapRegionDecoder ready=dec;dec=null;
     host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;label.setText((index+1)+" / "+urls.size()+"    "+w+" × "+h);fitWidth();});
-   }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;label.setText("读取失败，轻触图片区域重试");}});}
+   }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;label.setText("读取失败，点此重试");}});}
    finally{if(tmp!=null)tmp.delete();if(dec!=null)dec.recycle();}
   });
  }
@@ -111,9 +136,12 @@ final class PhotoViewer extends View {
   });
  }
  @Override protected void onDraw(Canvas c){
-  if(decoder==null)return;c.save();c.translate(x,y);c.scale(scale,scale);
+  if(decoder==null){
+   if(base!=null){float k=Math.min(getWidth()/(float)width,getHeight()/(float)height);float dx=(getWidth()-k*width)/2,dy=(getHeight()-k*height)/2;c.drawBitmap(base,null,new RectF(dx,dy,dx+k*width,dy+k*height),paint);}
+   return;
+  }c.save();c.translate(x,y);c.scale(scale,scale);
   if(base!=null)c.drawBitmap(base,null,new RectF(0,0,width,height),paint);
   if(region!=null)c.drawBitmap(region,null,painted,paint);c.restore();
  }
- @Override public boolean onTouchEvent(MotionEvent e){pinch.onTouchEvent(e);gestures.onTouchEvent(e);return true;}
+ @Override public boolean onTouchEvent(MotionEvent e){if(closing)return true;if(e.getActionMasked()==MotionEvent.ACTION_DOWN)multi=false;if(e.getPointerCount()>1)multi=true;pinch.onTouchEvent(e);gestures.onTouchEvent(e);return true;}
 }

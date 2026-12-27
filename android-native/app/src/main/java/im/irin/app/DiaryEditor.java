@@ -51,6 +51,7 @@ final class DiaryEditor {
   for(JSONObject j:kept){ImageView iv=row(++n,()->{kept.remove(j);render();});String url=m.first(j,"url","public_url");m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0));}
   for(Uri uri:local){
    ImageView iv=row(++n,()->{local.remove(uri);render();});
+   iv.setOnClickListener(v->PhotoViewer.draft(a,local,local.indexOf(uri)));
    m.images.execute(()->{try{android.graphics.Bitmap b=a.getContentResolver().loadThumbnail(uri,new android.util.Size(200,200),null);a.handler.post(()->{if(iv.isAttachedToWindow())iv.setImageBitmap(b);});}catch(Exception ignored){}});
   }
  }
