@@ -213,7 +213,7 @@ public final class MainActivity extends Activity {
    run(()->{modules.originals.resize(cap);return true;},ok->{prefs().edit().putLong("limit",cap).apply();navigate("settings");});
   }));
   action(cache,"清理缓存",false,()->confirm("清理图片和页面缓存？登录、服务器设置与下载文件将保留。",()->run(()->{modules.originals.clear();return true;},ok->{BrowserPane.clearResources(this);api.invalidate();diaryState=null;modules.thumbs.evictAll();navigate("settings");})));
-  action(body,"检查更新 · "+BuildConfig.VERSION_NAME+" · "+BuildConfig.FLAVOR,true,updates::check);
+  action(body,"检查更新 · "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,true,updates::check);
   action(body,"下载中心",false,()->DriveDownloads.panel(this));
   action(body,"通知权限",false,()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName())));
   if(!getSystemService(AlarmManager.class).canScheduleExactAlarms())action(body,"允许准时提醒",false,()->startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName()))));

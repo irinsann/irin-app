@@ -44,7 +44,7 @@ final class Updates {
    if(!newer(version,BuildConfig.VERSION_NAME)){a.alert("已是最新版本","Irin "+BuildConfig.VERSION_NAME);return;}
    JSONArray assets=release.getJSONArray("assets");
    for(String abi:new String[]{Build.SUPPORTED_ABIS[0],"universal"}){
-    String name="Irin-"+version+"-"+BuildConfig.FLAVOR+"-"+abi+".apk";
+    String name="Irin-"+version+"-"+BuildConfig.ENGINE+"-"+abi+".apk";
     for(int i=0;i<assets.length();i++){
      JSONObject asset=assets.getJSONObject(i);
      if(!name.equals(asset.optString("name")))continue;

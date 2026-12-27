@@ -36,3 +36,7 @@ Use SHA256SUMS.txt to verify the downloads. Choose webview for a smaller downloa
 ## Data
 
 The calendar uses countdown events with a day and an optional time in the note. POST /api/v1/planner/draft only produces editable suggestions. Saving uses the existing module endpoints. Original photos use a bounded private LRU. Native resources are bundled. Clear cache removes images, response snapshots and browser resource caches while retaining authorization and downloads.
+
+### 32-bit x86 exception
+
+The internal legacy source set compiles the GeckoView browser adapter against geckoview-x86 144.0.20251027123126 for 32-bit Intel only. This engine no longer receives stable updates. Prefer the system WebView on 32-bit Intel. The GeckoView universal package supports ARMv7, ARM64 and x86_64. The other GeckoView builds use the release channel resolved by CI.

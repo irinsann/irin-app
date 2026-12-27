@@ -2,6 +2,8 @@ plugins { id 'com.android.application' }
 def origin = providers.gradleProperty('irinOrigin').orElse('https://app.example.invalid').get()
 def parsed = new URI(origin)
 if (parsed.scheme != 'https' || !parsed.host || parsed.rawUserInfo || parsed.port != -1 || (parsed.path && parsed.path != '/') || parsed.query || parsed.fragment) throw new GradleException('HTTPS origin required')
+def stableGecko=providers.gradleProperty('geckoVersion').orElse('162.0.20261218144139').get()
+def oldGecko='144.0.20251027123126'
 android {
     namespace 'im.irin.app'
     compileSdk 37
@@ -27,9 +29,12 @@ android {
     packaging { resources { excludes += ['META-INF/versions/**/module-info.class', 'META-INF/INDEX.LIST'] } }
     flavorDimensions += 'engine'
     productFlavors {
-        webview { dimension 'engine'; isDefault = true }
-        geckoview { dimension 'engine' }
+        webview { dimension 'engine'; isDefault = true; buildConfigField 'String','ENGINE','"webview"'; buildConfigField 'String','CORE','"系统 WebView"' }
+        geckoview { dimension 'engine'; buildConfigField 'String','ENGINE','"geckoview"'; buildConfigField 'String','CORE','"GeckoView '+stableGecko+'"' }
+        // Mozilla no longer ships 32-bit Intel in the multi-ABI artifact.
+        legacy { dimension 'engine'; buildConfigField 'String','ENGINE','"geckoview"'; buildConfigField 'String','CORE','"GeckoView '+oldGecko+' · x86 旧版"' }
     }
+    sourceSets.legacy.java.srcDir('src/geckoview/java')
     splits {
         abi {
             enable true
@@ -42,8 +47,18 @@ android {
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+androidComponents {
+    onVariants(selector().all()) { v ->
+        if (v.flavorName == "geckoview") v.packaging.jniLibs.excludes.add("**/x86/**")
+        v.outputs.each { output ->
+            def abi = output.filters.find { it.filterType.name() == 'ABI' }?.identifier
+            if ((v.flavorName == 'legacy' && abi != 'x86') || (v.flavorName == 'geckoview' && abi == 'x86')) output.enabled.set(false)
+        }
+    }
+}
 dependencies {
-    geckoviewImplementation "org.mozilla.geckoview:geckoview:${providers.gradleProperty('geckoVersion').orElse('162.0.20261218144139').get()}" 
+    geckoviewImplementation "org.mozilla.geckoview:geckoview:$stableGecko"
+    legacyImplementation "org.mozilla.geckoview:geckoview-x86:$oldGecko"
     for (artifact in ['commonmark','commonmark-ext-gfm-tables','commonmark-ext-gfm-strikethrough','commonmark-ext-task-list-items','commonmark-ext-autolink','commonmark-ext-footnotes']) {
         implementation "org.commonmark:${artifact}:0.24.0"
     }
