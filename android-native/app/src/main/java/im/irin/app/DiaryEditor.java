@@ -31,7 +31,7 @@ final class DiaryEditor {
  boolean saving;
  DiaryEditor(Modules modules,JSONObject entry){
   m=modules;a=m.a;old=entry;JSONObject j=old==null?new JSONObject():old;
-  form=a.new Form();day=form.field("日期",old==null?MainActivity.today():str(j,"entry_date"),false);
+  form=a.new Form();day=form.field("日期",old==null?DiaryTime.today():str(j,"entry_date"),false);
   body=form.field("正文",str(j,"content"),true);body.setHint("写下此刻…");body.setMinLines(5);
   a.actions(form.content,"添加照片",this::pick,"当前位置",this::locate);
   status=a.text("",13,a.accent,false);status.setVisibility(View.GONE);form.content.addView(status);

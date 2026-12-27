@@ -72,7 +72,7 @@ final class Modules {
   LinearLayout tools=a.row();a.body.addView(tools);a.gap(a.body,12);
   a.weight(tools,a.button("写日记",true,()->diaryEdit(null)));a.hgap(tools,6);
   a.weight(tools,a.button("AI 回忆",false,this::recall));a.hgap(tools,6);
-  a.weight(tools,a.button("日历",false,()->calendar(java.time.YearMonth.now())));a.hgap(tools,6);
+  a.weight(tools,a.button("日历",false,()->calendar(java.time.YearMonth.now(DiaryTime.ZONE))));a.hgap(tools,6);
   a.weight(tools,a.button("更多",false,()->menu("日迹",new String[]{"搜索日记","标签与足迹","那年今日与 AI 回顾",diaryTrash?"返回日迹":"回收站"},n->{
    if(n==0)search("搜索日迹",diaryQ,q->{diaryQ=q;refresh();});
    if(n==1)fields("日迹筛选",diaryFilters,new String[]{"日期 YYYY-MM-DD","标签","地点"});
@@ -81,12 +81,45 @@ final class Modules {
   })));
   if(diaryTrash)a.action(a.body,"回收站  ·  返回日迹",false,()->{diaryTrash=false;refresh();});
   if(!diaryQ.isEmpty())a.action(a.body,"清除搜索  ·  "+diaryQ,false,()->{diaryQ="";refresh();});
-  reset(diaryFilters);diaryPage(0);
+  if(!diaryFilters[1].isEmpty())a.action(a.body,"#"+diaryFilters[1]+"   ×   清除筛选",false,()->{Arrays.fill(diaryFilters,"");refresh();});else reset(diaryFilters);diaryPage(0);
  }
- void diaryPage(int off){final String q="/diary/entries?limit=30&offset="+off+params(diaryFilters,"date","tag","location")+(diaryTrash?"&trash=1":"")+(diaryQ.isEmpty()?"":"&q="+path(diaryQ));a.load(()->api.get(q),r->{list(a.body,array(r,"entries"),j->{LinearLayout c=a.card(a.body);a.line(c,(j.optInt("pinned")==1?"置顶  ·  ":"")+s(j,"entry_date")+"    "+s(j,"location"),13,false);a.line(c,brief(s(j,"content")),16,true);a.line(c,join(array(j,"tags")),13,false);photos(c,array(j,"media"));c.setOnClickListener(v->diaryDetail(j));});if(!r.isNull("next_offset"))append("加载更多",()->diaryPage(r.optInt("next_offset")));});}
- void diaryResults(String title,JSONArray entries){a.page(title);list(a.body,entries,j->a.listItem(a.body,first(j,"entry_date","date"),brief(s(j,"content")),()->diaryDetail(j)));}
- void recall(){MainActivity.Form f=a.new Form();EditText q=f.field("想回忆什么？","",true);f.show("AI 回忆","查询",()->obj("query",value(q)),b->{a.toast("正在检索…");a.run(()->api.post("/diary/ai/recall",b),r->{a.page("AI 回忆");LinearLayout c=a.card(a.body);a.line(c,first(r,"answer","text"),16,true);JSONArray src=array(r,"sources");list(a.body,src,j->a.listItem(a.body,first(j,"entry_date","date"),brief(first(j,"content","excerpt","snippet")),()->diaryDetail(j)));});});}
- void diaryDetail(JSONObject j){a.page(s(j,"entry_date"));LinearLayout c=a.card(a.body);a.line(c,s(j,"content"),17,true);a.line(c,s(j,"location"),13,false);a.line(c,join(array(j,"tags")),13,false);photos(c,array(j,"media"));JSONArray media=array(j,"media");if(media.length()>0)a.action(a.body,"附件与链接",false,()->{
+ String stamp(JSONObject j){return DiaryTime.display(first(j,"entry_date","date"),s(j,"created_at"));}
+ void diaryPost(LinearLayout card,JSONObject j,boolean full){
+  if(!full)a.line(card,(j.optBoolean("pinned")||j.optInt("pinned")==1?"置顶  ·  ":"")+stamp(j),13,false);
+  LinkedHashSet<String> tags=new LinkedHashSet<>();
+  JSONArray labels=array(j,"tags");
+  for(int n=0;n<labels.length();n++){
+   String tag=labels.optString(n,"").trim();if(tag.startsWith("#"))tag=tag.substring(1);
+   if(!tag.isEmpty())tags.add(tag);
+  }
+  String text=first(j,"content","excerpt","snippet").stripTrailing();
+  // Only fold a terminal run of standalone tags. Preserve inline mentions.
+  while(!tags.isEmpty()){
+   int pos=text.lastIndexOf('#');
+   if(pos<0||(pos>0&&!Character.isWhitespace(text.charAt(pos-1)))||!tags.contains(text.substring(pos+1)))break;
+   text=text.substring(0,pos).stripTrailing();
+  }
+  if(!text.isEmpty()){
+   TextView prose=a.text(full?text:brief(text),full?17:16,a.ink,false);
+   prose.setLineSpacing(a.dp(3),1.08f);prose.setTextIsSelectable(full);card.addView(prose);a.gap(card,8);
+  }
+  photos(card,array(j,"media"));
+  if(!tags.isEmpty()){
+   a.gap(card,3);card.addView(new TagRow(a,tags,tag->{
+    boolean same=tag.equals(diaryFilters[1]);Arrays.fill(diaryFilters,"");diaryQ="";if(!same)diaryFilters[1]=tag;refresh();
+   }),-1,-2);
+  }
+  String place=s(j,"location").trim();
+  if(!place.isEmpty()){
+   a.gap(card,8);LinearLayout footer=a.row();
+   ImageView pin=new ImageView(a);pin.setImageResource(R.drawable.ir_location);pin.setColorFilter(a.muted);
+   footer.addView(pin,a.dp(16),a.dp(16));a.hgap(footer,5);a.weight(footer,a.text(place,13,a.muted,false));card.addView(footer,-1,-2);
+  }
+ }
+ void diaryPage(int off){final String q="/diary/entries?limit=30&offset="+off+params(diaryFilters,"date","tag","location")+(diaryTrash?"&trash=1":"")+(diaryQ.isEmpty()?"":"&q="+path(diaryQ));a.load(()->api.get(q),r->{list(a.body,array(r,"entries"),j->{LinearLayout c=a.card(a.body);diaryPost(c,j,false);c.setOnClickListener(v->diaryDetail(j));});if(!r.isNull("next_offset"))append("加载更多",()->diaryPage(r.optInt("next_offset")));});}
+ void diaryResults(String title,JSONArray entries){a.page(title);list(a.body,entries,j->a.listItem(a.body,stamp(j),brief(s(j,"content")),()->diaryDetail(j)));}
+ void recall(){MainActivity.Form f=a.new Form();EditText q=f.field("想回忆什么？","",true);f.show("AI 回忆","查询",()->obj("query",value(q)),b->{a.toast("正在检索…");a.run(()->api.post("/diary/ai/recall",b),r->{a.page("AI 回忆");LinearLayout c=a.card(a.body);a.line(c,first(r,"answer","text"),16,true);JSONArray src=array(r,"sources");list(a.body,src,j->a.listItem(a.body,stamp(j),brief(first(j,"content","excerpt","snippet")),()->diaryDetail(j)));});});}
+ void diaryDetail(JSONObject j){a.page(stamp(j));LinearLayout c=a.card(a.body);diaryPost(c,j,true);JSONArray media=array(j,"media");if(media.length()>0)a.action(a.body,"附件与链接",false,()->{
    String[] names=new String[media.length()];for(int i=0;i<names.length;i++)names[i]=first(media.optJSONObject(i),"original_name","mime_type","md5");
    menu("复制附件链接",names,i->{String url=first(media.optJSONObject(i),"url","public_url");a.copy(url.startsWith("/")?Api.ORIGIN+url:url);});});
   if(diaryTrash){a.action(a.body,"恢复",true,()->mutate(()->api.post("/diary/entries/"+id(j)+"/restore",obj())));return;}a.action(a.body,"编辑日记与照片",true,()->diaryEdit(j));a.action(a.body,"移至回收站",false,()->remove("将这篇日记移至回收站？","/diary/entries/"+id(j),null,this::refresh));}
@@ -217,7 +250,7 @@ final class Modules {
       opt.inJustDecodeBounds=false;bmp=decoder.decodeRegion(new Rect(0,0,right,bottom),opt);
      }finally{decoder.recycle();}
     }else{opt.inSampleSize=sample;opt.inJustDecodeBounds=false;bmp=BitmapFactory.decodeFile(tmp.getPath(),opt);}
-    a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);image.setImageBitmap(bmp);image.setAlpha(.32f);image.animate().alpha(1).setDuration(150).start();}});
+    a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);image.setImageBitmap(bmp);Motion.reveal(image,0,.4f);}});
    }catch(Exception ignored){}finally{if(tmp!=null)tmp.delete();}
   });
  }
@@ -266,7 +299,7 @@ final class Modules {
   for(int i=0;i<data.length;i+=2){LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);a.weight(r,cell);TextView key=a.text(data[i],13,a.muted,false);key.setGravity(Gravity.CENTER);cell.addView(key,-1,-2);a.gap(cell,4);TextView val=a.text(data[i+1],18,a.accent,true);val.setGravity(Gravity.CENTER);val.setSingleLine();val.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(val,-1,a.dp(32));}
  }
  void bar(LinearLayout parent,long value,long total){
-  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(0);fill.animate().scaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total)))).setDuration(280).start();a.gap(parent,8);
+  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(0);fill.animate().scaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total)))).setInterpolator(Motion.EASE).setDuration(Motion.ARRIVE).start();a.gap(parent,8);
  }
  void ledgerReport(JSONObject data){
   a.page("本月统计");JSONObject assets=item(data,"assets");LinearLayout c=a.banner("净资产",cash(assets,"net_worth_cents"));a.body.addView(c);a.gap(a.body,12);
@@ -308,7 +341,7 @@ final class Modules {
    int offset=month.atDay(1).getDayOfWeek().getValue()-1;
    for(int i=0;i<42;i++){if(i%7==0){if(i>=offset+month.lengthOfMonth())break;a.gap(c,4);row=a.row();c.addView(row);}int n=i-offset+1;if(n<1||n>month.lengthOfMonth()){a.weight(row,new Space(a));continue;}
     String date=month.atDay(n).toString();int count=counts.optInt(date);TextView cell=a.text(""+n+(count>0?"\n•":""),14,count>0?a.accent:a.muted,true);cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(a.dp(49));a.tap(cell,count>0?a.soft:a.surface,13,false);cell.setContentDescription(date+" "+count+" 条");cell.setOnClickListener(v->{Arrays.fill(diaryFilters,"");diaryFilters[0]=date;diaryTrash=false;diaryQ="";refresh();});a.weight(row,cell);}
-   a.action(a.body,"查看今天",false,()->{Arrays.fill(diaryFilters,"");diaryFilters[0]=MainActivity.today();diaryTrash=false;diaryQ="";refresh();});
+   a.action(a.body,"查看今天",false,()->{Arrays.fill(diaryFilters,"");diaryFilters[0]=DiaryTime.today();diaryTrash=false;diaryQ="";refresh();});
   });
  }
  void photos(LinearLayout parent,JSONArray media){
@@ -319,16 +352,17 @@ final class Modules {
    int index=i;String url=urls.get(i);boolean single=urls.size()==1;
    if(i%3==0){row=a.row();parent.addView(row);a.gap(parent,6);}else a.hgap(row,5);
    ImageView iv=new ImageView(a){
-    protected void onMeasure(int ws,int hs){
-     super.onMeasure(ws,hs);
-     if(single&&getDrawable()!=null){int w=getMeasuredWidth();float ratio=(float)getDrawable().getIntrinsicHeight()/Math.max(1,getDrawable().getIntrinsicWidth());setMeasuredDimension(w,Math.max(a.dp(80),Math.min(a.dp(360),Math.round(w*ratio))));}
+    void crop(){
+     if(!single||getDrawable()==null||getWidth()==0)return;
+     int w=Math.max(1,getDrawable().getIntrinsicWidth()),h=Math.max(1,getDrawable().getIntrinsicHeight());
+     float scale=Math.max(getWidth()/(float)w,getHeight()/(float)h);
+     Matrix matrix=new Matrix();matrix.setScale(scale,scale);matrix.postTranslate((getWidth()-scale*w)/2,h>w*1.65f?0:(getHeight()-scale*h)/2);setImageMatrix(matrix);
     }
-    protected void onLayout(boolean change,int l,int t,int r,int b){
-     super.onLayout(change,l,t,r,b);if(!single||getDrawable()==null)return;
-     float scale=(float)getWidth()/Math.max(1,getDrawable().getIntrinsicWidth());Matrix matrix=new Matrix();matrix.setScale(scale,scale);setImageMatrix(matrix);
-    }
+    @Override public void setImageBitmap(Bitmap bmp){super.setImageBitmap(bmp);crop();}
+    @Override protected void onLayout(boolean change,int l,int t,int r,int b){super.onLayout(change,l,t,r,b);crop();}
    };
-   iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));row.addView(iv,new LinearLayout.LayoutParams(0,single?-2:a.dp(100),1));if(single)iv.setMinimumHeight(a.dp(130));thumbnail(url,iv);
+   iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));
+   row.addView(iv,new LinearLayout.LayoutParams(0,a.dp(single?228:104),1));thumbnail(url,iv);
    iv.setOnClickListener(v->new PhotoViewer(a,urls,index));
   }
  }

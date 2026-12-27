@@ -67,8 +67,8 @@ final class PhotoViewer extends View {
  void closePhoto(){
   if(closing||!dialog.isShowing())return;closing=true;
   if(!android.animation.ValueAnimator.areAnimatorsEnabled()){dialog.dismiss();return;}
-  scene.animate().alpha(0).setDuration(125).withEndAction(dialog::dismiss).start();
-  animate().scaleX(.96f).scaleY(.96f).translationY(host.dp(8)).setDuration(125).start();
+  scene.animate().alpha(0).setInterpolator(Motion.EXIT).setDuration(Motion.LEAVE).withEndAction(dialog::dismiss).start();
+  animate().scaleX(.96f).scaleY(.96f).translationY(host.dp(8)).setInterpolator(Motion.EXIT).setDuration(Motion.LEAVE).start();
  }
  boolean pinchActive(){return pinch.isInProgress();}
  TextView control(String s,Runnable action){TextView t=host.text(s,15,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setMinWidth(host.dp(76));t.setMinHeight(host.dp(48));t.setOnClickListener(v->action.run());return t;}
@@ -82,7 +82,7 @@ final class PhotoViewer extends View {
   int previous=index;clear();index=i;
   if(android.animation.ValueAnimator.areAnimatorsEnabled()){
    animate().cancel();setAlpha(.5f);setTranslationX(host.dp(24)*Integer.compare(i,previous));setScaleX(.98f);setScaleY(.98f);
-   animate().alpha(1).translationX(0).scaleX(1).scaleY(1).setDuration(165).start();
+   animate().alpha(1).translationX(0).scaleX(1).scaleY(1).setInterpolator(Motion.EASE).setDuration(Motion.ARRIVE).start();
   }
   Bitmap cached=local==null?host.modules.thumbs.get(urls.get(i)):null;if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
   int g=generation;String url=urls.get(i);busy=true;
