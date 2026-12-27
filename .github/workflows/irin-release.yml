@@ -23,21 +23,21 @@ jobs:
           run=$(jq -r .run .github/irin-release.json)
           commit=$(jq -r .commit .github/irin-release.json)
           test "$(gh run view "$run" --json headSha --jq .headSha)" = "$commit"
-          gh run download "$run" -n Irin-Native-Unsigned-2.1.1 -D build
+          gh run download "$run" -n Irin-Native-Unsigned-2.2.0 -D build
           python3 - <<'PY'
           import json,base64,zlib,hashlib,pathlib,struct
           meta=json.load(open('.github/irin-release.json'))
-          for abi in ['arm64-v8a','armeabi-v7a','x86']:
+          for abi in ['arm64-v8a','armeabi-v7a','x86','x86_64','universal']:
               f=meta['files'][abi]
               raw=pathlib.Path('build/'+abi+'.apk').read_bytes()
               pieces=json.loads(zlib.decompress(base64.b64decode(f['tail'])))
               data=b''.join(base64.b64decode(h)+raw[y:y+n] for h,y,n in pieces)
               assert hashlib.sha256(data).hexdigest()==f['sha256']
-              pathlib.Path('Irin-2.1.1-'+abi+'.apk').write_bytes(data)
+              pathlib.Path('Irin-2.2.0-'+abi+'.apk').write_bytes(data)
           PY
           for apk in Irin-*.apk; do
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | grep 'SHA-256 digest: 1abeee6d798106c7a1b21063c83d97602488910b0f29d5a8e43ac5e5fdb1e9ca'
           done
           sha256sum Irin-*.apk > SHA256SUMS.txt
-          gh release create v2.1.1 Irin-*.apk SHA256SUMS.txt --target "$commit" --title 'Irin 2.1.1 · Android' --notes 'Android 14 及以上。现代安卓手机通常选择 arm64-v8a。另提供 armeabi-v7a 和 32 位 x86 版本。三个安装包使用同一发行签名。登录需要对应站点的 Cloudflare Access 权限。'
-          gh release view v2.1.1 --json assets,isDraft,url --jq '{url,isDraft,files:[.assets[].name]}'
+          gh release create v2.2.0 Irin-*.apk SHA256SUMS.txt --target "$commit" --title 'Irin 2.2.0 · Android' --notes 'Android 14 及以上。现代安卓手机通常选择 arm64-v8a。新增 x86_64 和 universal 通用包。首页固定一屏，隐藏滚动条，支持在「更多」中检查更新。登录需要对应站点的 Cloudflare Access 权限。'
+          gh release view v2.2.0 --json assets,isDraft,url --jq '{url,isDraft,files:[.assets[].name]}'
