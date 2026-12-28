@@ -1,19 +1,25 @@
-name: Build, sign and release Irin Android
+name: Verify LocalSend and update mirror
 on:
   push:
-    branches: [main]
-    paths: ['android-native/**', '.github/workflows/android-native.yml']
-  schedule:
-    - cron: '0 2 1,16 * *'
-  workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish a new GitHub release after verification
-        type: boolean
-        default: false
+    branches: [feature/localsend-4-2]
 permissions:
   contents: read
 jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare release checksums with GitHub
+        run: |
+          set -eu
+          path=irinsann/irin-app/releases/download/v4.1.0/SHA256SUMS.txt
+          curl -fsSL --max-time 30 "https://github.com/$path" -o expected
+          for prefix in 'https://github.com/' '' 'github.com/'; do
+            if curl -fsSL --max-time 20 --proto '=https' "https://rawgit.irin.im/$prefix$path" -o actual && cmp -s expected actual; then
+              echo "Verified path: /$prefix$path"
+              exit 0
+            fi
+          done
+          exit 1
   build:
     outputs:
       version: ${{ steps.app.outputs.version }}
@@ -162,91 +168,3 @@ jobs:
             native-build/SHA256SUMS
           retention-days: 7
           if-no-files-found: error
-  sign:
-    needs: build
-    if: github.repository == 'irinsann/irin-app' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment: android-signing
-    permissions:
-      actions: read
-    env:
-      VERSION: ${{ needs.build.outputs.version }}
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: Irin-Native-Unsigned-${{ needs.build.outputs.version }}
-          path: unsigned
-      - name: Validate unsigned packages
-        run: |
-          set -euo pipefail
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          cd unsigned
-          sha256sum -c SHA256SUMS
-          for engine in webview geckoview; do
-          for abi in armeabi-v7a arm64-v8a x86_64; do
-            "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$engine-$abi.apk" > info
-            grep -F "package: name='im.irin.app'" info | grep -F "versionName='$VERSION'"
-          done
-          done
-      - name: Sign and verify all six APKs
-        env:
-          KEYSTORE_B64: ${{ secrets.IRIN_KEYSTORE_B64 }}
-          STORE_PASS: ${{ secrets.IRIN_STORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          umask 077
-          key=$(mktemp "$RUNNER_TEMP/irin.XXXXXXXX")
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "${KEYSTORE_B64:?Missing signing keystore}" | base64 --decode > "$key"
-          unset KEYSTORE_B64
-          mkdir signed
-          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          for engine in webview geckoview; do
-          for abi in armeabi-v7a arm64-v8a x86_64; do
-            apk="signed/Irin-$VERSION-$engine-$abi.apk"
-            "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias irin --ks-pass env:STORE_PASS --v4-signing-enabled false --out "$apk" "unsigned/$engine-$abi.apk"
-            "$signer" verify --print-certs "$apk" | grep -Fx 'Signer #1 certificate SHA-256 digest: 1abeee6d798106c7a1b21063c83d97602488910b0f29d5a8e43ac5e5fdb1e9ca'
-          done
-          done
-          unset STORE_PASS
-          cd signed
-          test "$(ls *.apk | wc -l)" -eq 6
-          sha256sum *.apk > SHA256SUMS.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Irin-signed-${{ needs.build.outputs.version }}
-          path: signed/*
-          retention-days: 7
-          if-no-files-found: error
-  publish:
-    needs: [build, sign]
-    if: github.event_name == 'push' || inputs.publish || github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: Irin-signed-${{ needs.build.outputs.version }}
-          path: signed
-      - name: Publish new versions only
-        working-directory: signed
-        env:
-          RELEASE_NOTES: ${{ needs.build.outputs.notes }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          set -euo pipefail
-          apks=(Irin-"$VERSION"-{webview,geckoview}-{arm64-v8a,armeabi-v7a,x86_64}.apk)
-          test "$(wc -l < SHA256SUMS.txt)" -eq 6
-          diff -u <(printf '%s\n' "${apks[@]}" | sort) <(awk '{print $2}' SHA256SUMS.txt | sort)
-          sha256sum --strict -c SHA256SUMS.txt
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "Release already exists. Leaving it unchanged."
-            exit 0
-          fi
-          printf '%s' "$RELEASE_NOTES" | base64 --decode > release.md
-          test -s release.md
-          gh release create "v$VERSION" "${apks[@]}" SHA256SUMS.txt --target "$GITHUB_SHA" --title "Irin $VERSION · Android" --notes-file release.md

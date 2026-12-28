@@ -19,7 +19,7 @@ public final class DriveDownloads extends Service {
  final ExecutorService queue=Executors.newSingleThreadExecutor();
  static final class Job {
   final Signals.Speed speed=new Signals.Speed();
-  String updateUrl,version;File apk;
+  String updateUrl,version,digest;File apk;
   java.lang.ref.WeakReference<MainActivity> owner;
   final int notification=Signals.ids.incrementAndGet();
   final String id,name,mime;final long size;
@@ -30,9 +30,9 @@ public final class DriveDownloads extends Service {
   int percent(){return (int)Math.min(100,bytes*100/Math.max(1,size));}
   boolean active(){return state.equals("排队中")||state.equals("下载中");}
  }
- static void upgrade(MainActivity a,String url,long size,String version,String name){
+ static void upgrade(MainActivity a,String url,long size,String version,String name,String digest){
   Job j=new Job(Api.obj("id","update-"+version,"name",name,"size",size));
-  j.updateUrl=url;j.version=version;j.owner=new java.lang.ref.WeakReference<>(a);
+  j.digest=digest;j.updateUrl=url;j.version=version;j.owner=new java.lang.ref.WeakReference<>(a);
   start(a,j);panel(a);
  }
  static void start(MainActivity a,Job job){
@@ -157,24 +157,43 @@ public final class DriveDownloads extends Service {
   }catch(Exception e){job.state=job.cancelled?"已取消":"下载失败";}
   finally{Signals.send(this,job.notification,Signals.notice(this,Signals.TRANSFER,job.state).setContentText(job.name).setAutoCancel(true));job.call=null;if(pending!=null)try{cr.delete(pending,null,null);}catch(Exception ignored){}}
  }
+ private Response mirror(Job job)throws IOException{
+  String root="https://rawgit.irin.im/";
+  String path=job.updateUrl.substring((root+"https://github.com/").length());
+  okhttp3.OkHttpClient client=new okhttp3.OkHttpClient.Builder().followSslRedirects(false).readTimeout(45,TimeUnit.SECONDS).build();
+  IOException last=new IOException("未能从更新镜像下载 APK");
+  for(String url:new String[]{job.updateUrl,root+path,root+"github.com/"+path}){
+   if(job.cancelled)throw new InterruptedIOException();
+   job.call=client.newCall(new okhttp3.Request.Builder().url(url).header("Accept-Encoding","identity").build());
+   Response r=null;
+   try{
+    r=job.call.execute();
+    if(r.code()==200&&r.body()!=null&&(r.body().contentLength()<0||r.body().contentLength()==job.size)){
+     byte[] head=r.peekBody(4).bytes();
+     if(head.length==4&&head[0]=='P'&&head[1]=='K'&&head[2]==3&&head[3]==4)return r;
+    }
+   }catch(IOException e){last=e;}
+   if(r!=null)r.close();
+  }
+  throw last;
+ }
  void downloadApk(Job job)throws Exception{
   File dir=new File(getCacheDir(),"updates");dir.mkdirs();
   File file=File.createTempFile("irin-",".apk",dir);
   try{
-   job.call=new okhttp3.OkHttpClient.Builder().followSslRedirects(false).build().newCall(new okhttp3.Request.Builder().url(job.updateUrl).build());
-   if(job.cancelled)throw new InterruptedIOException();
-   try(Response res=job.call.execute()){
-    if(!res.isSuccessful()||res.body()==null)throw new IOException();
+   java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+   try(Response res=mirror(job)){
     try(InputStream in=res.body().byteStream();FileOutputStream out=new FileOutputStream(file)){
      long last=0;byte[] buf=new byte[131072];int n;
      while((n=in.read(buf))!=-1){
       if(job.cancelled||job.bytes+n>job.size)throw new IOException();
-      out.write(buf,0,n);job.bytes+=n;job.speed.sample(job.bytes);
+      hash.update(buf,0,n);out.write(buf,0,n);job.bytes+=n;job.speed.sample(job.bytes);
       long now=SystemClock.elapsedRealtime();if(now-last>750){last=now;getSystemService(NotificationManager.class).notify(61,message(job));}
      }
     }
    }
    if(job.bytes!=job.size||job.cancelled)throw new IOException();
+   if(!LanWire.hex(hash.digest()).equalsIgnoreCase(job.digest))throw new IOException("安装包摘要不匹配");
    Updates.verify(this,file,job.version);
    if(job.cancelled)throw new InterruptedIOException();
    job.apk=file;job.state="已验证";
