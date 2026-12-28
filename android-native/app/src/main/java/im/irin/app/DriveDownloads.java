@@ -157,32 +157,15 @@ public final class DriveDownloads extends Service {
   }catch(Exception e){job.state=job.cancelled?"已取消":"下载失败";}
   finally{Signals.send(this,job.notification,Signals.notice(this,Signals.TRANSFER,job.state).setContentText(job.name).setAutoCancel(true));job.call=null;if(pending!=null)try{cr.delete(pending,null,null);}catch(Exception ignored){}}
  }
- private Response mirror(Job job)throws IOException{
-  String root="https://rawgit.irin.im/";
-  String path=job.updateUrl.substring(root.length());
-  okhttp3.OkHttpClient client=new okhttp3.OkHttpClient.Builder().followSslRedirects(false).readTimeout(45,TimeUnit.SECONDS).build();
-  IOException last=new IOException("未能从更新镜像下载 APK");
-  for(String url:new String[]{job.updateUrl,"https://github.com/"+path}){
-   if(job.cancelled)throw new InterruptedIOException();
-   job.call=client.newCall(new okhttp3.Request.Builder().url(url).header("Accept-Encoding","identity").build());
-   Response r=null;
-   try{
-    r=job.call.execute();
-    if(r.code()==200&&r.body()!=null&&(r.body().contentLength()<0||r.body().contentLength()==job.size)){
-     byte[] head=r.peekBody(4).bytes();
-     if(head.length==4&&head[0]=='P'&&head[1]=='K'&&head[2]==3&&head[3]==4)return r;
-    }
-   }catch(IOException e){last=e;}
-   if(r!=null)r.close();
-  }
-  throw last;
- }
  void downloadApk(Job job)throws Exception{
   File dir=new File(getCacheDir(),"updates");dir.mkdirs();
   File file=File.createTempFile("irin-",".apk",dir);
   try{
    java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
-   try(Response res=mirror(job)){
+   job.call=new okhttp3.OkHttpClient.Builder().followSslRedirects(false).build().newCall(new okhttp3.Request.Builder().url(job.updateUrl).build());
+   if(job.cancelled)throw new InterruptedIOException();
+   try(Response res=job.call.execute()){
+    if(!res.isSuccessful()||res.body()==null)throw new IOException();
     try(InputStream in=res.body().byteStream();FileOutputStream out=new FileOutputStream(file)){
      long last=0;byte[] buf=new byte[131072];int n;
      while((n=in.read(buf))!=-1){

@@ -49,7 +49,7 @@ final class Updates {
     if(!name.equals(asset.optString("name")))continue;
     long size=asset.getLong("size");
     if(size<=0||size>1000000000)throw new IOException("安装包大小异常");
-    String url="https://rawgit.irin.im/"+REPO+"/releases/download/"+tag+"/"+name;
+    String url="https://github.com/"+REPO+"/releases/download/"+tag+"/"+name;
     String digest=asset.optString("digest","");
     if(!digest.matches("sha256:[a-fA-F0-9]{64}"))throw new IOException("更新包缺少 SHA-256 校验值");
     new AlertDialog.Builder(a).setTitle("更新至 Irin "+version).setMessage(abi+"  ·  "+MainActivity.bytes(size)+"\n\n"+release.optString("body","")).setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->DriveDownloads.upgrade(a,url,size,version,name,digest.substring(7))).show();return;

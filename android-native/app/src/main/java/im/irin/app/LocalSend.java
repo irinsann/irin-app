@@ -27,6 +27,11 @@ import static im.irin.app.Api.obj;
 import static im.irin.app.LanWire.*;
 
 final class LocalSend {
+ private static LanTls identityForProcess;
+ private static synchronized LanTls identity()throws Exception{
+  if(identityForProcess==null||identityForProcess.self.certificate().getNotAfter().getTime()<System.currentTimeMillis()+3600000)identityForProcess=new LanTls();
+  return identityForProcess;
+ }
  final MainActivity a;
  final ExecutorService work=Executors.newFixedThreadPool(4);
  final ThreadPoolExecutor incoming=new ThreadPoolExecutor(0,8,15,TimeUnit.SECONDS,new SynchronousQueue<>());
@@ -77,7 +82,7 @@ final class LocalSend {
  void ui(Runnable r){a.handler.post(()->{if(!closed&&a.lan==this&&!a.isDestroyed())r.run();});}
  void message(String text){ui(()->state.setText(text));}
  void pick(){
-  if(sending.get())return;
+  if(sending.get()||receiving.get()!=null){a.toast("请先完成当前传输");return;}
   a.pick("*/*",true,uris->{
    if(!"localsend".equals(a.current))return;
    if(a.lan==null)a.navigate("localsend");if(a.lan==null)return;
@@ -100,7 +105,7 @@ final class LocalSend {
    if(address==null)throw new IOException("请连接 Wi-Fi 后刷新");
    NetworkInterface nic=NetworkInterface.getByInetAddress(address);
    group=InetAddress.getByName("224.0.0.167");
-   tls=new LanTls();alias="Irin "+tls.id.substring(0,4);
+   tls=identity();alias="Irin "+tls.id.substring(0,4);
    synchronized(this){
     if(closed)return;
     lock=a.getApplicationContext().getSystemService(WifiManager.class).createMulticastLock("Irin:LocalSend");
@@ -144,7 +149,8 @@ final class LocalSend {
   Peer peer=new Peer(name,addr.getHostAddress(),port,pin);
   ui(()->{
    String key=peer.host()+":"+port;
-   if(peers.containsKey(key)||peers.size()>=64)return;
+   if(peer.equals(peers.get(key))||peers.size()>=64)return;
+   if(peers.containsKey(key)){message("附近设备信息变化，请刷新后核对指纹");return;}
    peers.put(key,peer);
    a.listItem(list,name,peer.host()+"  ·  "+pin.substring(0,12),()->choose(peer));
   });
