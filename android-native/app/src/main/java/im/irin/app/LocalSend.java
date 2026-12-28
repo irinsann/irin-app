@@ -56,7 +56,7 @@ final class LocalSend {
  final ProgressBar bar;
  record Peer(String alias,String host,int port,String pin){}
  record Part(String name,long size,String hash,String token){}
- record Source(Uri uri,String name,long size,String type){}
+ record Source(Uri uri,String name,long size,String type,Inbox.Item staged){}
  static final class Batch{
   final String id=UUID.randomUUID().toString(),host;
   final ConcurrentMap<String,Part> files=new ConcurrentHashMap<>();
@@ -72,6 +72,10 @@ final class LocalSend {
   state=a.text("正在准备加密连接…",15,a.ink,true);box.addView(state);
   bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));box.addView(bar,-1,a.dp(12));
   selection=a.text("等待接收，或选择文件发送",14,a.muted,false);box.addView(selection);
+  if(!a.imports.lanFiles.isEmpty()){
+   selection.setText("已导入 "+a.imports.lanFiles.size()+" 个文件 · 点选接收设备");
+   a.action(a.body,"返回导入队列",false,a::sharePage);
+  }
   a.actions(a.body,"选择文件",this::pick,"刷新设备",this::refresh);
   a.action(a.body,"取消传输",false,this::cancel);
   a.heading(a.body,"附近设备");list=a.col();a.body.addView(list);
@@ -88,7 +92,7 @@ final class LocalSend {
    if(a.lan==null)a.navigate("localsend");if(a.lan==null)return;
    LocalSend page=a.lan;
    if(uris.size()>50){a.toast("单次最多选择 50 个文件");return;}
-   page.selected.clear();page.selected.addAll(uris);page.selection.setText("已选 "+uris.size()+" 个文件 · 点选接收设备");
+   a.imports.lanFiles=Collections.emptyList();page.selected.clear();page.selected.addAll(uris);page.selection.setText("已选 "+uris.size()+" 个文件 · 点选接收设备");
   });
  }
  void start(){
@@ -272,18 +276,37 @@ final class LocalSend {
    if(uri!=null)cr.delete(uri,null,null);
   }
  }
+ static String uniqueName(String raw,Set<String> names){
+  String base=raw.replaceAll("[\\p{Cntrl}\\p{Cf}/\\\\]","_").trim();
+  if(base.isEmpty()||base.startsWith("."))base="文件"+base;
+  int dot=base.lastIndexOf('.');
+  String extension=dot>0&&base.length()-dot<=15?base.substring(dot):"";
+  String stem=base.substring(0,base.length()-extension.length());
+  for(int n=1;;n++){
+   String tail=(n==1?"":" ("+n+")")+extension;
+   while((stem+tail).getBytes(StandardCharsets.UTF_8).length>220)stem=stem.substring(0,stem.offsetByCodePoints(stem.length(),-1));
+   String result=name(stem+tail);
+   if(names.add(result.toLowerCase(Locale.ROOT)))return result;
+  }
+ }
  void choose(Peer p){
-  if(selected.isEmpty()){pick();return;}
+  List<Inbox.Item> staged=a.imports.lanFiles;
+  if(selected.isEmpty()&&staged.isEmpty()){pick();return;}
   if(sending.get())return;
   List<Uri> uris=new ArrayList<>(selected);
   a.run(()->{
-   List<Source> files=new ArrayList<>();ContentResolver cr=a.getContentResolver();long total=0;
+   Set<String> names=new HashSet<>();List<Source> files=new ArrayList<>();ContentResolver cr=a.getContentResolver();long total=0;
+   for(Inbox.Item item:staged){
+    if(!item.file.isFile()||item.file.length()!=item.size)throw new IOException("请重新导入文件");
+    if(item.size>MAX-total)throw new IOException("一次最多传输 32 GiB");
+    total+=item.size;files.add(new Source(null,uniqueName(item.name,names),item.size,item.mime,item));
+   }
    for(Uri uri:uris){
     try(Cursor c=cr.query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){
      if(c==null||!c.moveToFirst()||c.isNull(1))throw new IOException("请先将文件保存到本机");
      long n=c.getLong(1);
      if(n<0||n>MAX-total)throw new IOException("一次最多传输 32 GiB");total+=n;
-     files.add(new Source(uri,name(c.getString(0)),n,Objects.toString(cr.getType(uri),"application/octet-stream")));
+     files.add(new Source(uri,uniqueName(Inbox.safeName(c.getString(0)),names),n,Objects.toString(cr.getType(uri),"application/octet-stream"),null));
     }
    }return files;
   },files->{
@@ -331,7 +354,7 @@ final class LocalSend {
       public MediaType contentType(){return MediaType.get("application/octet-stream");}
       public long contentLength(){return f.size();}
       public void writeTo(BufferedSink sink)throws IOException{
-       try(InputStream in=a.getContentResolver().openInputStream(f.uri())){
+       try(InputStream in=f.staged()!=null?new FileInputStream(f.staged().file):a.getContentResolver().openInputStream(f.uri())){
         if(in==null)throw new IOException("文件无法读取");
         byte[] buf=new byte[65536];int n;long written=0,last=0;
         while((n=in.read(buf))!=-1){
@@ -346,6 +369,10 @@ final class LocalSend {
      current=client.newCall(new Request.Builder().url(url).post(upload).build());
      if(stopped||closed)throw new InterruptedIOException();
      try(Response res=current.execute()){if(!res.isSuccessful())throw new IOException("接收失败（"+res.code()+"）");}
+     if(f.staged()!=null){
+      a.inbox.remove(f.staged());
+      ui(()->a.imports.sent(f.staged(),this));
+     }
      sent++;progress("已发送",f.name(),f.size(),f.size());
     }
     session=null;message("已发送 "+sent+" / "+files.size()+" 个文件");
