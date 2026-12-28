@@ -354,7 +354,7 @@ final class LocalSend {
     if(needPin&&!stopped)ui(()->{
      MainActivity.Form form=a.new Form();EditText input=form.field("接收设备显示的 PIN","",false);
      input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-     form.show("输入接收码","继续",()->obj("pin",input.getText().toString()),j->send(p,files,j.getString("pin")));
+     form.show("输入接收码","继续",()->obj("pin",input.getText().toString()),j->send(p,files,j.optString("pin")));
     });
    }
   });

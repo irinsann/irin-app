@@ -159,10 +159,10 @@ public final class DriveDownloads extends Service {
  }
  private Response mirror(Job job)throws IOException{
   String root="https://rawgit.irin.im/";
-  String path=job.updateUrl.substring((root+"https://github.com/").length());
+  String path=job.updateUrl.substring(root.length());
   okhttp3.OkHttpClient client=new okhttp3.OkHttpClient.Builder().followSslRedirects(false).readTimeout(45,TimeUnit.SECONDS).build();
   IOException last=new IOException("未能从更新镜像下载 APK");
-  for(String url:new String[]{job.updateUrl,root+path,root+"github.com/"+path}){
+  for(String url:new String[]{job.updateUrl,"https://github.com/"+path}){
    if(job.cancelled)throw new InterruptedIOException();
    job.call=client.newCall(new okhttp3.Request.Builder().url(url).header("Accept-Encoding","identity").build());
    Response r=null;

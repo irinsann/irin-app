@@ -5,21 +5,151 @@ on:
 permissions:
   contents: read
 jobs:
-  mirror:
-    runs-on: ubuntu-latest
+  build:
+    outputs:
+      version: ${{ steps.app.outputs.version }}
+      notes: ${{ steps.notes.outputs.body }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - name: Check APK and repository link formats
+      - uses: actions/checkout@v4
+      - name: Read version from Gradle
+        id: app
         run: |
-          set -eu
-          path=irinsann/irin-app/releases/download/v4.1.0/Irin-4.1.0-webview-arm64-v8a.apk
-          curl -fsSL --max-time 60 "https://github.com/$path" -o expected
-          sha256sum expected
-          for prefix in 'https://github.com/' '' 'github.com/'; do
-            echo "Testing $prefix"
-            if curl -sSL --max-time 60 --max-filesize 150000000 --proto '=https' -w 'Status %{http_code} Size %{size_download} Type %{content_type}\n' "https://rawgit.irin.im/$prefix$path" -o actual && cmp -s expected actual; then
-              echo "Verified path: /$prefix$path"
-              exit 0
+          set -euo pipefail
+          python3 android-native/resolve.py | tee -a "$GITHUB_ENV" > versions
+          sed -n 's/^VERSION=/version=/p' versions >> "$GITHUB_OUTPUT"
+          cat versions
+      - name: Require release notes for this version
+        id: notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="android-native/changelog/$VERSION.md"
+          if [[ -s "$file" ]]; then
+            grep -q '^[-*] ' "$file" || { echo "Missing changes in $file"; exit 1; }
+            cp "$file" "$RUNNER_TEMP/notes.md"
+          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            printf '## Irin %s · 定期维护更新\n\n- GeckoView 版使用 Mozilla 稳定版 %s 构建。\n- WebView 版沿用系统内核。两个版本均重新构建并校验安装包签名。\n' "$VERSION" "$GECKO" > "$RUNNER_TEMP/notes.md"
+          else
+            echo "Missing $file"; exit 1
+          fi
+          echo "body=$(base64 -w0 "$RUNNER_TEMP/notes.md")" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-read-only: true
+      - name: Validate standard Access CLI login and API protection
+        shell: bash
+        env:
+          IRIN_ACCESS_AUD: '581057e2e28e4425ee31887169f23cf45da0341313cddbfff22a40c8d5ff5623'
+          IRIN_ACCESS_ISSUER: 'https://irin-auth.cloudflareaccess.com'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, re, subprocess, urllib.parse as u, urllib.request as q, urllib.error as e, http.cookiejar
+          origin="https://app.irin.im"
+          issuer=os.environ["IRIN_ACCESS_ISSUER"]
+          audience=os.environ["IRIN_ACCESS_AUD"]
+          # Public metadata only; the expected audience/issuer are pinned to this deployment.
+          head=subprocess.check_output(["curl","-sS","--max-time","20","-I","-H","cf-access-metadata-request: true",origin+"/"]).decode()
+          match=re.search(r"^cf-access-metadata:\s*(\S+)",head,re.I|re.M)
+          if match:
+              jwt=match.group(1).split(".")
+              claims=json.loads(base64.urlsafe_b64decode(jwt[1]+"="*(-len(jwt[1])%4)))
+              assert claims.get("aud")==audience
+              assert claims.get("hostname")=="app.irin.im"
+              print("Access application metadata matches configured audience.")
+          else:
+              print("No metadata header; validating pinned app using the browser path.")
+          secret=subprocess.check_output(["openssl","genpkey","-algorithm","X25519"])
+          public=subprocess.check_output(["openssl","pkey","-pubout","-outform","DER"],input=secret)[-32:]
+          capability=base64.urlsafe_b64encode(public).decode()
+          params={"token":capability,"aud":audience}
+          redirect=origin+"/?"+u.urlencode(params)
+          url=origin+"/cdn-cgi/access/cli?"+u.urlencode(dict(params,redirect_url=redirect,send_org_token="true",edge_token_transfer="true"))
+          class NoRedirect(q.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):return None
+          opener=q.build_opener(q.HTTPCookieProcessor(http.cookiejar.CookieJar()),NoRedirect())
+          ua="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+          def get(url,accept,timeout=20,header=None):
+              try:return opener.open(q.Request(url,headers={"User-Agent":ua,"Accept":accept,**(header or {})}),timeout=timeout)
+              except e.HTTPError as ex:return ex
+          reached=False
+          for i in range(8):
+              host=u.urlparse(url).hostname
+              assert host in ["app.irin.im",u.urlparse(issuer).hostname], "Unexpected login domain"
+              with get(url,"text/html,application/xhtml+xml") as res:
+                  body=res.read(1000000).decode("utf-8","replace")
+                  print("Access CLI browser:",res.code,host,u.urlparse(url).path)
+                  nxt=res.headers.get("Location")
+                  if nxt:
+                      url=u.urljoin(url,nxt);continue
+                  assert res.code==200 and "sign in" in body.lower() and "connection request has expired" not in body.lower()
+                  reached=True;break
+          assert reached,"Could not reach ordinary Access sign-in page"
+          # A fresh unauthenticated API request must be rejected.
+          with get(origin+"/api/v1/session","application/json",header={"CF-Access-Token":"invalid-test-token"}) as res:
+              assert res.code in (302,401,403), "Authentication boundary not enforced"
+              print("Invalid application credential rejected:",res.code)
+          # An unauthenticated transfer must not yield a credential.
+          relay="https://login.cloudflareaccess.org/transfer/"+u.quote(capability,safe="")
+          try:
+              with get(relay,"application/octet-stream",6,{"User-Agent":"Irin-Android/"+os.environ["VERSION"]+""}) as res:
+                  assert res.code!=200 or not res.read(1),"Unexpected credential before user authorization"
+                  print("Transfer awaits browser approval:",res.code)
+          except (TimeoutError, OSError):
+              print("Transfer long-poll awaits approval (no credential returned).")
+          PY
+          echo "IRIN_ACCESS_AUD=$IRIN_ACCESS_AUD" >> "$GITHUB_ENV"
+          echo "IRIN_ACCESS_ISSUER=$IRIN_ACCESS_ISSUER" >> "$GITHUB_ENV"
+      - name: Prepare Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"; fi
+          if [ ! -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          fi
+      - name: Compile native UI
+        working-directory: android-native
+        run: gradle --no-daemon :app:test :app:assembleRelease -PreleaseCode="$CODE" -PreleaseName="$VERSION" -PgeckoVersion="$GECKO" -PirinOrigin=https://app.irin.im -PirinAccessAudience="$IRIN_ACCESS_AUD" -PirinAccessIssuer="$IRIN_ACCESS_ISSUER"
+      - name: Prepare unsigned APK and Android signing tools
+        run: |
+          set -euo pipefail
+          test "$(find android-native/app/build/outputs/apk -path '*/release/*.apk' | wc -l)" -eq 6
+          mkdir -p native-build
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          for engine in webview geckoview; do
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            apk="native-build/$engine-$abi.apk"
+            cp "android-native/app/build/outputs/apk/$engine/release/app-$engine-$abi-release-unsigned.apk" "$apk"
+            "$tools/aapt2" dump badging "$apk" > "$apk.txt"
+            grep -Fx "minSdkVersion:'34'" "$apk.txt"
+            grep -Fx "native-code: '$abi'" "$apk.txt"
+            grep "versionCode='$CODE' versionName='$VERSION'" "$apk.txt"
+            unzip -Z1 "$apk" > lib-list
+            if [[ "$engine" == geckoview ]]; then
+              grep -Fx "lib/$abi/libxul.so" lib-list
+            else
+              ! grep -q 'libxul.so' lib-list || exit 1
             fi
+            "$tools/zipalign" -c -P 16 4 "$apk"
           done
-          curl -sS --max-time 20 -w 'Raw file status %{http_code} Size %{size_download}\n' "https://rawgit.irin.im/irinsann/irin-app/main/README.md" -o readme
-          exit 1
+          done
+          (cd native-build && sha256sum *.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Irin-Native-Unsigned-${{ steps.app.outputs.version }}
+          path: |
+            native-build/*.apk
+            native-build/SHA256SUMS
+          retention-days: 7
+          if-no-files-found: error
