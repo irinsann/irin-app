@@ -55,7 +55,7 @@ final class Scenery extends Drawable {
  @Override public void setColorFilter(ColorFilter filter){brush.setColorFilter(filter);}
  @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 
- static void dateCard(MainActivity a,LinearLayout host,LocalDate day){
+ static void dateCard(MainActivity a,LinearLayout host,LocalDate day,Runnable todayAction){
   LinearLayout box=a.col();box.setBackground(new Scenery(a));
   box.setPadding(a.dp(20),a.dp(17),a.dp(16),a.dp(18));
   LocalDate today=LocalDate.now(DiaryTime.ZONE);
@@ -69,7 +69,7 @@ final class Scenery extends Drawable {
   copy.addView(a.text("星期"+"一二三四五六日".charAt(day.getDayOfWeek().getValue()-1),16,Color.WHITE,true));
   a.gap(copy,4);
   copy.addView(a.text(now?"今天":"回到今天",13,0xffeef6ef,false));
-  box.setOnClickListener(v->{a.selectedDay=LocalDate.now(DiaryTime.ZONE);a.navigate("home");});
+  box.setOnClickListener(v->todayAction.run());
   host.addView(box,-1,-2);a.gap(host,14);
  }
 }

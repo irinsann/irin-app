@@ -20,10 +20,11 @@ final class Modules {
  String folder=null,driveView="files",driveQuery="",diaryQ="",notesQ="",picsQ="",ledgerQ="";
  boolean diaryTrash=false,notesTrash=false;String ledgerMonth=MainActivity.today().substring(0,7);
  JSONObject ledgerData=new JSONObject();JSONObject pomSettings=new JSONObject(); 
- final ArrayList<String> folderHistory=new ArrayList<>();
+ record FolderState(String id,String view,String query,int y){}
+ final ArrayList<FolderState> folderHistory=new ArrayList<>();
  final OriginalCache originals;
  Modules(MainActivity activity){a=activity;api=a.api;originals=new OriginalCache(new File(a.getCacheDir(),"originals"),activity.prefs().getLong("limit",OriginalCache.LIMIT));}
- void purge(){thumbs.evictAll();a.pool.execute(()->{try{originals.clear();}catch(IOException ignored){}});}
+ void purge(){picturePages.clear();gallery=new JSONArray();folderHistory.clear();thumbs.evictAll();a.pool.execute(()->{try{originals.clear();}catch(IOException ignored){}});}
  void cacheInfo(){
   a.run(originals::used,size->new AlertDialog.Builder(a).setTitle("图片缓存")
    .setMessage(String.format(Locale.CHINA,"已使用 %.2f MB  /  2 GB",size/1000000.0))
@@ -73,7 +74,11 @@ final class Modules {
   int gen=a.epoch;batching=true;pending=null;
   new Runnable(){int i;public void run(){if(gen!=a.epoch||a.isDestroyed())return;int stop=Math.min(target==a.body&&!a.detail?i+10:items.length(),items.length());while(i<stop){JSONObject j=items.optJSONObject(i++);if(j!=null)renderer.accept(j);}if(i<items.length())target.postOnAnimation(this);else{batching=false;Runnable done=pending;pending=null;if(done!=null)done.run();}}}.run();
  }
- void append(String title,Runnable next){int gen=a.epoch;Runnable insert=()->{if(gen!=a.epoch)return;TextView b=a.button(title,false,()->{});b.setOnClickListener(v->{a.body.removeView(b);next.run();});a.body.addView(b,-1,-2);};if(batching)pending=insert;else insert.run();}
+ void append(String title,Runnable next){int gen=a.epoch;Runnable insert=()->{if(gen!=a.epoch)return;TextView b=a.button(title,false,()->{});b.setOnClickListener(v->{a.body.removeView(b);next.run();});a.body.addView(b,-1,-2);
+  if(a.restoreY>0)a.pages.postOnAnimation(()->a.pages.post(()->{
+   if(gen==a.epoch&&a.restoreY>0&&b.getParent()==a.body){a.body.removeView(b);next.run();}
+  }));
+ };if(batching)pending=insert;else insert.run();}
  void menu(String title,String[] actions,java.util.function.IntConsumer click){choose(title,actions,click);}
  void export(String module){a.saveFile("irin-"+module+"-"+MainActivity.today()+".json","application/json","/"+module+"/export?format=json");}
  // Reads exact caller-granted URI into a bounded private temporary file, uploads original bytes, removes temp.
@@ -210,7 +215,11 @@ final class Modules {
   a.actions(a.body,sortNames[sort],()->menu("排序",sortNames,n->{sort=n;refresh();}),fileNames[fileType],()->menu("文件类型",fileNames,n->{fileType=n;refresh();}));
   LinearLayout cap=a.col();cap.setMinimumHeight(a.dp(66));a.body.addView(cap);a.loadGet("/drive/stats",d->{LinearLayout c=a.card(cap);c.setPadding(a.dp(14),a.dp(10),a.dp(14),0);a.line(c,MainActivity.bytes(d.optLong("used"))+"   /   "+MainActivity.bytes(d.optLong("quota"))+"      "+s(d,"files")+" 个文件",13,true);bar(c,d.optLong("used"),d.optLong("quota"));c.setOnClickListener(v->driveStats(d));});drivePage(0);
  }
- boolean driveBack(){if(folder==null)return false;if(!folderHistory.isEmpty()){folder=folderHistory.remove(folderHistory.size()-1);}else folder=null;driveView="files";driveQuery="";refresh();return true;}
+ boolean driveBack(){
+  if(folder==null)return false;
+  FolderState state=folderHistory.isEmpty()?new FolderState(null,"files","",0):folderHistory.remove(folderHistory.size()-1);
+  folder=state.id();driveView=state.view();driveQuery=state.query();a.pulse();refresh();a.restorePosition(state.y());return true;
+ }
  void openGroup(JSONArray rows,JSONObject selected,boolean drive){
   ArrayList<String> urls=new ArrayList<>();int index=0;
   for(int i=0;i<rows.length();i++){
@@ -221,7 +230,7 @@ final class Modules {
   }
   if(!urls.isEmpty())new PhotoViewer(a,urls,index);
  }
-  void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.loadGet(p,r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();h.addView(new FileBadge(a,j),new LinearLayout.LayoutParams(a.dp(46),a.dp(46)));a.hgap(h,12);LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);info.addView(title);a.gap(info,4);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));more.setContentDescription("更多操作");more.setMinWidth(a.dp(48));more.setPadding(0,0,0,0);more.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(folder);folder=s(j,"id");driveView="files";driveQuery="";refresh();}else if(!"trash".equals(driveView)&&FileBadge.photo(j))openGroup(array(r,"items"),j,true);else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
+  void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.loadGet(p,r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();h.addView(new FileBadge(a,j),new LinearLayout.LayoutParams(a.dp(46),a.dp(46)));a.hgap(h,12);LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);info.addView(title);a.gap(info,4);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));more.setContentDescription("更多操作");more.setMinWidth(a.dp(48));more.setPadding(0,0,0,0);more.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(new FolderState(folder,driveView,driveQuery,a.pages.getScrollY()));a.pulse();folder=s(j,"id");driveView="files";driveQuery="";refresh();}else if(!"trash".equals(driveView)&&FileBadge.photo(j))openGroup(array(r,"items"),j,true);else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
  void driveDetail(JSONObject j){String name=s(j,"name"),p="/drive/nodes/"+id(j);boolean isFolder="folder".equals(s(j,"kind"));if("trash".equals(driveView)){choose(name,new String[]{"恢复","彻底删除"},n->{if(n==0)mutate(()->api.post(p+"/restore",obj()));else remove("永久删除 "+name+"？此操作不可撤销。",p+"?permanent=1",null,this::refresh);});return;}
   ArrayList<String> labels=new ArrayList<>(Arrays.asList("重命名","编辑备注与标签",j.optBoolean("starred")?"取消收藏":"收藏","移动","复制","创建分享"));if(!isFolder)labels.add("下载文件");labels.add("移至回收站");
   choose(name,labels.toArray(new String[0]),n->{switch(n){case 0:MainActivity.Form f=a.new Form();EditText v=f.field("名称",name,false);f.show("重命名","保存",()->obj("name",value(v)),b->mutate(()->api.patch(p,b)));break;case 1:MainActivity.Form g=a.new Form();EditText note=g.field("备注",s(j,"note"),true),tags=g.field("标签",join(array(j,"tags")).replace(" · ",","),false);g.show("详细信息","保存",()->obj("note",value(note),"tags",tags(value(tags))),b->mutate(()->api.patch(p,b)));break;case 2:mutate(()->api.patch(p,obj("starred",!j.optBoolean("starred"))));break;case 3:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("移动到 "+label+"？",()->mutate(()->api.patch(p,obj("parent_id",dest)))));break;case 4:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("复制到 "+label+"？",()->mutate(()->api.post(p+"/copy",obj("parent_id",dest)))));break;case 5:newShare(j);break;default:if(!isFolder&&n==6)DriveDownloads.start(a,new DriveDownloads.Job(j));else remove("移至回收站？",p,null,this::refresh);}});
@@ -232,11 +241,23 @@ final class Modules {
  // 图床
  void pics(){a.actions(a.body,"上传图片 / 视频",()->a.pick("irin/media",true,uris->a.stage(uris,null)),picsQ.isEmpty()?"搜索":picsQ,()->search("搜索图床",picsQ,q->{picsQ=q;refresh();}));a.action(a.body,"格式与标签",false,()->fields("筛选图床",picFilter,new String[]{"格式，如 jpg","标签"}));reset(picFilter);picsPage(1);}
  JSONArray gallery=new JSONArray();
+ boolean replayPics;
+ final ArrayList<JSONObject> picturePages=new ArrayList<>();
  void picsPage(int page){
   int generation=a.epoch;
   if(page==1){gallery=new JSONArray();a.action(a.body,"批量复制直链",false,()->copyImages(gallery));}
   a.pages.setOnScrollChangeListener((View.OnScrollChangeListener)null);
+  if(replayPics&&!picturePages.isEmpty()){
+   for(int i=0;i<picturePages.size();i++)renderPictures(picturePages.get(i),i+1,generation);
+   return;
+  }
   a.loadGet("/pics/images?limit=36&page="+page+params(picFilter,"ext","tag")+(picsQ.isEmpty()?"":"&q="+path(picsQ)),r->{
+   if(page==1)picturePages.clear();
+   picturePages.add(r);
+   renderPictures(r,page,generation);
+  });
+ }
+ void renderPictures(JSONObject r,int page,int generation){
    JSONArray rows=array(r,"items");
    if(page==1&&rows.length()==0)a.empty(a.body,"暂无图片");
    int edge=Math.max(a.dp(104),Math.min(a.dp(280),(a.getResources().getDisplayMetrics().widthPixels-a.dp(40))/2));
@@ -251,13 +272,12 @@ final class Modules {
      iv.setContentDescription("查看媒体详情");iv.setOnClickListener(v->picDetail(j));row.addView(iv,new LinearLayout.LayoutParams(0,edge,1));
     }
    }
-   if(rows.length()>0&&r.optBoolean("hasMore")){
+   if(page==picturePages.size()&&rows.length()>0&&r.optBoolean("hasMore")){
     Runnable check=new Runnable(){boolean fetched;public void run(){
      if(!fetched&&generation==a.epoch&&a.pages.getHeight()>0&&a.body.getHeight()-a.pages.getScrollY()<a.pages.getHeight()+a.dp(360)){fetched=true;picsPage(page+1);}
     }};
     a.pages.setOnScrollChangeListener((v,x,y,ox,oy)->check.run());a.pages.postOnAnimation(()->a.pages.post(check));
    }
-  });
  }
  final java.util.concurrent.ExecutorService images=java.util.concurrent.Executors.newFixedThreadPool(3);
  final android.util.LruCache<String,Bitmap> thumbs=new android.util.LruCache<>(24*1024*1024){

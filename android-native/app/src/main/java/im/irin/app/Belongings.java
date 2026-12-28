@@ -110,7 +110,7 @@ final class Belongings {
   String today=DiaryTime.today();
   JSONObject item=find(detail);
   if(item!=null){a.page("物品详情");show(item,today);return;}
-  detail="";a.page("归物");
+  detail="";a.page("归物",false);
   LinearLayout header=a.row();a.body.addView(header);
   a.weight(header,a.text("归物",27,a.ink,true));
   header.addView(a.button("备份与同步",false,this::backup));

@@ -38,22 +38,30 @@ public final class MainActivity extends Activity {
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);}
  @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
- @Override public void onBackPressed(){if(detail){navigate(current);return;}if("drive".equals(current)&&modules.driveBack())return;if(!"home".equals(current)&&api.loggedIn()){navigate("home");return;}super.onBackPressed();}
+ @Override public void onBackPressed(){if(detail){modules.replayPics="pics".equals(current);try{navigate(current);}finally{modules.replayPics=false;}return;}if("drive".equals(current)&&modules.driveBack())return;if(!"home".equals(current)&&api.loggedIn()){navigate("home");return;}super.onBackPressed();}
  Typeface song;
  NoteEditor notebook;
  static final int RADIUS=Design.RADIUS;
  void theme(){song=prefs().getInt("font",0)==0?getResources().getFont(R.font.irin_song):Typeface.DEFAULT;dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;int mode=prefs().getInt("mode",0);if(mode!=0)dark=mode==2;paper=Color.parseColor(dark?"#141716":"#F5F3ED");surface=Color.parseColor(dark?"#202422":"#FFFEFA");ink=Color.parseColor(dark?"#F3F1E9":"#202822");muted=Color.parseColor(dark?"#BBC4BD":"#58645C");border=Color.parseColor(dark?"#3B423E":"#DFE1D8");int tone=prefs().getInt("tone",0);accent=Design.accent(dark,tone);soft=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,dark?.18f:.10f);}
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(Math.max(1,dp(.65f)),border);return b;}
- void enter(View v){Motion.reveal(v,dp(7),.76f);}
  void tap(View v,int c,int radius,boolean stroke){
-  android.animation.StateListAnimator states=new android.animation.StateListAnimator();
-  for(boolean down:new boolean[]{true,false}){
-   float k=down?.98f:1f;
-   var anim=android.animation.ObjectAnimator.ofPropertyValuesHolder(v,android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,k),android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,k));
-   anim.setInterpolator(down?Motion.EXIT:Motion.EASE);anim.setDuration(down?80:210);states.addState(down?new int[]{android.R.attr.state_pressed}:new int[0],anim);
-  }
-  v.setStateListAnimator(states);v.setBackground(new RippleDrawable(ColorStateList.valueOf((accent&0xffffff)|(dark?0x29000000:0x18000000)),bg(c,radius,stroke),null));}
+  int tint=c==accent?(dark?Color.BLACK:Color.WHITE):accent;
+  int ripple=(tint&0xffffff)|(dark?0x55000000:0x40000000);
+  v.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),bg(c,radius,stroke),bg(Color.WHITE,radius,false)));
+ }
+ void pulse(){
+  int level=prefs().getInt("haptic",2);
+  if(level<=0||level>3||!switchButton.isHapticFeedbackEnabled())return;
+  try{
+   if(android.provider.Settings.System.getInt(getContentResolver(),"haptic_feedback_enabled",1)==0)return;
+   Vibrator motor=getSystemService(VibratorManager.class).getDefaultVibrator();
+   if(!motor.hasVibrator())return;
+   int strength=motor.hasAmplitudeControl()?new int[]{0,65,145,235}[level]:VibrationEffect.DEFAULT_AMPLITUDE;
+   motor.vibrate(VibrationEffect.createOneShot(new int[]{0,10,18,28}[level],strength),
+    new VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build());
+  }catch(RuntimeException ignored){/* Feedback is optional on vendor ROMs. */}
+ }
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setBaselineAligned(false);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
  TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(Design.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?680:485,false));t.setLineSpacing(dp(2),1.09f);t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);return t;}
@@ -116,7 +124,7 @@ public final class MainActivity extends Activity {
  }
  FrameLayout switchButton;
  ScrollView pages;
- void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
+ void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
   swipe=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
   swipe.setColorSchemeColors(accent);swipe.setProgressBackgroundColorSchemeColor(surface);
@@ -130,12 +138,6 @@ public final class MainActivity extends Activity {
 
   GradientDrawable topGlass=bg((surface&0xffffff)|0xf6000000,40,false);
   topGlass.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
-  toolbar.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-   if(or>ol&&r-l!=or-ol&&android.animation.ValueAnimator.areAnimatorsEnabled()){
-    v.animate().cancel();v.setAlpha(1f);v.setPivotX(0);v.setScaleX(r-l>or-ol?.94f:1.04f);
-    v.animate().scaleX(1f).setInterpolator(Motion.EASE).setDuration(Motion.FADE).start();
-   }
-  });
   toolbar.setBackground(topGlass);toolbar.setClickable(true);toolbar.setPadding(dp(5),dp(4),dp(5),dp(4));
   FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(-2,dp(56),Gravity.TOP|Gravity.START);
   topParams.setMargins(dp(6),dp(8),dp(6),0);viewport.addView(toolbar,topParams);
@@ -166,17 +168,41 @@ public final class MainActivity extends Activity {
   super.onStart();
   if("localsend".equals(current)&&lan==null&&api.loggedIn())navigate(current);
  }
- void page(String title){
+ String displayed;
+ int listY,restoreY;
+ void restorePosition(int y){
+  restoreY=y;
+  if(y<=0)return;
+  int generation=epoch;
+  ScrollView scroll=pages;
+  scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+   public boolean onPreDraw(){
+    if(epoch==generation&&restoreY>0){
+     if(requests>0)return true;
+     scroll.scrollTo(0,y);
+     if(scroll.getScrollY()<y)return true;
+     restoreY=0;
+    }
+    scroll.getViewTreeObserver().removeOnPreDrawListener(this);
+    return true;
+   }
+  });
+ }
+ void page(String title){page(title,true);}
+ void page(String title,boolean subpage){
+  int oldY=pages.getScrollY();
+  boolean same=current.equals(displayed),wasDetail=detail;
+  restoreY=0;
   closeLan();
   if(feed!=null){diaryState=feed.snapshot();contentFrame.removeView(feed.list);feed=null;}
   pages.setVisibility(View.VISIBLE);
   if(previous!=null){body=previous;previous=null;}
   requests=0;if(swipe.isRefreshing())swipe.setRefreshing(false);
   swipe.setVisibility(View.VISIBLE);epoch++;body.removeAllViews();toolbar.removeAllViews();pages.scrollTo(0,0);
-  boolean home=current.equals("home");detail=!home&&!"share".equals(current)&&!title.equals(TITLES[section()]);
+  boolean home=current.equals("home");detail=subpage&&!home&&!"share".equals(current);
   pages.setOnScrollChangeListener((View.OnScrollChangeListener)null);
   boolean settings="settings".equals(current);
-  detail=detail&&!(settings&&title.equals("设置"));
+
   switchButton.setVisibility(api.loggedIn()?View.VISIBLE:View.GONE);
   if(api.loggedIn()){
    if(detail||"share".equals(current))toolbar.addView(tool(11,"返回",this::onBackPressed));
@@ -186,7 +212,11 @@ public final class MainActivity extends Activity {
   toolbar.setVisibility(hasTop?View.VISIBLE:View.GONE);
   pages.setPadding(0,hasTop?dp(70):0,0,api.loggedIn()?dp(68):0);
   swipe.setEnabled(api.loggedIn()&&!home&&!detail&&!settings);
-  enter(body);Motion.reveal(toolbar,0,.88f);
+  if(same&&!wasDetail&&detail)listY=oldY;
+  if(same&&wasDetail&&!detail&&!"diary".equals(current))restorePosition(listY);
+  if(same&&!detail&&!wasDetail&&"belongings".equals(current))restorePosition(oldY);
+  if(displayed!=null&&api.loggedIn()&&(!same||wasDetail!=detail))pulse();
+  displayed=current;
   body.setFocusableInTouchMode(true);body.requestFocus();
  }
  void switcher(){
@@ -195,30 +225,27 @@ public final class MainActivity extends Activity {
   View handle=new View(this);handle.setBackground(bg(border,4,false));
   LinearLayout.LayoutParams grip=new LinearLayout.LayoutParams(dp(36),dp(4));grip.gravity=Gravity.CENTER_HORIZONTAL;
   grid.addView(handle,grip);gap(grid,16);
-  LinearLayout header=row();grid.addView(header);weight(header,text("切换页面",22,ink,true));
-  TextView close=button("关闭",false,dialog::dismiss);header.addView(close,dp(68),-2);gap(grid,14);
-  int columns=getResources().getConfiguration().screenWidthDp<350&&prefs().getInt("scale",0)==2?1:2;
+  int columns=getResources().getConfiguration().screenWidthDp<265?3:4;
   String[] keys={"home","diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend","settings"};
   for(int i=0;i<keys.length;i+=columns){
    LinearLayout r=row();grid.addView(r);
    for(int k=i;k<Math.min(keys.length,i+columns);k++){
     String key=keys[k],title=k==0?"主页":k==keys.length-1?"设置":TITLES[k-1];
     LinearLayout tile=row();boolean selected=key.equals(current);
-    tile.setSelected(selected);tile.setMinimumHeight(dp(62));
-    tile.setPadding(dp(10),dp(10),dp(6),dp(10));tap(tile,selected?accent:surface,18,!selected);
+    tile.setSelected(selected);tile.setMinimumHeight(dp(50));tile.setGravity(Gravity.CENTER);tile.setContentDescription(title);tile.setTooltipText(title);
+    tap(tile,selected?accent:surface,18,!selected);
     int fg=selected?(dark?paper:Color.WHITE):ink;
     ImageView ic=glyph(k==0?8:k==keys.length-1?14:k-1,selected?fg:accent,24);
     if(key.equals("localsend"))ic.setImageResource(R.drawable.ir_lansend);
     if(key.equals("belongings"))ic.setImageResource(R.drawable.ir_belongings);
-    if(k==0){ic.clearColorFilter();ic.setImageResource(R.mipmap.ic_launcher);}
-    tile.addView(ic);hgap(tile,8);weight(tile,text(title,15,fg,true));tile.setOnClickListener(v->{dialog.dismiss();if(detail||!key.equals(current))navigate(key);});
+    tile.addView(ic);tile.setOnClickListener(v->{dialog.dismiss();if(detail&&key.equals(current))onBackPressed();else if(!key.equals(current))navigate(key);});
     if(k>i)hgap(r,8);weight(r,tile);
    }gap(grid,9);
   }
-  action(grid,"导入文件",false,()->{dialog.dismiss();sharePage();});
-  gap(grid,4);line(grid,"长按左下角标志可使用语音输入",13,false);
+  ImageView add=tool(13,"导入文件",()->{dialog.dismiss();sharePage();});
+  add.setTooltipText("导入文件");tap(add,soft,16,false);grid.addView(add,-1,dp(48));
   ScrollView sc=new ScrollView(this);sc.addView(grid);sc.setVerticalScrollBarEnabled(false);
-  dialog.setContentView(sc);dialog.show();styleSheet(dialog);Motion.reveal(grid,0,.8f);
+  dialog.setContentView(sc);dialog.show();styleSheet(dialog);dialog.getWindow().setLayout(Math.min(dp(304),getResources().getDisplayMetrics().widthPixels-dp(16)),-2);Motion.reveal(grid,0,.8f);
  }
  void styleSheet(Dialog dialog){
   Window w=dialog.getWindow();w.setWindowAnimations(R.style.IrinSheetMotion);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(bg(paper,26,false));
@@ -240,7 +267,7 @@ public final class MainActivity extends Activity {
   Belongings old=belongings;belongings=null;
   if(old!=null)InventoryStore.queue.execute(old.store::close);
  }
- void navigate(String key){if(!api.loggedIn()){loginPage();return;}if("share".equals(key)){sharePage();return;}returningDiary=detail&&current.equals("diary")&&key.equals("diary");current=key;int index=Arrays.asList(KEYS).indexOf(key);page(index<0?(key.equals("settings")?"设置":"主页"):TITLES[index]);if(index<0){if(key.equals("settings"))settings();else home();return;}
+ void navigate(String key){if(!api.loggedIn()){loginPage();return;}if("share".equals(key)){sharePage();return;}returningDiary=detail&&current.equals("diary")&&key.equals("diary");current=key;int index=Arrays.asList(KEYS).indexOf(key);page(index<0?(key.equals("settings")?"设置":"主页"):TITLES[index],false);if(index<0){if(key.equals("settings"))settings();else home();return;}
   if(!"localsend".equals(key))imports.lanFiles=Collections.emptyList();
   if("localsend".equals(key)){
    swipe.setEnabled(false);lan=new LocalSend(this);return;
@@ -259,9 +286,10 @@ public final class MainActivity extends Activity {
  void home(){new Planner(this).show();}
  SharedPreferences prefs(){return getSharedPreferences("irin",0);}
  void option(String title,String key,String[] labels){
-  int value=prefs().getInt(key,0);
+  int value=prefs().getInt(key,key.equals("haptic")?2:0);
   action(body,title+" · "+labels[value],false,()->sheet(title,labels,n->{
    prefs().edit().putInt(key,n).apply();
+   if(key.equals("haptic")){pulse();int y=pages.getScrollY();navigate("settings");restorePosition(y);return;}
    if(key.equals("mode")){recreate();return;}
    theme();build();navigate("settings");
   }));
@@ -272,6 +300,7 @@ public final class MainActivity extends Activity {
   return n>=1000?String.format(Locale.ROOT,"%.1f KB",n/1e3):n+" B";
  }
  void settings(){
+  option("切换页面震动","haptic",new String[]{"关闭","轻","中","强"});
   option("外观","mode",new String[]{"跟随系统","浅色","深色"});
   option("色调","tone",new String[]{"松绿","靛蓝","赤陶","紫藤"});
   option("字体","font",new String[]{"宋体","系统字体"});

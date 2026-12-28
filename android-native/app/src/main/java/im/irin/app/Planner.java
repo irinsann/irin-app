@@ -10,6 +10,9 @@ final class Planner {
  final MainActivity a;
  final Modules m;
  Planner(MainActivity host){a=host;m=a.modules;}
+ final HashMap<LocalDate,TextView> cells=new HashMap<>();
+ LinearLayout dateBox,events;
+ JSONArray rows=new JSONArray();
  void show(){
   LocalDate day=a.selectedDay;
   YearMonth month=YearMonth.from(day);
@@ -18,13 +21,12 @@ final class Planner {
    LinearLayout split=a.row();split.setGravity(Gravity.TOP);a.body.addView(split,-1,-2);
    calendar=a.col();agenda=a.col();a.weight(split,calendar);a.hgap(split,18);a.weight(split,agenda);
   }
-  final LinearLayout events=agenda;
-  Scenery.dateCard(a,calendar,day);
+  dateBox=a.col();calendar.addView(dateBox);
   LinearLayout panel=a.card(calendar),head=a.row();panel.addView(head);
   panel.setPadding(a.dp(9),a.dp(10),a.dp(9),a.dp(12));
-  head.addView(a.button("‹",false,()->select(day.minusMonths(1))),a.dp(44),-2);
+  head.addView(a.button("‹",false,()->select(a.selectedDay.minusMonths(1))),a.dp(44),-2);
   a.weight(head,a.button(day.getYear()+"年 "+day.getMonthValue()+"月",false,()->select(LocalDate.now(DiaryTime.ZONE))));
-  head.addView(a.button("›",false,()->select(day.plusMonths(1))),a.dp(44),-2);
+  head.addView(a.button("›",false,()->select(a.selectedDay.plusMonths(1))),a.dp(44),-2);
   head.getChildAt(0).setContentDescription("上个月");
   head.getChildAt(1).setContentDescription(day.getYear()+"年"+day.getMonthValue()+"月，回到今天");
   head.getChildAt(2).setContentDescription("下个月");
@@ -32,35 +34,55 @@ final class Planner {
   a.gap(panel,8);LinearLayout week=a.row();panel.addView(week);a.gap(panel,6);
   for(String w:new String[]{"一","二","三","四","五","六","日"}){TextView t=a.text(w,13,a.muted,false);t.setGravity(Gravity.CENTER);a.weight(week,t);}
   int start=month.atDay(1).getDayOfWeek().getValue()-1;
-  HashMap<LocalDate,TextView> cells=new HashMap<>();
+  cells.clear();
   for(int n=0;n<start+month.lengthOfMonth();n+=7){
    LinearLayout row=a.row();panel.addView(row);a.gap(panel,2);
    for(int j=0;j<7;j++){
     int i=n+j-start+1;
     if(i<1||i>month.lengthOfMonth()){a.weight(row,new Space(a));continue;}
-    LocalDate date=month.atDay(i);boolean sel=day.equals(date);
-    TextView t=a.text(""+i,15,sel?(a.dark?a.paper:0xffffffff):date.toString().equals(DiaryTime.today())?a.accent:a.ink,sel||date.toString().equals(DiaryTime.today()));
-    t.setGravity(Gravity.CENTER);t.setMinHeight(a.dp(42));t.setSelected(sel);t.setFontFeatureSettings("tnum");
-    a.tap(t,sel?a.accent:date.toString().equals(DiaryTime.today())?a.soft:a.surface,14,false);
-    t.setContentDescription(date.toString());t.setOnClickListener(v->{if(sel)choose(date);else select(date);});
+    LocalDate date=month.atDay(i);
+    TextView t=a.text(""+i,15,a.ink,false);
+    t.setGravity(Gravity.CENTER);t.setMinHeight(a.dp(42));t.setFontFeatureSettings("tnum");
+    t.setContentDescription(date.toString());t.setOnClickListener(v->{if(date.equals(a.selectedDay))choose(date);else select(date);});
     cells.put(date,t);a.weight(row,t);
    }
   }
-  a.actions(events,"添加安排",()->choose(day),"AI 记录",()->smart(false));
-  a.gap(events,8);a.heading(events,DiaryTime.heading(day.toString())+" · 安排");
-  a.loadGet("/countdown/events",r->{
-   JSONArray rows=array(r,"events");int count=0;
-   for(int i=0;i<rows.length();i++){
-    JSONObject j=rows.getJSONObject(i);LocalDate date=LocalDate.parse(str(j,"target_date"));
-    if(str(j,"repeat").equals("yearly"))date=date.withYear(day.getYear());
-    TextView t=cells.get(date);
-    if(t!=null){var dot=a.bg(t.getCurrentTextColor(),3,false);dot.setBounds(0,0,a.dp(4),a.dp(4));t.setCompoundDrawables(null,null,null,dot);t.setPadding(0,a.dp(4),0,0);}
-    if(date.equals(day)){count++;a.listItem(events,str(j,"title"),str(j,"note"),()->edit(j,j,false));}
-   }
-   if(count==0)a.empty(events,"当天暂无安排");
-  });
+  a.actions(agenda,"添加安排",()->choose(a.selectedDay),"AI 记录",()->smart(false));
+  events=a.col();agenda.addView(events);
+  paintDay();
+  a.loadGet("/countdown/events",r->{rows=array(r,"events");paintDay();});
  }
- void select(LocalDate d){a.selectedDay=d;a.navigate("home");}
+ void paintDay(){
+  LocalDate day=a.selectedDay;
+  dateBox.removeAllViews();
+  Scenery.dateCard(a,dateBox,day,()->select(LocalDate.now(DiaryTime.ZONE)));
+  events.removeAllViews();
+  a.gap(events,8);a.heading(events,DiaryTime.heading(day.toString())+" · 安排");
+  String today=DiaryTime.today();
+  cells.forEach((date,t)->{
+   boolean sel=day.equals(date),now=date.toString().equals(today);
+   t.setSelected(sel);t.setTextColor(sel?(a.dark?a.paper:0xffffffff):now?a.accent:a.ink);
+   t.setTypeface(android.graphics.Typeface.create(t.getTypeface(),sel||now?680:485,false));
+   a.tap(t,sel?a.accent:now?a.soft:a.surface,14,false);
+   t.setCompoundDrawables(null,null,null,null);t.setPadding(0,0,0,0);
+  });
+  int count=0;
+  for(int i=0;i<rows.length();i++){
+   JSONObject j=rows.optJSONObject(i);if(j==null)continue;
+   LocalDate date;
+   try{date=LocalDate.parse(str(j,"target_date"));}catch(DateTimeException invalid){continue;}
+   if(str(j,"repeat").equals("yearly"))date=date.withYear(day.getYear());
+   TextView t=cells.get(date);
+   if(t!=null){var dot=a.bg(t.getCurrentTextColor(),3,false);dot.setBounds(0,0,a.dp(4),a.dp(4));t.setCompoundDrawables(null,null,null,dot);t.setPadding(0,a.dp(4),0,0);}
+   if(date.equals(day)){count++;a.listItem(events,str(j,"title"),str(j,"note"),()->edit(j,j,false));}
+  }
+  if(count==0)a.empty(events,"当天暂无安排");
+ }
+ void select(LocalDate d){
+  if(d.equals(a.selectedDay))return;
+  a.selectedDay=d;
+  if(cells.containsKey(d))paintDay();else a.navigate("home");
+ }
  void choose(LocalDate d){a.sheet(DiaryTime.heading(d.toString()),new String[]{"设置截止日","添加日程"},i->edit(null,obj("date",d.toString(),"kind",i==1?"schedule":"deadline"),false));}
  void smartButton(boolean sub){a.action(a.body,"AI 记录",false,()->smart(sub));}
  void smart(boolean sub){
