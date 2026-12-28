@@ -1,3 +1,4 @@
+import {voice} from './api/voice.js';
 import {planDraft} from './ledger/ai.js';
 import diary from './diary/worker.js';
 import ledger from './ledger/worker.js';
@@ -311,6 +312,7 @@ export default {
       const origin=request.headers.get('Origin');
       if ((origin&&origin!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site') return versioned?apiFailure(403):new Response('Forbidden',{status:403});
     }
+    if(url.pathname==='/api/v1/voice') return voice(request,env.AI);
     if(versioned)return nativeAPI(request,auth,(name,forward)=>MODULES[name].worker.fetch(forward,moduleEnv(env,name),ctx),input=>planDraft(moduleEnv(env,'ledger'),input));
     if (url.pathname === '/') return spaShell(request,env);
     if(PWA_ASSETS.has(url.pathname)&&['GET','HEAD'].includes(request.method))return pwaAsset(request,env);

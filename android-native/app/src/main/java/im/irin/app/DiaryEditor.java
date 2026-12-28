@@ -33,6 +33,7 @@ final class DiaryEditor {
   m=modules;a=m.a;old=entry;JSONObject j=old==null?new JSONObject():old;
   form=a.new Form();day=form.field("日期",old==null?DiaryTime.today():str(j,"entry_date"),false);
   body=form.field("正文",str(j,"content"),true);body.setHint("写下此刻…");body.setMinLines(5);
+  a.action(form.content,"语音输入",false,()->a.dictate(body));
   a.actions(form.content,"添加图片或视频",this::pick,"当前位置",this::locate);
   status=a.text("",13,a.accent,false);status.setVisibility(View.GONE);form.content.addView(status);
   attachments=a.col();form.content.addView(attachments);

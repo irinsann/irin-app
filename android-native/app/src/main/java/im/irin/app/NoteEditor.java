@@ -45,6 +45,7 @@ final class NoteEditor {
   content.setLineSpacing(a.dp(5),1.08f);page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   preview=new BrowserPane(a,false);page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
   bar=new HorizontalScrollView(a);bar.setHorizontalScrollBarEnabled(false);tools=a.row();bar.addView(tools);page.addView(bar,-1,-2);
+  tools.addView(a.button("语音",false,()->a.dictate(content)));a.hgap(tools,6);
   photo=a.button("图片",false,this::picture);tools.addView(photo);
   insert("标题","## ","");insert("粗体","**","**");insert("斜体","*","*");insert("引用","> ","");insert("列表","- ","");insert("任务","- [ ] ","");insert("链接","[","](https://)");insert("删除线","~~","~~");insert("代码","\n```\n","\n```\n");insert("表格","\n| 列一 | 列二 |\n| --- | --- |\n|  |  |\n","");
   dialog.setContentView(page);dialog.setCancelable(false);
