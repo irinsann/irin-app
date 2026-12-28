@@ -13,12 +13,24 @@ final class Planner {
  void show(){
   LocalDate day=a.selectedDay;
   YearMonth month=YearMonth.from(day);
-  LinearLayout panel=a.card(a.body),head=a.row();panel.addView(head);
+  LinearLayout calendar=a.body,agenda=a.body;
+  if(a.getResources().getConfiguration().screenWidthDp>=760){
+   LinearLayout split=a.row();split.setGravity(Gravity.TOP);a.body.addView(split,-1,-2);
+   calendar=a.col();agenda=a.col();a.weight(split,calendar);a.hgap(split,18);a.weight(split,agenda);
+  }
+  final LinearLayout events=agenda;
+  Scenery.dateCard(a,calendar,day);
+  LinearLayout panel=a.card(calendar),head=a.row();panel.addView(head);
+  panel.setPadding(a.dp(9),a.dp(10),a.dp(9),a.dp(12));
   head.addView(a.button("‹",false,()->select(day.minusMonths(1))),a.dp(44),-2);
   a.weight(head,a.button(day.getYear()+"年 "+day.getMonthValue()+"月",false,()->select(LocalDate.now(DiaryTime.ZONE))));
   head.addView(a.button("›",false,()->select(day.plusMonths(1))),a.dp(44),-2);
-  LinearLayout week=a.row();panel.addView(week);
-  for(String w:"一二三四五六日".split("")){TextView t=a.text(w,13,a.muted,false);t.setGravity(Gravity.CENTER);a.weight(week,t);}
+  head.getChildAt(0).setContentDescription("上个月");
+  head.getChildAt(1).setContentDescription(day.getYear()+"年"+day.getMonthValue()+"月，回到今天");
+  head.getChildAt(2).setContentDescription("下个月");
+  for(int n=0;n<3;n++)a.tap(head.getChildAt(n),a.surface,15,false);
+  a.gap(panel,8);LinearLayout week=a.row();panel.addView(week);a.gap(panel,6);
+  for(String w:new String[]{"一","二","三","四","五","六","日"}){TextView t=a.text(w,13,a.muted,false);t.setGravity(Gravity.CENTER);a.weight(week,t);}
   int start=month.atDay(1).getDayOfWeek().getValue()-1;
   HashMap<LocalDate,TextView> cells=new HashMap<>();
   for(int n=0;n<start+month.lengthOfMonth();n+=7){
@@ -28,13 +40,14 @@ final class Planner {
     if(i<1||i>month.lengthOfMonth()){a.weight(row,new Space(a));continue;}
     LocalDate date=month.atDay(i);boolean sel=day.equals(date);
     TextView t=a.text(""+i,15,sel?(a.dark?a.paper:0xffffffff):date.toString().equals(DiaryTime.today())?a.accent:a.ink,sel||date.toString().equals(DiaryTime.today()));
-    t.setGravity(Gravity.CENTER);t.setMinHeight(a.dp(42));a.tap(t,sel?a.accent:a.surface,18,false);
-    t.setContentDescription(date.toString());t.setOnClickListener(v->{select(date);choose(date);});
+    t.setGravity(Gravity.CENTER);t.setMinHeight(a.dp(42));t.setSelected(sel);t.setFontFeatureSettings("tnum");
+    a.tap(t,sel?a.accent:date.toString().equals(DiaryTime.today())?a.soft:a.surface,14,false);
+    t.setContentDescription(date.toString());t.setOnClickListener(v->{if(sel)choose(date);else select(date);});
     cells.put(date,t);a.weight(row,t);
    }
   }
-  a.actions(a.body,"添加安排",()->choose(day),"AI 记录",()->smart(false));
-  a.heading(a.body,DiaryTime.heading(day.toString()));
+  a.actions(events,"添加安排",()->choose(day),"AI 记录",()->smart(false));
+  a.gap(events,8);a.heading(events,DiaryTime.heading(day.toString())+" · 安排");
   a.loadGet("/countdown/events",r->{
    JSONArray rows=array(r,"events");int count=0;
    for(int i=0;i<rows.length();i++){
@@ -42,9 +55,9 @@ final class Planner {
     if(str(j,"repeat").equals("yearly"))date=date.withYear(day.getYear());
     TextView t=cells.get(date);
     if(t!=null){var dot=a.bg(t.getCurrentTextColor(),3,false);dot.setBounds(0,0,a.dp(4),a.dp(4));t.setCompoundDrawables(null,null,null,dot);t.setPadding(0,a.dp(4),0,0);}
-    if(date.equals(day)){count++;a.listItem(a.body,str(j,"title"),str(j,"note"),()->edit(j,j,false));}
+    if(date.equals(day)){count++;a.listItem(events,str(j,"title"),str(j,"note"),()->edit(j,j,false));}
    }
-   if(count==0)a.line(a.body,"当天暂无安排",14,false);
+   if(count==0)a.empty(events,"当天暂无安排");
   });
  }
  void select(LocalDate d){a.selectedDay=d;a.navigate("home");}
@@ -52,6 +65,7 @@ final class Planner {
  void smartButton(boolean sub){a.action(a.body,"AI 记录",false,()->smart(sub));}
  void smart(boolean sub){
   MainActivity.Form f=a.new Form();EditText input=f.field("描述要新增或修改的内容","",true);
+  a.action(f.content,"语音输入",false,()->a.dictate(input));
   String module=sub?"subscription":a.current.equals("home")?"calendar":"countdown";
   int epoch=a.epoch;
   f.show("AI 记录","生成草稿",()->{

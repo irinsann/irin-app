@@ -17,6 +17,7 @@ jobs:
   build:
     outputs:
       version: ${{ steps.app.outputs.version }}
+      notes: ${{ steps.notes.outputs.body }}
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -30,6 +31,21 @@ jobs:
           python3 android-native/resolve.py | tee -a "$GITHUB_ENV" > versions
           sed -n 's/^VERSION=/version=/p' versions >> "$GITHUB_OUTPUT"
           cat versions
+      - name: Require release notes for this version
+        id: notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="android-native/changelog/$VERSION.md"
+          if [[ -s "$file" ]]; then
+            grep -q '^[-*] ' "$file" || { echo "Missing changes in $file"; exit 1; }
+            cp "$file" "$RUNNER_TEMP/notes.md"
+          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            printf '## Irin %s · 定期维护更新\n\n- GeckoView 版使用 Mozilla 稳定版 %s 构建。\n- WebView 版沿用系统内核。两个版本均重新构建并校验安装包签名。\n' "$VERSION" "$GECKO" > "$RUNNER_TEMP/notes.md"
+          else
+            echo "Missing $file"; exit 1
+          fi
+          echo "body=$(base64 -w0 "$RUNNER_TEMP/notes.md")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -217,6 +233,7 @@ jobs:
       - name: Publish new versions only
         working-directory: signed
         env:
+          RELEASE_NOTES: ${{ needs.build.outputs.notes }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
@@ -230,4 +247,6 @@ jobs:
             echo "Release already exists. Leaving it unchanged."
             exit 0
           fi
-          gh release create "v$VERSION" "${apks[@]}" SHA256SUMS.txt --target "$GITHUB_SHA" --title "Irin $VERSION · Android" --notes '常用手机选择 `arm64-v8a`，老旧 32 位设备选择 `armeabi-v7a`，模拟器 / x86 平板 / ChromeOS 选择 `x86_64`。系统 WebView 版本正常的设备推荐 `webview`（体积小），低版本 WebView 或渲染异常设备推荐 `geckoview`（自带独立内核）。'
+          printf '%s' "$RELEASE_NOTES" | base64 --decode > release.md
+          test -s release.md
+          gh release create "v$VERSION" "${apks[@]}" SHA256SUMS.txt --target "$GITHUB_SHA" --title "Irin $VERSION · Android" --notes-file release.md

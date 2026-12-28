@@ -38,11 +38,11 @@ final class NoteEditor {
   LinearLayout header=a.row();page.addView(header);a.weight(header,a.button("关闭",false,this::exit));a.hgap(header,6);
   mode=a.button("预览",false,()->toggle(!reading));a.weight(header,mode);a.hgap(header,6);
   save=a.button("保存",true,this::saveNote);a.weight(header,save);a.gap(page,8);
-  title=field("标题",str(j,"title"),21,false);page.addView(title,-1,-2);
+  title=field("标题",str(j,"title"),21,false);title.setTypeface(a.song,android.graphics.Typeface.BOLD);page.addView(title,-1,-2);
   LinearLayout meta=a.row();page.addView(meta);tags=field("标签，用逗号分隔",m.join(array(j,"tags")).replace(" · ",","),14,false);a.weight(meta,tags);
   pin=new CheckBox(a);pin.setText("置顶");pin.setTypeface(a.song);pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);meta.addView(pin);
   content=field("开始写 Markdown…",str(j,"content"),17,true);content.setGravity(Gravity.TOP|Gravity.START);content.setBackground(a.bg(a.surface,18,false));
-  content.setLineSpacing(a.dp(5),1.08f);page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+  content.setLineSpacing(a.dp(5),1.2f);content.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   preview=new BrowserPane(a,false);page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
   bar=new HorizontalScrollView(a);bar.setHorizontalScrollBarEnabled(false);tools=a.row();bar.addView(tools);page.addView(bar,-1,-2);
   tools.addView(a.button("语音",false,()->a.dictate(content)));a.hgap(tools,6);
@@ -54,7 +54,7 @@ final class NoteEditor {
   dialog.show();if(m.notesTrash&&read){mode.setVisibility(View.GONE);save.setVisibility(View.GONE);}toggle(read);Motion.reveal(page,a.dp(46),.56f);
  }
  EditText field(String hint,String text,int size,boolean multiline){
-  EditText e=new EditText(a);e.setSingleLine(!multiline);e.setHorizontallyScrolling(!multiline);e.setHint(hint);e.setText(text);e.setTextSize(size);e.setTextColor(a.ink);e.setHintTextColor(a.muted);e.setTypeface(a.song);e.setBackground(null);
+  EditText e=new EditText(a);e.setSingleLine(!multiline);e.setHorizontallyScrolling(!multiline);e.setHint(hint);e.setText(text);e.setTextSize(Design.size(size,a.prefs().getInt("scale",0)));e.setTextColor(a.ink);e.setHintTextColor(a.muted);e.setTypeface(a.song);e.setBackground(null);
   e.setHorizontalScrollBarEnabled(false);e.setVerticalScrollBarEnabled(false);e.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));return e;
  }
  void insert(String name,String before,String after){

@@ -129,7 +129,7 @@ final class VoiceInput {
  void result(String text){
   recording=false;panel.removeAllViews();a.heading(panel,"识别结果");
   EditText out=new EditText(a);out.setTextColor(a.ink);out.setTypeface(a.song);
-  out.setMinLines(3);out.setMaxLines(7);out.setText(text);out.setSelection(text.length());
+  out.setBackground(a.bg(a.surface,16,true));out.setPadding(a.dp(14),a.dp(14),a.dp(14),a.dp(14));out.setLineSpacing(a.dp(4),1.12f);out.setMinLines(3);out.setMaxLines(7);out.setText(text);out.setSelection(text.length());
   panel.addView(out,-1,-2);a.gap(panel,10);
   if(target!=null)a.action(panel,"插入文字",true,()->{
    if(!target.isAttachedToWindow()||!before.equals(target.getText().toString())){
