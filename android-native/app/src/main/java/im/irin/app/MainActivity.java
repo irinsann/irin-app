@@ -20,8 +20,8 @@ import java.io.*;
 import java.text.SimpleDateFormat;
 
 public final class MainActivity extends Activity {
- static final String[] KEYS={"diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings"};
- static final String[] TITLES={"日迹","记账本","番茄钟","倒数日","记事本","云盘","图床","订阅管理","归物"};
+ static final String[] KEYS={"diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend"};
+ static final String[] TITLES={"日迹","记账本","番茄钟","倒数日","记事本","云盘","图床","订阅管理","归物","LocalSend"};
  static final int[] icons={R.drawable.ir_0,R.drawable.ir_1,R.drawable.ir_2,R.drawable.ir_3,R.drawable.ir_4,R.drawable.ir_5,R.drawable.ir_6,R.drawable.ir_7,R.drawable.ir_8,R.drawable.ir_9,R.drawable.ir_10,R.drawable.ir_11,R.drawable.ir_12,R.drawable.ir_13,R.drawable.ir_14,R.drawable.ir_15};
  Api api;Inbox inbox;Modules modules;LinearLayout root,body,toolbar;TextView status;
  final ExecutorService pool=Executors.newFixedThreadPool(3); final Handler handler=new Handler(Looper.getMainLooper());
@@ -160,7 +160,14 @@ public final class MainActivity extends Activity {
   FrameLayout.LayoutParams anchor=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.LEFT);
   anchor.setMargins(dp(6),0,0,dp(14));viewport.addView(switchButton,anchor);
   setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(16)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(16)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
+ LocalSend lan;
+ void closeLan(){if(lan!=null){lan.close();lan=null;}}
+ @Override protected void onStart(){
+  super.onStart();
+  if("localsend".equals(current)&&lan==null&&api.loggedIn())navigate(current);
+ }
  void page(String title){
+  closeLan();
   if(feed!=null){diaryState=feed.snapshot();contentFrame.removeView(feed.list);feed=null;}
   pages.setVisibility(View.VISIBLE);
   if(previous!=null){body=previous;previous=null;}
@@ -191,7 +198,7 @@ public final class MainActivity extends Activity {
   LinearLayout header=row();grid.addView(header);weight(header,text("切换页面",22,ink,true));
   TextView close=button("关闭",false,dialog::dismiss);header.addView(close,dp(68),-2);gap(grid,14);
   int columns=getResources().getConfiguration().screenWidthDp<350&&prefs().getInt("scale",0)==2?1:2;
-  String[] keys={"home","diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","settings"};
+  String[] keys={"home","diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend","settings"};
   for(int i=0;i<keys.length;i+=columns){
    LinearLayout r=row();grid.addView(r);
    for(int k=i;k<Math.min(keys.length,i+columns);k++){
@@ -201,6 +208,7 @@ public final class MainActivity extends Activity {
     tile.setPadding(dp(10),dp(10),dp(6),dp(10));tap(tile,selected?accent:surface,18,!selected);
     int fg=selected?(dark?paper:Color.WHITE):ink;
     ImageView ic=glyph(k==0?8:k==keys.length-1?14:k-1,selected?fg:accent,24);
+    if(key.equals("localsend"))ic.setImageResource(R.drawable.ir_lansend);
     if(key.equals("belongings"))ic.setImageResource(R.drawable.ir_belongings);
     if(k==0){ic.clearColorFilter();ic.setImageResource(R.mipmap.ic_launcher);}
     tile.addView(ic);hgap(tile,8);weight(tile,text(title,15,fg,true));tile.setOnClickListener(v->{dialog.dismiss();if(detail||!key.equals(current))navigate(key);});
@@ -232,6 +240,9 @@ public final class MainActivity extends Activity {
   if(old!=null)InventoryStore.queue.execute(old.store::close);
  }
  void navigate(String key){if(!api.loggedIn()){loginPage();return;}if("share".equals(key)){sharePage();return;}returningDiary=detail&&current.equals("diary")&&key.equals("diary");current=key;int index=Arrays.asList(KEYS).indexOf(key);page(index<0?(key.equals("settings")?"设置":"主页"):TITLES[index]);if(index<0){if(key.equals("settings"))settings();else home();return;}
+  if("localsend".equals(key)){
+   swipe.setEnabled(false);lan=new LocalSend(this);return;
+  }
   if("belongings".equals(key)){
    try{
     if(belongings==null||belongings.store.session!=api.token)belongings=new Belongings(this);
@@ -340,8 +351,8 @@ public final class MainActivity extends Activity {
    }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
   },()->loginStarting=false);
  }
- @Override protected void onStop(){if(voice!=null&&voice.recording)voice.cancel();if(modules.playing!=null)modules.playing.pause();super.onStop();}
- @Override protected void onDestroy(){releaseInventory();if(voice!=null)voice.cancel();if(modules.playing!=null)modules.playing.release();if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
+ @Override protected void onStop(){closeLan();if(voice!=null&&voice.recording)voice.cancel();if(modules.playing!=null)modules.playing.pause();super.onStop();}
+ @Override protected void onDestroy(){closeLan();releaseInventory();if(voice!=null)voice.cancel();if(modules.playing!=null)modules.playing.release();if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
  void handle(Intent intent){if(intent==null)return;String action=intent.getAction();
   if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> all=new ArrayList<>();if(Intent.ACTION_SEND_MULTIPLE.equals(action)){ArrayList<Uri> many=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);if(many!=null)all.addAll(many);}else{Uri one=intent.getParcelableExtra(Intent.EXTRA_STREAM);if(one!=null)all.add(one);}ClipData clip=intent.getClipData();if(clip!=null)for(int j=0;j<clip.getItemCount();j++){Uri uri=clip.getItemAt(j).getUri();if(uri!=null&&!all.contains(uri))all.add(uri);}String t=intent.getStringExtra(Intent.EXTRA_TEXT);setIntent(new Intent(this,MainActivity.class));stage(all,t);}
  }
