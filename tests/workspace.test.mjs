@@ -38,3 +38,14 @@ test('workspace, deep links, fragments and offline revision agree',async()=>{
     assert.equal((await get('/'+name+'/fragment?v=old')).status,409);
   }
 });
+test('home and subscriptions share one desktop rail with a single active link',async()=>{
+  const rails=[];
+  for(const path of ['/','/subscriptions']){
+    const html=await (await get(path)).text();
+    const rail=html.match(/<nav class="ir-rail"[^>]*>(.*?)<\/nav>/s)[1];
+    assert.equal(rail.match(/aria-current="page"/g).length,1);
+    assert.ok(rail.includes('href="'+path+'" aria-current="page"'));
+    rails.push(rail.replace('aria-current="page"',''));
+  }
+  assert.equal(rails[0],rails[1]);
+});

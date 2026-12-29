@@ -191,7 +191,7 @@ p {
   margin: 0;
 }
 
-svg {
+svg:where(:not(.ir-rail *, #irin-more *, #irin-app-sheet *, .irin-mainactions *, .ir-desk *)) {
   width: 1em;
   height: 1em;
   fill: none;

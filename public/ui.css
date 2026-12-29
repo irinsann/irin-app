@@ -1017,12 +1017,14 @@ body[data-module]>#irin-more{position:fixed;top:var(--ir-top);left:max(14px,env(
 body[data-module]>.irin-mainactions{position:relative;margin-left:auto;justify-content:flex-end;min-height:var(--irin-bar-height);padding-right:16px;flex:none;gap:8px;max-width:calc(100% - 66px)}
 .ir-rail{display:none}
 @media(min-width:1120px){
-  html body[data-module]:not([data-module=home]){padding-left:78px;--irin-bar-height:0px!important}
-  body[data-module]:not([data-module=home]) .ir-rail{position:fixed;z-index:34;inset:0 auto 0 0;width:78px;background:var(--irin-surface);border-right:1px solid var(--irin-line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:70px 0;overflow:auto;scrollbar-width:none}
-  .ir-rail a{display:grid;place-items:center;align-content:center;gap:4px;text-decoration:none;color:var(--irin-muted);font:600 12px var(--irin-font);min-height:clamp(50px,7.3vh,68px);width:62px;border-radius:14px}
-  .ir-rail a:is(:hover,[aria-current]){background:var(--ui-selected);color:var(--irin-accent)}
-  body[data-module]:not([data-module=home])>#irin-more{left:18px}
-  body[data-module]:not([data-module=home])>.irin-mainactions{position:fixed;z-index:35;bottom:14px;left:18px;padding:0}
+  html body[data-module]{padding-left:78px;--irin-bar-height:0px!important}
+  body[data-module] .ir-rail{position:fixed;z-index:34;inset:0 auto 0 0;width:78px;background:var(--irin-surface);border-right:1px solid var(--irin-line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:70px 0;overflow:auto;scrollbar-width:none}
+  body[data-module]>.ir-rail a{display:grid;place-items:center;align-content:center;gap:4px;text-decoration:none;color:var(--irin-muted);font:600 12px/1.35 var(--irin-font);letter-spacing:normal;min-height:clamp(50px,7.3vh,68px);width:62px;border-radius:14px}
+  body[data-module]>.ir-rail a:is(:hover,[aria-current]){background:var(--ui-selected);color:var(--irin-accent)}
+  body[data-module]>#irin-more{left:18px}
+  body[data-module]>.irin-mainactions{position:fixed;z-index:35;bottom:14px;left:18px;padding:0}
+  body[data-module]>.ir-rail a>svg{display:block;width:22px;height:22px;stroke-width:1.7;fill:none;stroke:currentColor}
+  body[data-module]>.ir-rail a>span{font:inherit;letter-spacing:inherit;white-space:nowrap}
   .ir-rail:before,.ir-rail:after{content:"";position:fixed;left:0;width:76px;height:64px;background:var(--irin-surface)}
   .ir-rail:before{top:0}.ir-rail:after{bottom:0}
 }
