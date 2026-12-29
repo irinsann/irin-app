@@ -60,34 +60,7 @@
 
     <!-- 主界面 -->
     <div id="view-main" class="app hidden">
-      <header class="topbar">
-        <div class="topbar-in">
-          <div class="logo-lockup">
-            <span class="logo" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg>
-            </span>
-            <div class="logo-text">
-              <strong>会员订阅台账</strong>
-              <span id="today-label" class="logo-sub"></span>
-            </div>
-          </div>
-          <div class="topbar-actions">
-            <a class="btn btn-quiet" id="export-btn" href="/subscriptions/api/export?format=csv">
-              <svg class="btn-icon" aria-hidden="true"><use href="#i-download" /></svg>
-              <span class="btn-text">导出 CSV</span>
-            </a>
-            <button class="btn btn-quiet" id="logout-btn" type="button" title="退出登录">
-              <svg class="btn-icon" aria-hidden="true"><use href="#i-logout" /></svg>
-              <span class="btn-text">退出</span>
-            </button>
-            <button class="btn btn-primary" id="add-member-btn" type="button">
-              <svg class="btn-icon" aria-hidden="true"><use href="#i-plus" /></svg>
-              <span>新增会员</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
+      <span id="today-label" hidden></span>
       <main class="page">
         <section class="overview" id="overview"></section>
 
@@ -119,6 +92,20 @@
         <div class="list-head">
           <h2 id="list-title">全部会员</h2>
           <span id="list-meta" class="list-meta"></span>
+          <div class="topbar-actions">
+            <a class="btn btn-quiet" id="export-btn" aria-label="导出 CSV" href="/subscriptions/api/export?format=csv">
+              <svg class="btn-icon" aria-hidden="true"><use href="#i-download" /></svg>
+              <span class="btn-text">导出 CSV</span>
+            </a>
+            <button class="btn btn-quiet" id="logout-btn" type="button" title="退出登录">
+              <svg class="btn-icon" aria-hidden="true"><use href="#i-logout" /></svg>
+              <span class="btn-text">退出</span>
+            </button>
+            <button class="btn btn-primary" id="add-member-btn" type="button">
+              <svg class="btn-icon" aria-hidden="true"><use href="#i-plus" /></svg>
+              <span>新增会员</span>
+            </button>
+          </div>
         </div>
 
         <section id="member-list" class="member-list"></section>

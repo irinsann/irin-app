@@ -49,3 +49,12 @@ test('home and subscriptions share one desktop rail with a single active link',a
   }
   assert.equal(rails[0],rails[1]);
 });
+test('subscription actions stay in the list header, outside the overview',async()=>{
+  const html=await (await get('/subscriptions/fragment')).text();
+  assert.doesNotMatch(html,/class="topbar"/);
+  const header=html.slice(html.indexOf('class="list-head"'),html.indexOf('id="member-list"'));
+  for(const id of ['add-member-btn','export-btn']){
+    assert.ok(header.includes('id="'+id+'"'));
+    assert.equal(html.split('id="'+id+'"').length,2);
+  }
+});

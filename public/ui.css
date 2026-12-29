@@ -1017,7 +1017,7 @@ body[data-module]>#irin-more{position:fixed;top:var(--ir-top);left:max(14px,env(
 body[data-module]>.irin-mainactions{position:relative;margin-left:auto;justify-content:flex-end;min-height:var(--irin-bar-height);padding-right:16px;flex:none;gap:8px;max-width:calc(100% - 66px)}
 .ir-rail{display:none}
 @media(min-width:1120px){
-  html body[data-module]{padding-left:78px;--irin-bar-height:0px!important}
+  html:root body[data-module]{padding-left:78px;--irin-bar-height:0px!important}
   body[data-module] .ir-rail{position:fixed;z-index:34;inset:0 auto 0 0;width:78px;background:var(--irin-surface);border-right:1px solid var(--irin-line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:70px 0;overflow:auto;scrollbar-width:none}
   body[data-module]>.ir-rail a{display:grid;place-items:center;align-content:center;gap:4px;text-decoration:none;color:var(--irin-muted);font:600 12px/1.35 var(--irin-font);letter-spacing:normal;min-height:clamp(50px,7.3vh,68px);width:62px;border-radius:14px}
   body[data-module]>.ir-rail a:is(:hover,[aria-current]){background:var(--ui-selected);color:var(--irin-accent)}
@@ -1147,4 +1147,43 @@ body[data-module=subscriptions] .avatar{border-radius:50%}
 @media(max-width:820px){
  body[data-module] :is(.day-entries,.cd-card,.member-card,.stat-card,.ai-card){border-radius:15px}
  body[data-module] .irin-mainactions:has(>#clientGuideBtn,>#btn-mobile-drawer,>#sync-label) #irin-theme{display:none}
+}
+
+/* Keep membership actions in the list flow, clear of the cost overview. */
+body[data-module=subscriptions] .page{
+  max-width:1240px;padding-block:14px calc(18px + env(safe-area-inset-bottom,0px))
+}
+body[data-module=subscriptions] .overview{gap:12px;margin-bottom:12px}
+body[data-module=subscriptions] .hero-card{padding:14px 18px}
+body[data-module=subscriptions] .hero-note{margin:6px 0 8px}
+body[data-module=subscriptions] .hero-fx{padding:5px 9px;min-height:34px}
+body[data-module=subscriptions] .status-panel{padding:12px 5px 5px}
+body[data-module=subscriptions] .status-head{padding-bottom:4px}
+body[data-module=subscriptions] .status-panel .stat{padding:6px 10px}
+body[data-module=subscriptions] .status-panel .stat-value{font-size:23px;line-height:1.15}
+body[data-module=subscriptions] .toolbar{margin-bottom:8px}
+body[data-module=subscriptions] .list-head{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px}
+body[data-module=subscriptions] .list-head .topbar-actions{margin-left:auto;display:flex;align-items:center;gap:6px}
+body[data-module=subscriptions] .list-head .btn{min-height:40px;padding-block:6px}
+body[data-module=subscriptions] .list-head .btn-icon{width:18px;height:18px;flex:none}
+body[data-module=subscriptions] .member-list{gap:8px 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))}
+body[data-module=subscriptions] .member-list .empty{grid-column:1/-1}
+body[data-module=subscriptions] .member-card{min-width:0;padding:10px 12px;gap:10px;border-radius:14px}
+body[data-module=subscriptions] .card-right{min-width:0;gap:2px}
+body[data-module=subscriptions] .day-stamp{width:55px;height:54px}
+body[data-module=subscriptions] .day-stamp-num{font-size:24px}
+body[data-module=subscriptions] .card-meta{gap:3px 7px}
+@media(min-width:721px){
+ body[data-module=subscriptions] .member-card{grid-template-columns:auto minmax(0,1fr) fit-content(36%)}
+ body[data-module=subscriptions] .card-price,body[data-module=subscriptions] .cost-pill{white-space:normal;overflow-wrap:anywhere}
+ body[data-module=subscriptions] .card-price{font-size:18px}
+}
+@media(max-width:720px){
+ body[data-module=subscriptions] .page{padding-top:4px}
+ body[data-module=subscriptions] .overview{gap:8px}
+ body[data-module=subscriptions] .hero-card{padding:12px}
+ body[data-module=subscriptions] .member-card{gap:6px 10px}
+ body[data-module=subscriptions] .card-cost{flex-flow:row wrap;gap:3px 8px}
+ body[data-module=subscriptions] #export-btn{width:40px;padding:0}
+ body[data-module=subscriptions] .list-head h2{font-size:16px}
 }

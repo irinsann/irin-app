@@ -11,7 +11,7 @@ import {
   isValidDate,
   monthlyCost,
   dailyCost,
-} from './lib/dates.js?v=grove20';
+} from './lib/dates.js?v=grove21';
 
 export function mount(ctx){
 const {document,window,history,location,matchMedia}=ctx;
@@ -522,7 +522,7 @@ function renderList() {
         <div class="empty-desc">${
           isFiltered
             ? '换个关键词，或者把状态筛选切回「全部」。'
-            : '点右上角「新增会员」，填上名称和第一条价格记录，到期日会自动算出来。'
+            : '点「新增会员」，填上名称和第一条价格记录，到期日会自动算出来。'
         }</div>
         <div class="empty-actions">
           ${

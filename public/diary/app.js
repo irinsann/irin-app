@@ -1,6 +1,6 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 // Frontend SPA for 日迹 (Riji) personal diary
-import { escapeHtml, renderMarkdown } from "./markdown.js?v=grove20";
+import { escapeHtml, renderMarkdown } from "./markdown.js?v=grove21";
 
 export function mount(ctx){
 const {document,window,history,location,matchMedia}=ctx;
