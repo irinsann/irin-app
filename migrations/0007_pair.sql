@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS irin_pair (
+ owner TEXT PRIMARY KEY, code TEXT NOT NULL, secret TEXT NOT NULL,
+ offer TEXT NOT NULL, answer TEXT, expires INTEGER NOT NULL
+);

@@ -3,9 +3,10 @@
   try {
     theme=localStorage.getItem('irin_theme');
     if(theme!=='light'&&theme!=='dark')theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+
   }catch{theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
   document.documentElement.dataset.theme=theme;
-  const updateThemeColor=()=>document.getElementById('irin-theme-color')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#141815':'#f5f4ef');
+  const updateThemeColor=()=>document.getElementById('irin-theme-color')?.setAttribute('content',document.documentElement.dataset.theme==='dark'?'#121c27':'#f2f5f7');
   updateThemeColor();
   const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   document.documentElement.dataset.displayMode=standalone()?'standalone':'browser';
@@ -43,22 +44,22 @@
       let registration=await navigator.serviceWorker.getRegistration('/');
       if(!registration||new URL(registration.scope).pathname!=='/'||!registration.active){
         registration=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
-      }else if(navigator.onLine&&due('irin-sw-update-paper17',300000)){registration.update().catch(()=>{});}
+      }else if(navigator.onLine&&due('irin-sw-update-mist18',300000)){registration.update().catch(()=>{});}
       await activateRoot(registration);
       // Only remove the old Irin module registrations, once the new root
       // worker has activated. Other origins/registrations are unaffected.
-      if(due('irin-sw-cleanup-paper17',300000)){
+      if(due('irin-sw-cleanup-mist18',300000)){
         const older=(await navigator.serviceWorker.getRegistrations()).filter(r=>['/notes','/pomodoro'].includes(new URL(r.scope).pathname.replace(/\/$/,'')));
         await Promise.allSettled(older.map(r=>r.unregister()));
       }
       document.documentElement.dataset.pwaState='ready';
-      const release='paper17',cacheName='irin-pwa-shell-20261227-paper17';
+      const release='mist18',cacheName='irin-pwa-shell-20261229-mist18';
       const offlineReady=async()=>{try{const cache=await caches.open(cacheName);const keys=['/','/notes','/pomodoro','/countdown','/pwa/offline.html','/router.js?v='+release,'/shared.js?v='+release,'/shared.css?v='+release,'/ui.css?v='+release,...['notes','pomodoro','countdown'].flatMap(m=>['fragment','app.js','styles.css'].map(p=>'/'+m+'/'+p+'?v='+release)),...['notes/markdown.js','notes/storage.js','pomodoro/timer-core.js','pomodoro/tick.js','countdown/dates.js'].map(p=>'/'+p+'?v='+release)];const hits=await Promise.all(keys.map(k=>cache.match(k)));document.documentElement.dataset.pwaOffline=hits.every(Boolean)?'available':'pending';}catch{document.documentElement.dataset.pwaOffline='unavailable';}};
       let fills=0;
       const fill=async(force=false)=>{
         await offlineReady();
         if(document.documentElement.dataset.pwaOffline==='available'||!navigator.onLine||navigator.connection?.saveData)return;
-        if(!force&&!due('irin-sw-cache-paper17',300000))return;
+        if(!force&&!due('irin-sw-cache-mist18',300000))return;
         if(fills>=4)return;fills++;
         const worker=registration.active||navigator.serviceWorker.controller;
         worker?.postMessage({type:'IRIN_ENSURE_CACHE',release});
@@ -76,6 +77,15 @@
     }catch(error){document.documentElement.dataset.pwaState='unavailable';document.documentElement.dataset.pwaError=String(error?.name||'Error')+': '+String(error?.message||'').slice(0,250);console.warn('Irin PWA registration:',error?.name,error?.message);return null;}
   })();
   document.addEventListener('DOMContentLoaded',()=>{
+    const calendar=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+    function refreshDate(){
+      const now=new Date();
+      document.querySelectorAll('.mist-date').forEach(el=>{el.textContent=calendar.format(now);});
+    }
+    refreshDate();
+    new MutationObserver(refreshDate).observe(document.body,{attributes:true,attributeFilter:['data-module']});
+    document.addEventListener('visibilitychange',refreshDate);
+    setInterval(refreshDate,60000);
     const button=document.getElementById('irin-theme');
     if(button){
       const update=()=>{button.textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾';updateThemeColor();};
@@ -97,7 +107,7 @@
     });
     document.addEventListener('click',event=>{
       const logout=event.target.closest?.('a[href="/cdn-cgi/access/logout"]');
-      if(logout){navigator.serviceWorker?.controller?.postMessage({type:'IRIN_LOGOUT'});try{for(const key of ['irin-sw-update-paper17','irin-sw-cleanup-paper17','irin-sw-cache-paper17'])sessionStorage.removeItem(key)}catch{}return;}
+      if(logout){navigator.serviceWorker?.controller?.postMessage({type:'IRIN_LOGOUT'});try{for(const key of ['irin-sw-update-mist18','irin-sw-cleanup-mist18','irin-sw-cache-mist18'])sessionStorage.removeItem(key)}catch{}return;}
 
     });
     window.addEventListener('pageshow',()=>document.querySelectorAll('.irin-pending').forEach(el=>el.classList.remove('irin-pending')));
@@ -139,7 +149,6 @@
     viewport();
   });
 })();
-
 (()=>{
   const byId=id=>document.getElementById('ir-'+id);
   const settings=byId('settings');
