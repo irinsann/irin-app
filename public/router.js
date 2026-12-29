@@ -1,9 +1,9 @@
 // Irin's same-document router. Module DOM and JS state stay in memory for
 // this tab only; API data is never added to the service worker cache.
-const REV='mist18';
+const REV='grove19';
 const titles={home:'主页',diary:'日迹',ledger:'记账本',pomodoro:'番茄钟',countdown:'倒数日',notes:'记事本',drive:'云盘',pics:'图床',subscriptions:'订阅管理'};
 const primary=new Set(['home','diary','ledger','pomodoro']);
-const navSelector='a.irin-dock-item,a.irin-sheet-link,.irin-mainnav a,a.irin-brand,a.irin-launch-item';
+const navSelector='a.irin-dock-item,a.irin-sheet-link,.ir-rail a,a.irin-brand,a.irin-launch-item';
 const initial=document.querySelector('.irin-route-view');
 const template=document.getElementById('irin-home-template');
 const records=new Map(),preparing=new Map();
@@ -200,7 +200,7 @@ async function mount(record){
 function navigation(name){
   for(const a of document.querySelectorAll(navSelector)){
     const selected=routeName(new URL(a.href,pageLocation.href).pathname)===name;
-    if(a.matches('.irin-mainnav a,.irin-dock-item,.irin-sheet-link'))selected?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+    if(a.matches('.ir-rail a,.irin-dock-item,.irin-sheet-link'))selected?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
     a.classList.remove('irin-pending');
   }
   const more=document.getElementById('irin-more');

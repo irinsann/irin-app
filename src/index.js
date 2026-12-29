@@ -1,4 +1,3 @@
-import {pair} from './api/pair.js';
 import {belongings} from './api/belongings.js';
 import {voice} from './api/voice.js';
 import {planDraft} from './ledger/ai.js';
@@ -95,20 +94,21 @@ function navigation(active = '') {
   const links = [{key:'home',title:'首页',href:'/'},...Object.entries(MODULES).map(([key,m])=>({key,title:m.title,href:'/'+key}))];
   const current=active||'home',overflow=links;
   return `<span hidden inert><span class="irin-brandname"></span><span class="irin-mobile-title"></span></span>
+  <nav class="ir-rail" aria-label="应用导航">${links.map(l=>`<a href="${l.href}" ${current===l.key?'aria-current="page"':''}>${navIcon(l.key)}<span>${l.title}</span></a>`).join('')}</nav>
   <div class="irin-mainactions"><button type="button" id="irin-theme" aria-label="切换明暗主题"></button></div>
-  <button id="irin-more" type="button" aria-label="切换应用" aria-haspopup="dialog" aria-controls="irin-app-sheet" aria-expanded="false">ir</button>
-  <dialog class="irin-app-sheet" id="irin-app-sheet" aria-labelledby="irin-sheet-title"><div class="irin-sheet-grip" aria-hidden="true"></div><header class="irin-sheet-head"><h2 id="irin-sheet-title">更多应用</h2><button class="irin-action" type="button" id="irin-sheet-close" aria-label="关闭">×</button></header><div class="irin-sheet-list">${overflow.map(l=>`<a href="${l.href}" class="irin-sheet-link" ${current===l.key?'aria-current="page"':''}><span class="irin-sheet-icon">${navIcon(l.key)}</span><span>${l.title}</span><span aria-hidden="true" class="irin-sheet-chevron">›</span></a>`).join('')}<button class="irin-sheet-link" id="ir-settings" aria-expanded="false">⚙　设置</button></div>
+  <button id="irin-more" type="button" aria-label="切换应用" aria-haspopup="dialog" aria-controls="irin-app-sheet" aria-expanded="false">${brandLogo()}</button>
+  <dialog class="irin-app-sheet" id="irin-app-sheet" aria-labelledby="irin-sheet-title"><div class="irin-sheet-grip" aria-hidden="true"></div><header class="irin-sheet-head"><h2 id="irin-sheet-title">切换应用</h2><button class="irin-action" type="button" id="irin-sheet-close" aria-label="关闭">×</button></header><div class="irin-sheet-list">${overflow.map(l=>`<a href="${l.href}" class="irin-sheet-link" ${current===l.key?'aria-current="page"':''}><span class="irin-sheet-icon">${navIcon(l.key)}</span><span>${l.title}</span><span aria-hidden="true" class="irin-sheet-chevron">›</span></a>`).join('')}<button class="irin-sheet-link" id="ir-settings" aria-controls="ir-options" aria-expanded="false">外观设置</button></div>
   <div id="ir-options" hidden><label>外观<select id="ir-mode"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
   <label>主题色<select id="ir-tone"><option>松绿</option><option>靛蓝</option><option>赤陶</option><option>紫藤</option></select></label>
-  <label>字号<select id="ir-size"><option>标准</option><option>大</option><option>特大</option></select></label></div><a class="irin-sheet-link" href="/localsend"><span class="irin-sheet-icon">⇄</span>局域网互传</a><button type="button" class="irin-sheet-link irin-install" id="irin-install" hidden><span class="irin-sheet-icon" aria-hidden="true">${navIcon('install')}</span><span>安装 Irin</span></button><a class="irin-sheet-exit" href="/cdn-cgi/access/logout">${navIcon('exit')}<span>退出登录</span></a></dialog>`;
+  <label>字号<select id="ir-size"><option>标准</option><option>大</option><option>特大</option></select></label></div><button type="button" class="irin-sheet-link irin-install" id="irin-install" hidden><span class="irin-sheet-icon" aria-hidden="true">${navIcon('install')}</span><span>安装 Irin</span></button><a class="irin-sheet-exit" href="/cdn-cgi/access/logout">${navIcon('exit')}<span>退出登录</span></a></dialog>`;
 }
 const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/favicon.svg','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 const THEME_INIT = '<script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script>';
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#f2f5f7"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.irin.im" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=mist18"><link rel="stylesheet" href="/ui.css?v=mist18"><script defer src="/shared.js?v=mist18"></script><style>html:root body[data-module]{--ir-top:calc(8px + env(safe-area-inset-top,0px));--irin-bar-height:calc(var(--ir-top) + 48px)!important;--irin-dock-space:env(safe-area-inset-bottom,0px)!important}html body[data-module]>#irin-more{position:fixed!important;top:var(--ir-top)!important;bottom:auto!important;left:calc(12px + env(safe-area-inset-left,0px))!important;right:auto!important;transform:none!important;display:grid!important;place-items:center;width:42px!important;height:42px!important;margin:0!important;padding:0!important;border:0;border-radius:14px;background:var(--irin-accent);color:var(--irin-accent-fg);font:bold 23px Georgia,serif;z-index:90;cursor:pointer}body[data-module]>.irin-mainactions{position:fixed;top:var(--ir-top);right:calc(12px + env(safe-area-inset-right,0px));z-index:89;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 80px)}body[data-module]>.irin-mainactions>#irin-theme{display:none!important}body[data-module]:not([data-module=home])>.irin-mainactions{position:relative;top:auto;right:auto;margin-left:auto;padding-right:14px;min-height:var(--irin-bar-height);flex:none}body[data-module=home]>.irin-mainactions{display:flex}body[data-module=home]>.irin-mainactions>#irin-theme{display:grid!important}body[data-module=home] .irin-launcher{padding-top:max(12px,env(safe-area-inset-top,0px))}@media(max-width:820px){body[data-module=home] .irin-launcher{padding-top:var(--irin-bar-height)!important}}</style>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#f2f5f7"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.irin.im" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=grove19"><link rel="stylesheet" href="/ui.css?v=grove19"><script defer src="/shared.js?v=grove19"></script>';
 }
-const PROGRAM_REV = 'mist18';
+const PROGRAM_REV = 'grove19';
 async function staticProgram(request,env) {
   const url = new URL(request.url);
   // Release-tagged, allowlisted public source files can be cached privately
@@ -134,32 +134,33 @@ async function pwaAsset(request,env) {
 }
 // Home is intentionally a launcher rather than a dashboard of private statistics.
 // Keep the styles scoped to the cached, data-free home shell.
-const HOME_STYLE = `
-body[data-module=home]{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none}
-html:has(body[data-module=home]){height:100%;overflow:hidden;overscroll-behavior:none}
-body[data-module=home]>.irin-mainbar{flex:none}
-body[data-module=home] .irin-mainbar :is(.irin-brandname,.irin-mobile-title){font-size:22px}
-body[data-module=home]>.irin-launcher,body[data-module=home]>.irin-route-view>.irin-launcher{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain}
-.irin-home.irin-launcher{max-width:980px;width:100%;margin:0 auto;padding:clamp(24px,4vw,48px) 24px 24px}
-.irin-launch-heading{margin:0 0 20px}
-.irin-launch-heading h1{font-size:clamp(24px,3vw,32px);line-height:1.4;font-weight:650;letter-spacing:-.04em;margin:0}
-@media(max-width:820px){
-  .irin-home.irin-launcher{max-width:520px;padding:12px var(--ui-gutter) 10px}
-  .irin-launch-heading{margin-bottom:14px}
-  .irin-launch-heading h1{font-size:25px}
-}
-`;
 function homeMarkup() {
   const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-foot"><span class="irin-launch-label">${m.title}</span></span></a>`).join('');
-  return `<main class="irin-home irin-launcher"><header class="mist-landscape">
-    <div><h1>Irin 工作台</h1><time class="mist-date"></time></div><a class="mist-send" href="/localsend">⇄ 互传</a>
-    <svg viewBox="0 0 640 200" preserveAspectRatio="none" aria-hidden="true">
-      <path opacity=".18" d="M0 195 Q80 178 122 149 T206 126 Q241 122 275 97 T340 84 Q383 99 430 84 T503 62 Q534 57 562 41 T640 30V200H0Z"/>
-      <path opacity=".36" d="M45 200 Q144 182 192 155 T296 135 Q345 132 401 102 T485 91 Q524 107 578 79 T640 66V200Z"/>
-      <path opacity=".65" d="M187 200 Q247 185 292 162 T392 150 Q428 161 492 132 T564 106 Q606 100 640 74V200Z"/>
-      <path d="M344 200 Q410 170 480 168 T590 139 L640 118V200Z"/>
-    </svg>
-  </header><details class="ir-agenda"><summary>日历与安排</summary><section id="ir-plan" aria-label="日历"><div><header><button aria-label="上个月">‹</button><button aria-label="回到今天"></button><button aria-label="下个月">›</button></header><div id="ir-days"></div></div><aside><strong></strong><div aria-live="polite"></div><button id="ir-add">添加安排</button></aside></section></details><nav class="irin-launch-panel" aria-label="工作台应用"><div class="irin-launch-grid">${apps}</div></nav></main>`;
+  return `<main class="ir-desk">
+    <div class="ir-overview"><header class="ir-scene">
+      <svg viewBox="0 0 720 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b3cdc1"/><stop offset=".68" stop-color="#f9e9c9"/><stop offset="1" stop-color="#c1d5ca"/></linearGradient>
+          <linearGradient id="ridge" x2="0" y2="1"><stop stop-color="#537b70"/><stop offset="1" stop-color="#becdc0"/></linearGradient>
+          <path id="pine" d="M0 0l-4 14 2-1-6 10 4-1-7 12 10-2v7h2v-7l10 2-7-12 4 1-6-10 2 1z"/>
+        </defs>
+        <rect width="720" height="300" fill="url(#sky)"/>
+        <circle cx="552" cy="93" r="37" fill="#fff5cc"/>
+        <path fill="#90aa9e" opacity=".66" d="M0 190L220 130 300 151 367 122 421 142 496 117 555 151 601 111 631 122 720 66V203H0Z"/>
+        <path fill="url(#ridge)" d="M185 194L320 166 410 131 432 139 481 112 539 155 598 177 720 124V207H150Z"/>
+        <path fill="#3d655e" d="M720 85L683 101 652 135 628 143 607 164 555 185 492 201H720Z"/>
+        <path fill="#759889" d="M0 141Q87 113 198 174T421 208H0Z"/>
+        <path fill="#d4dcd0" d="M0 205H720V300H0Z"/>
+        <path stroke="#fff5d5" stroke-width="2" d="M515 211h78m-60 6h37m-68 7h71m-44 10h62m-86 10h47m8 0h19m-58 13h42"/>
+        <path fill="none" stroke="#304f48" stroke-width="2" stroke-linecap="round" d="M395 64q9 0 13 6 3-8 12-10m11 24q6-1 10 4 1-5 9-7m-77 11q6-1 9 3 2-5 7-6"/>
+        <g fill="#234941"><path d="M720 165Q664 215 602 225L720 236ZM0 182Q76 175 152 233T421 300H0Z"/>
+        ${Array.from({length:24},(_,i)=>`<use href="#pine" transform="translate(${610+i*5} ${224-i*1.6}) scale(${.35+(i*7%11)*.065+i*.015}) translate(0 -38)"/>`).join('')}
+        </g><g fill="#172f2d"><path d="M720 211Q655 261 554 272L481 300H720Z"/>
+        ${Array.from({length:18},(_,i)=>`<use href="#pine" transform="translate(${588+i*8} ${274-i*2.7}) scale(${.5+(i*5%7)*.14+i*.055}) translate(0 -38)"/>`).join('')}</g>
+      </svg>
+      <div><h1>Irin 工作台</h1><time class="ir-date"></time></div>
+    </header><nav class="ir-apps" aria-label="工作台应用">${apps}</nav></div>
+    <section id="ir-plan" aria-label="日历"><div><header><button aria-label="上个月">‹</button><button aria-label="回到今天"></button><button aria-label="下个月">›</button></header><div id="ir-days"></div></div><aside><strong></strong><div aria-live="polite"></div><button id="ir-add">添加安排</button></aside></section></main>`;
 }
 // All routes share one stable document. Fragments contain only bundled static
 // markup; no database, media, token, or API response is embedded in the shell.
@@ -182,7 +183,7 @@ async function spaShell(request, env, name='home') {
   if(markup===null)return new Response('Module unavailable',{status:503,headers});
   const title=name==='home'?'主页':MODULES[name].title;
   const style=name==='home'?'':`<link id="irin-module-style" data-route-style="${name}" rel="stylesheet" href="/${name}/styles.css?v=${PROGRAM_REV}"><link rel="modulepreload" href="/${name}/app.js?v=${PROGRAM_REV}">`;
-  const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title} · Irin</title>${THEME_INIT}${style}<link rel="stylesheet" href="/pics/upload-progress.css?v=1">${pwaHead()}<style>${HOME_STYLE}.irin-route-view{display:contents}</style><script type="module" src="/router.js?v=${PROGRAM_REV}"></script></head><body data-module="${name}">${navigation(name==='home'?'':name)}<div class="irin-route-view" data-route="${name}">${markup}</div><template id="irin-home-template">${home}</template><noscript>请启用 JavaScript。</noscript></body></html>`;
+  const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title} · Irin</title>${THEME_INIT}${style}<link rel="stylesheet" href="/pics/upload-progress.css?v=1">${pwaHead()}<script type="module" src="/router.js?v=${PROGRAM_REV}"></script></head><body data-module="${name}">${navigation(name==='home'?'':name)}<div class="irin-route-view" data-route="${name}">${markup}</div><template id="irin-home-template">${home}</template><noscript>请启用 JavaScript。</noscript></body></html>`;
   return new Response(request.method==='HEAD'?null:html,{headers:{...(['home','notes','pomodoro','countdown'].includes(name)?PWA_SHELL_HEADER:headers),'X-Irin-Release':PROGRAM_REV}});
 }
 async function spaFragment(request,env,name){
@@ -202,8 +203,8 @@ async function modulePage(request, env, name) {
     .replace(/<link\b[^>]*\brel=["'](?:manifest|icon|shortcut icon)["'][^>]*>/gi, '')
     .replace(/<meta\b[^>]*\bname=["'](?:theme-color|mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title)["'][^>]*>/gi, '')
     // A release URL pins only public static program files, never API data.
-    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=mist18'+quote)
-    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=mist18">`)+pwaHead()+'</head>')
+    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=grove19'+quote)
+    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=grove19">`)+pwaHead()+'</head>')
     .replace(/<body([^>]*)>/i, '<body$1 data-module="'+name+'">'+navigation(name));
   return new Response(request.method==='HEAD'?null:html, {headers:(['notes','pomodoro','countdown'].includes(name))?PWA_SHELL_HEADER:headers});
 }
@@ -321,16 +322,6 @@ export default {
       const origin=request.headers.get('Origin');
       if ((origin&&origin!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site') return versioned?apiFailure(403):new Response('Forbidden',{status:403});
     }
-    if(url.pathname==='/localsend/pair')return pair(request,env.DB,auth.email);
-    if(['/localsend','/localsend/','/localsend/app.js'].includes(url.pathname)){
-      const path=url.pathname.endsWith('.js')?url.pathname:'/localsend/page.txt';
-      const asset=await env.ASSETS.fetch(new URL(path,url.origin).href);
-      const h=new Headers(asset.headers);
-      if(path.endsWith('.txt'))h.set('Content-Type','text/html; charset=utf-8');
-      h.set('Cache-Control','private, no-store');
-      h.set('Referrer-Policy','no-referrer');
-      return new Response(request.method==='HEAD'?null:asset.body,{status:asset.status,headers:h});
-    }
     if(url.pathname==='/api/v1/voice') return voice(request,env.AI);
     if(url.pathname==='/api/v1/belongings') return belongings(request,env.DB,auth.email);
     if(versioned)return nativeAPI(request,auth,(name,forward)=>MODULES[name].worker.fetch(forward,moduleEnv(env,name),ctx),input=>planDraft(moduleEnv(env,'ledger'),input));
@@ -360,7 +351,7 @@ export default {
     return staticProgram(request,env);
   },
   async scheduled(controller,env,ctx){
-    ctx.waitUntil(env.DB.prepare('DELETE FROM irin_pair WHERE expires<=?').bind(Date.now()).run().catch(()=>console.warn('pair cleanup unavailable')));
+
     if(controller.cron==='0 20 * * *'){ctx.waitUntil(drive.maintenance(moduleEnv(env,'drive')).catch(e=>console.error('drive maintenance failed',e.message)));return ledger.scheduled(controller,moduleEnv(env,'ledger'),ctx);}
     return diary.scheduled(controller,moduleEnv(env,'diary'),ctx);
   },

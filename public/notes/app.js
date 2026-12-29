@@ -1,6 +1,6 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
-import {renderMarkdown} from './markdown.js?v=mist18';
-import * as db from './storage.js?v=mist18';
+import {renderMarkdown} from './markdown.js?v=grove19';
+import * as db from './storage.js?v=grove19';
 
 export function mount(ctx){
 const {document,window,history,location,matchMedia}=ctx;
