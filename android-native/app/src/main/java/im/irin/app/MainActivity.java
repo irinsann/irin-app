@@ -152,10 +152,9 @@ public final class MainActivity extends Activity {
   brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
   brandMark.setScaleX(1.25f);brandMark.setScaleY(1.25f);
   switchButton.addView(brandMark,new FrameLayout.LayoutParams(-1,-1));
-  switchButton.setContentDescription("切换页面，长按语音输入");
+  switchButton.setContentDescription("切换页面，长按智能记录");
   switchButton.setOnLongClickListener(v->{
-   View f=getCurrentFocus();
-   dictate(f instanceof EditText && !(((EditText)f).getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod)?(EditText)f:null);
+   if(api.loggedIn())new QuickEntry(this).open("");else toast("请先登录");
    return true;
   });
   switchButton.setOnClickListener(v->switcher());

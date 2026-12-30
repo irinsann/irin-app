@@ -465,7 +465,7 @@ async function handleApi(request, env, ctx) {
 
     try {
       const aiCtx = await getAiContext(env, localNow.date);
-      const result = await parseNaturalText(env, text, aiCtx);
+      const result = await parseNaturalText(env, text, aiCtx, body.modelOnly === true);
       return json({ ...result, ai_raw: text });
     } catch (err) {
       logEvent("error", "ai_parse_text_failed", { message: String(err) });

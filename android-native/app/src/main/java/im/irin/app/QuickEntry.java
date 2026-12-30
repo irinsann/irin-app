@@ -4,8 +4,6 @@ import android.app.AlertDialog;
 import android.widget.*;
 import android.view.WindowManager;
 import org.json.*;
-import java.util.*;
-import java.time.*;
 import static im.irin.app.Api.*;
 
 final class QuickEntry {
@@ -13,122 +11,113 @@ final class QuickEntry {
  private final Modules m;
  private AlertDialog dialog;
  private EditText input;
- private Spinner mode;
  private TextView hint;
  private Button next;
  private boolean busy;
- private int epoch;
+ private JSONArray items;
+ private int index;
  QuickEntry(MainActivity a){this.a=a;m=a.modules;}
 
- void open(String text,String key){
+ void open(String text){
   MainActivity.Form form=a.new Form();
-  mode=form.select("记录到",Natural.LABELS,Arrays.asList(Natural.KEYS).indexOf(key));
-  input=form.field("说一句，或每行写一条",text,true);
-  input.setHint("明天下午三点半开会\n午饭二十五块五\n下周五交作业截止");
-  input.setSelection(text.length());input.setMaxLines(6);
+  input=form.field("输入想记录的内容",text,true);
+  input.setHint("明天下午三点半开会，今天午饭花了二十五块五");
+  input.setSelection(text.length());input.setMaxLines(7);
   a.action(form.content,"语音输入",false,()->a.dictate(input));
   hint=a.text("",14,a.muted,false);form.content.addView(hint);
   dialog=new AlertDialog.Builder(a).setTitle("智能记录").setView(form.scroll)
    .setNegativeButton("关闭",null).setPositiveButton("生成草稿",null).create();
-  dialog.getWindow().setWindowAnimations(R.style.IrinSheetMotion);
+  input.addTextChangedListener(new android.text.TextWatcher(){
+   public void afterTextChanged(android.text.Editable e){items=null;index=0;preview();}
+   public void beforeTextChanged(CharSequence s,int p,int c,int n){}
+   public void onTextChanged(CharSequence s,int p,int c,int n){}
+  });
   dialog.setOnShowListener(x->{
    a.styleSheet(dialog);
    dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
    next=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
    next.setOnClickListener(v->submit());
-   if(input.getTag()!=null){preview();return;}
-   input.setTag(Boolean.TRUE);
-   input.addTextChangedListener(new android.text.TextWatcher(){
-    public void afterTextChanged(android.text.Editable e){preview();}
-    public void beforeTextChanged(CharSequence s,int p,int c,int n){}
-    public void onTextChanged(CharSequence s,int p,int c,int n){}
-   });
-   mode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-    public void onItemSelected(AdapterView<?> v,android.view.View child,int i,long id){preview();}
-    public void onNothingSelected(AdapterView<?> v){}
-   });
    preview();
   });
   dialog.show();
  }
- String route(String s){
-  int i=mode.getSelectedItemPosition();
-  return i<=0?Natural.route(s):Natural.KEYS[i];
- }
  void preview(){
   if(next==null||busy)return;
-  List<String> lines=Natural.split(m.value(input));
-  next.setEnabled(!lines.isEmpty());
-  next.setText(lines.size()>1?"核对第一条":"生成草稿");
-  if(lines.isEmpty()){hint.setText("按换行或分号分隔，逐条确认后保存");return;}
-  if(lines.get(0).length()>600){next.setEnabled(false);hint.setText("首条超过 600 字，请拆分");return;}
-  String key=route(lines.get(0));
-  String label=Natural.LABELS[Arrays.asList(Natural.KEYS).indexOf(key)];
-  hint.setText((lines.size()>1?"共 "+lines.size()+" 条，首条":"将生成")+"「"+label+"」草稿，可在上方改选");
+  String s=m.value(input);
+  next.setEnabled(!s.isEmpty()&&s.length()<=1800);
+  next.setText(items==null?"生成草稿":"核对草稿");
+  hint.setText(s.length()>1800?"最多 1800 字，请缩短内容":items==null?"可一次输入多件事，由 AI 整理，确认后保存":"待核对 "+(items.length()-index)+" 条 · 编辑原文后将重新解析");
  }
- private List<String> pending;
+ private String remaining(){
+  StringBuilder text=new StringBuilder();
+  for(int i=index;i<items.length();i++){
+   if(i>index)text.append('\n');
+   text.append(str(items.optJSONObject(i),"source"));
+  }
+  return text.toString();
+ }
  void saving(){
-  busy=true;next.setEnabled(false);hint.setText("正在保存…");
-  input.setEnabled(false);mode.setEnabled(false);dialog.dismiss();
+  busy=true;next.setEnabled(false);dialog.dismiss();
  }
  void saved(){
-  if(!a.api.loggedIn()||pending.size()==1){dialog.dismiss();return;}
-  input.setText(String.join("\n",pending.subList(1,pending.size())));input.setSelection(input.length());reset();
+  if(!a.api.loggedIn()||++index>=items.length()){dialog.dismiss();return;}
+  JSONArray cached=items;int position=index;
+  input.setText(remaining());input.setSelection(input.length());
+  items=cached;index=position;reset();
  }
  void reset(){
   if(a.isDestroyed()||a.isFinishing()||!a.api.loggedIn()){dialog.dismiss();return;}
-  busy=false;input.setEnabled(true);mode.setEnabled(true);preview();
+  busy=false;input.setEnabled(true);preview();
   if(!dialog.isShowing())dialog.show();
  }
  void submit(){
   String source=m.value(input);
-  List<String> lines=Natural.split(source);
-  if(busy||lines.isEmpty())return;
-  String s=lines.get(0),key=route(s);
-  boolean ledger=key.equals("ledger"),sub=key.equals("subscription");
-  if(s.length()>(ledger?500:600)){a.toast("单条最多 "+(ledger?500:600)+" 字，请拆分");return;}
-  if(s.matches("^(请|帮我|把|给我|一下|我想)*(删除|删掉|移除|清空|取消(?!自动续费)).*")){a.toast("请在对应详情中确认删除或取消");return;}
-  epoch=a.epoch;busy=true;next.setEnabled(false);hint.setText("正在解析「"+Natural.LABELS[Arrays.asList(Natural.KEYS).indexOf(key)]+"」…");
-  pending=lines;
-  Runnable failed=()->{if(dialog.isShowing())reset();};
+  if(busy||source.isEmpty()||source.length()>1800)return;
+  int epoch=a.epoch;
+  busy=true;next.setEnabled(false);input.setEnabled(false);hint.setText("正在整理记录…");
+  JSONArray cached=items;int position=index;
   a.run(()->{
-   if(ledger){
-    JSONObject r=a.api.post("/ledger/ai/parse-text",obj("text",Natural.money(s)));
-    r.put("ai_raw",s);
-    return new JSONObject[]{a.api.get("/ledger/bootstrap"),r};
-   }
-   LocalDate today=LocalDate.now(DiaryTime.ZONE);
-   Map<String,String> quick=null;
-   if(!sub)try{quick=Natural.quick(s,today,key.equals("countdown"));}
-   catch(DateTimeException e){throw new java.io.IOException("日期或时间无效，请检查月份、日期和时分");}
-   if(quick!=null)return new JSONObject[]{null,new JSONObject(quick)};
-   JSONObject draft=item(a.api.post("/planner/draft",obj("module",key,"today",today.toString(),"text",Natural.money(s))),"draft");
-   if(str(draft,"title").trim().isEmpty())throw new java.io.IOException("请补充名称后重试");
-   if(!Natural.change(s)){
-    if(!str(draft,"original").isEmpty())throw new java.io.IOException("如需修改，请注明修改和原名称");
-    if(!sub)draft.put("kind",key.equals("calendar")?"schedule":"deadline");
-    if(!sub&&str(draft,"date").isEmpty())draft.put("date",today.toString());
-    return new JSONObject[]{null,draft};
-   }
-   String original=m.first(draft,"original","title");
-   JSONArray rows=array(a.api.get(sub?"/subscriptions/members":"/countdown/events"),sub?"members":"events");
-   JSONObject match=null;
-   for(int i=0;i<rows.length();i++){
-    JSONObject row=rows.getJSONObject(i);
-    if(original.equalsIgnoreCase(str(row,sub?"name":"title"))){
-     if(match!=null)throw new java.io.IOException("有多个同名条目，请在详情中编辑");
-     match=row;
-    }
-   }
-   if(match==null)throw new java.io.IOException("找不到要修改的条目，请核对原名称");
-   return new JSONObject[]{match,draft};
-  },pair->{
+   JSONArray batch=cached!=null?cached:array(a.api.post("/planner/draft",obj("module","auto","text",source)),"items");
+   if(batch.length()==0)throw new java.io.IOException("未生成草稿，请补充内容后重试");
+   return batch;
+  },batch->{
    if(!dialog.isShowing())return;
-   reset();
    if(epoch!=a.epoch||!a.api.loggedIn()){dialog.dismiss();return;}
-   if(!source.equals(m.value(input))||!key.equals(route(s))){a.toast("输入已变化，请重新生成");return;}
-   if(ledger){m.ledgerData=pair[0];m.txEdit(null,pair[1],this);}
-   else new Planner(a).edit(pair[0],pair[1],sub,this,s);
-  },failed);
+   items=batch;
+   JSONObject entry=batch.getJSONObject(position);
+   String key=entry.getString("module"),action=entry.getString("action");
+   boolean sub=key.equals("subscription"),ledger=key.equals("ledger");
+   if(!ledger&&!sub&&!key.equals("calendar")&&!key.equals("countdown"))throw new java.io.IOException("不支持的记录类型");
+   if(!action.equals("create")&&!action.equals("update"))throw new java.io.IOException("不支持的操作");
+   hint.setText("正在准备第 "+(position+1)+" 条，共 "+batch.length()+" 条");
+   a.run(()->{
+    if(ledger){
+     JSONObject r=a.api.post("/ledger/ai/parse-text",obj("text",entry.getString("ledgerText"),"modelOnly",true));
+     r.put("ai_raw",entry.getString("source"));
+     return new JSONObject[]{a.api.get("/ledger/bootstrap"),r};
+    }
+    JSONObject draft=entry.getJSONObject("draft");
+    if(action.equals("create"))return new JSONObject[]{null,draft};
+    String original=draft.getString("original");
+    JSONArray rows=array(a.api.get(sub?"/subscriptions/members":"/countdown/events"),sub?"members":"events");
+    JSONObject match=null;
+    for(int i=0;i<rows.length();i++){
+     JSONObject row=rows.getJSONObject(i);
+     if(original.equalsIgnoreCase(str(row,sub?"name":"title"))){
+      if(match!=null)throw new java.io.IOException("有多个同名条目，请在详情中编辑");
+      match=row;
+     }
+    }
+    if(match==null)throw new java.io.IOException("找不到要修改的条目，请核对原名称");
+    return new JSONObject[]{match,draft};
+   },pair->{
+    if(!dialog.isShowing())return;
+    if(epoch!=a.epoch||!a.api.loggedIn()){dialog.dismiss();return;}
+    reset();
+    if(ledger){m.ledgerData=pair[0];m.txEdit(null,pair[1],this);}
+    else new Planner(a).edit(pair[0],pair[1],sub,this,entry.getString("source"));
+   },this::failed);
+  },this::failed);
  }
+ void failed(){if(dialog.isShowing())reset();}
 }

@@ -47,7 +47,7 @@ final class Planner {
     cells.put(date,t);a.weight(row,t);
    }
   }
-  a.actions(agenda,"添加安排",()->choose(a.selectedDay),"AI 记录",()->smart(false));
+  a.actions(agenda,"添加安排",()->choose(a.selectedDay),"智能记录",this::smart);
   events=a.col();agenda.addView(events);
   paintDay();
   a.loadGet("/countdown/events",r->{rows=array(r,"events");paintDay();});
@@ -84,8 +84,8 @@ final class Planner {
   if(cells.containsKey(d))paintDay();else a.navigate("home");
  }
  void choose(LocalDate d){a.sheet(DiaryTime.heading(d.toString()),new String[]{"设置截止日","添加日程"},i->edit(null,obj("date",d.toString(),"kind",i==1?"schedule":"deadline"),false));}
- void smartButton(boolean sub){a.action(a.body,"AI 记录",false,()->smart(sub));}
- void smart(boolean sub){new QuickEntry(a).open("",sub?"subscription":a.current.equals("home")?"auto":"countdown");}
+ void smartButton(){a.action(a.body,"智能记录",false,this::smart);}
+ void smart(){new QuickEntry(a).open("");}
  void edit(JSONObject old,JSONObject d,boolean sub){edit(old,d,sub,null,"");}
  void edit(JSONObject old,JSONObject d,boolean sub,QuickEntry queue,String source){
   JSONObject before=old==null?obj():old;
@@ -93,10 +93,11 @@ final class Planner {
   if(!source.isEmpty()){
    a.line(f.content,"原文 · "+source,14,false);
    if(old!=null)a.line(f.content,"将更新 · "+m.first(old,"name","title")+" "+str(old,"target_date"),14,true);
+   if(old==null&&!sub&&str(d,"date").isEmpty())a.line(f.content,"模型未提供日期，请核对后保存",14,false);
    if(old==null&&!sub&&str(d,"kind").equals("schedule")&&str(d,"time").isEmpty())a.line(f.content,"未识别到具体时间，暂填 09:00，请核对",14,false);
   }
   EditText title=f.field("名称",name,false);
-  boolean schedule=!sub&&(!str(d,"time").isEmpty()||str(d,"kind").equals("schedule"))||str(before,"note").startsWith("日程 · ");
+  boolean schedule=!sub&&(str(d,"kind").equals("schedule")||!d.has("kind")&&str(before,"note").startsWith("日程 · "));
   JSONObject last=item(before,"current");
   String target=d.optString("date",sub?str(last,"expiry_date"):before.optString("target_date",a.selectedDay.toString()));
   EditText date=f.field(sub?"到期日期（可空）":"日期 YYYY-MM-DD",target,false);

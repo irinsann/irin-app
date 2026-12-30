@@ -140,7 +140,7 @@ final class VoiceInput {
   });
   if(target==null&&a.api.loggedIn())a.action(panel,"智能记录",true,()->{
    String words=out.getText().toString().trim();if(words.isEmpty())return;
-   cancel();new QuickEntry(a).open(words,"auto");
+   cancel();new QuickEntry(a).open(words);
   });
   a.actions(panel,"复制",()->a.copy(out.getText().toString()),"完成",this::cancel);
  }
