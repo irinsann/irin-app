@@ -11,7 +11,7 @@ import {
   isValidDate,
   monthlyCost,
   dailyCost,
-} from './lib/dates.js?v=grove22';
+} from './lib/dates.js?v=paper23';
 
 export function mount(ctx){
 const {document,window,history,location,matchMedia}=ctx;

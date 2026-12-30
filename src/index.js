@@ -106,9 +106,9 @@ const PWA_SHELL_HEADER = { ...headers, 'X-Irin-PWA-Shell': '1' };
 const PWA_ASSETS = new Set(['/sw.js','/manifest.webmanifest','/favicon.svg','/pwa/offline.html','/pwa/icon-192.png','/pwa/icon-512.png','/pwa/maskable-512.png','/pwa/apple-touch-icon.png']);
 const THEME_INIT = '<script>try{var t=localStorage.getItem("irin_theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{}</script>';
 function pwaHead() {
-  return '<meta name="theme-color" id="irin-theme-color" content="#f2f5f7"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.irin.im" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=grove22"><link rel="stylesheet" href="/ui.css?v=grove22"><script defer src="/shared.js?v=grove22"></script>';
+  return '<meta name="theme-color" id="irin-theme-color" content="#eee9dd"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Irin"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ink1"><link rel="manifest" href="/manifest.webmanifest?v=ink1" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/pwa/apple-touch-icon.png?v=ink1"><link rel="preconnect" href="https://assets.irin.im" crossorigin="anonymous"><link rel="preload" as="style" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="https://assets.irin.im/fonts/song.css" crossorigin="anonymous"></noscript><link rel="stylesheet" href="/shared.css?v=paper23"><link rel="stylesheet" href="/ui.css?v=paper23"><script defer src="/shared.js?v=paper23"></script>';
 }
-const PROGRAM_REV = 'grove22';
+const PROGRAM_REV = 'paper23';
 async function staticProgram(request,env) {
   const url = new URL(request.url);
   // Release-tagged, allowlisted public source files can be cached privately
@@ -137,29 +137,14 @@ async function pwaAsset(request,env) {
 function homeMarkup() {
   const apps=Object.entries(MODULES).map(([name,m])=>`<a class="irin-launch-item" data-app="${name}" href="/${name}"><span class="irin-launch-icon" aria-hidden="true">${navIcon(name)}</span><span class="irin-launch-foot"><span class="irin-launch-label">${m.title}</span></span></a>`).join('');
   return `<main class="ir-desk">
-    <div class="ir-overview"><header class="ir-scene">
-      <svg viewBox="0 0 720 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b3cdc1"/><stop offset=".68" stop-color="#f9e9c9"/><stop offset="1" stop-color="#c1d5ca"/></linearGradient>
-          <linearGradient id="ridge" x2="0" y2="1"><stop stop-color="#537b70"/><stop offset="1" stop-color="#becdc0"/></linearGradient>
-          <path id="pine" d="M0 0l-4 14 2-1-6 10 4-1-7 12 10-2v7h2v-7l10 2-7-12 4 1-6-10 2 1z"/>
-        </defs>
-        <rect width="720" height="300" fill="url(#sky)"/>
-        <circle cx="552" cy="93" r="37" fill="#fff5cc"/>
-        <path fill="#90aa9e" opacity=".66" d="M0 190L220 130 300 151 367 122 421 142 496 117 555 151 601 111 631 122 720 66V203H0Z"/>
-        <path fill="url(#ridge)" d="M185 194L320 166 410 131 432 139 481 112 539 155 598 177 720 124V207H150Z"/>
-        <path fill="#3d655e" d="M720 85L683 101 652 135 628 143 607 164 555 185 492 201H720Z"/>
-        <path fill="#759889" d="M0 141Q87 113 198 174T421 208H0Z"/>
-        <path fill="#d4dcd0" d="M0 205H720V300H0Z"/>
-        <path stroke="#fff5d5" stroke-width="2" d="M515 211h78m-60 6h37m-68 7h71m-44 10h62m-86 10h47m8 0h19m-58 13h42"/>
-        <path fill="none" stroke="#304f48" stroke-width="2" stroke-linecap="round" d="M395 64q9 0 13 6 3-8 12-10m11 24q6-1 10 4 1-5 9-7m-77 11q6-1 9 3 2-5 7-6"/>
-        <g fill="#234941"><path d="M720 165Q664 215 602 225L720 236ZM0 182Q76 175 152 233T421 300H0Z"/>
-        ${Array.from({length:24},(_,i)=>`<use href="#pine" transform="translate(${610+i*5} ${224-i*1.6}) scale(${.35+(i*7%11)*.065+i*.015}) translate(0 -38)"/>`).join('')}
-        </g><g fill="#172f2d"><path d="M720 211Q655 261 554 272L481 300H720Z"/>
-        ${Array.from({length:18},(_,i)=>`<use href="#pine" transform="translate(${588+i*8} ${274-i*2.7}) scale(${.5+(i*5%7)*.14+i*.055}) translate(0 -38)"/>`).join('')}</g>
+    <header class="ir-mast">
+      <h1><em>Irin</em> 工作台</h1>
+      <svg class="ir-seal" aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 2.8 25 2l.6 23.2-23 .5zM7 7h14v14H7zM14 7v14M7 14h14"/>
       </svg>
-      <div><h1>Irin 工作台</h1><time class="ir-date"></time></div>
-    </header><nav class="ir-apps" aria-label="工作台应用">${apps}</nav></div>
+      <time class="ir-date"></time>
+    </header>
+    <nav class="ir-apps" aria-label="工作台应用">${apps}</nav>
     <section id="ir-plan" aria-label="日历"><div><header><button aria-label="上个月">‹</button><button aria-label="回到今天"></button><button aria-label="下个月">›</button></header><div id="ir-days"></div></div><aside><strong></strong><div aria-live="polite"></div><button id="ir-add">添加安排</button></aside></section></main>`;
 }
 // All routes share one stable document. Fragments contain only bundled static
@@ -203,8 +188,8 @@ async function modulePage(request, env, name) {
     .replace(/<link\b[^>]*\brel=["'](?:manifest|icon|shortcut icon)["'][^>]*>/gi, '')
     .replace(/<meta\b[^>]*\bname=["'](?:theme-color|mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title)["'][^>]*>/gi, '')
     // A release URL pins only public static program files, never API data.
-    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=grove22'+quote)
-    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=grove22">`)+pwaHead()+'</head>')
+    .replace(/((?:href|src)=["']\/[^"'?]+\.(?:css|js))(?:\?v=[^"']*)?(["'])/g, (all,path,quote)=>path.includes('/pics/upload-progress.')?all:path+'?v=paper23'+quote)
+    .replace('</head>', (name==='diary'?'':`<link rel="modulepreload" href="/${name}/app.js?v=paper23">`)+pwaHead()+'</head>')
     .replace(/<body([^>]*)>/i, '<body$1 data-module="'+name+'">'+navigation(name));
   return new Response(request.method==='HEAD'?null:html, {headers:(['notes','pomodoro','countdown'].includes(name))?PWA_SHELL_HEADER:headers});
 }

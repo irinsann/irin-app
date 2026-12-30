@@ -23,6 +23,8 @@ test('workspace, deep links, fragments and offline revision agree',async()=>{
   assert.ok(rev);
   assert.ok(readFileSync('public/sw.js','utf8').includes("const RELEASE = '"+rev+"'"));
   const home=await shell.text();
+  assert.match(home,/ir-mast/);
+  assert.doesNotMatch(home,/ir-scene|id="ridge"|id="pine"/);
   assert.doesNotMatch(home,/localsend|互传/i);
   assert.match(home,/id="ir-plan"/);
   assert.match(home,/id="ir-settings"/);
