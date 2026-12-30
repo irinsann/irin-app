@@ -85,37 +85,18 @@ final class Planner {
  }
  void choose(LocalDate d){a.sheet(DiaryTime.heading(d.toString()),new String[]{"设置截止日","添加日程"},i->edit(null,obj("date",d.toString(),"kind",i==1?"schedule":"deadline"),false));}
  void smartButton(boolean sub){a.action(a.body,"AI 记录",false,()->smart(sub));}
- void smart(boolean sub){
-  MainActivity.Form f=a.new Form();EditText input=f.field("描述要新增或修改的内容","",true);
-  a.action(f.content,"语音输入",false,()->a.dictate(input));
-  String module=sub?"subscription":a.current.equals("home")?"calendar":"countdown";
-  int epoch=a.epoch;
-  f.show("AI 记录","生成草稿",()->{
-   String text=m.value(input);if(text.isEmpty()||text.length()>600)throw new IllegalArgumentException("请输入 1–600 字");
-   return obj("text",text,"module",module,"today",DiaryTime.today());
-  },body->{
-   a.toast("正在解析…");
-   a.run(()->{
-    JSONObject draft=item(a.api.post("/planner/draft",body),"draft");
-    JSONArray rows=array(a.api.get(sub?"/subscriptions/members":"/countdown/events"),sub?"members":"events");
-    String key=m.first(draft,"original","title");JSONObject match=null;
-    for(int i=0;i<rows.length();i++){
-     JSONObject row=rows.getJSONObject(i);
-     if(key.equalsIgnoreCase(str(row,sub?"name":"title"))){
-      if(match!=null)throw new java.io.IOException("有多个同名条目，请在详情中编辑");
-      match=row;
-     }
-    }
-    if(match==null&&!str(draft,"original").isEmpty())throw new java.io.IOException("找不到要修改的条目");
-    return new JSONObject[]{match,draft};
-   },result->{if(epoch==a.epoch)edit(result[0],result[1],sub);});
-  });
- }
- void edit(JSONObject old,JSONObject d,boolean sub){
+ void smart(boolean sub){new QuickEntry(a).open("",sub?"subscription":a.current.equals("home")?"auto":"countdown");}
+ void edit(JSONObject old,JSONObject d,boolean sub){edit(old,d,sub,null,"");}
+ void edit(JSONObject old,JSONObject d,boolean sub,QuickEntry queue,String source){
   JSONObject before=old==null?obj():old;
   MainActivity.Form f=a.new Form();String name=m.first(d,"title","name");
+  if(!source.isEmpty()){
+   a.line(f.content,"原文 · "+source,14,false);
+   if(old!=null)a.line(f.content,"将更新 · "+m.first(old,"name","title")+" "+str(old,"target_date"),14,true);
+   if(old==null&&!sub&&str(d,"kind").equals("schedule")&&str(d,"time").isEmpty())a.line(f.content,"未识别到具体时间，暂填 09:00，请核对",14,false);
+  }
   EditText title=f.field("名称",name,false);
-  boolean schedule=str(d,"kind").equals("schedule")||str(before,"note").startsWith("日程 · ");
+  boolean schedule=!sub&&(!str(d,"time").isEmpty()||str(d,"kind").equals("schedule"))||str(before,"note").startsWith("日程 · ");
   JSONObject last=item(before,"current");
   String target=d.optString("date",sub?str(last,"expiry_date"):before.optString("target_date",a.selectedDay.toString()));
   EditText date=f.field(sub?"到期日期（可空）":"日期 YYYY-MM-DD",target,false);
@@ -127,24 +108,27 @@ final class Planner {
   EditText start=sub?f.field("开始日期",d.optString("start",last.optString("start_date",DiaryTime.today())),false):null;
   CheckBox renew=sub?f.check("自动续费",d.optBoolean("renew",before.optInt("auto_renew")==1)):null;
   String currency=d.optString("currency",last.optString("currency","CNY")),period=d.optString("period",last.optString("period","month"));
-  if(sub)a.line(f.content,"币种 "+currency+" · 周期 "+period,14,false);
+  String[] currencies=java.util.stream.Stream.of("CNY","USD",currency).distinct().toArray(String[]::new);
+  String[] periods=java.util.stream.Stream.of("day","week","month","quarter","year","lifetime",period).distinct().toArray(String[]::new);
+  Spinner unit=sub?f.select("币种",currencies,Arrays.asList(currencies).indexOf(currency)):null;
+  Spinner cycle=sub?f.select("周期",periods.length==6?new String[]{"日","周","月","季度","年","永久"}:new String[]{"日","周","月","季度","年","永久",period},Arrays.asList(periods).indexOf(period)):null;
   f.show((old==null?"新增":"更新")+(sub?"订阅":schedule?"日程":"截止日"),"保存",()->{
    if(m.value(title).isEmpty())throw new IllegalArgumentException("请填写名称");
    String day=m.value(date);if(!day.isEmpty()||!sub)LocalDate.parse(day);
    if(!sub)return obj("title",m.value(title),"target_date",day,"note",(schedule?"日程 · "+LocalTime.parse(m.value(clock))+"  ":"")+m.value(note),"repeat",before.optString("repeat","none"),"pinned",before.optInt("pinned")==1||before.optBoolean("pinned"));
    JSONObject data=obj("name",m.value(title),"note",m.value(note),"auto_renew",renew.isChecked());
    if(!m.value(price).isEmpty()||!day.isEmpty()){
-    JSONObject rec=obj("price",m.value(price).isEmpty()?0:Double.parseDouble(m.value(price)),"start_date",LocalDate.parse(m.value(start)).toString(),"currency",currency,"period",period,"note",str(last,"note"));
+    JSONObject rec=obj("price",m.value(price).isEmpty()?0:Double.parseDouble(m.value(price)),"start_date",LocalDate.parse(m.value(start)).toString(),"currency",currencies[unit.getSelectedItemPosition()],"period",periods[cycle.getSelectedItemPosition()],"note",str(last,"note"));
     if(!day.isEmpty())rec.put("expiry_date",day);
     data.put("record",rec);
    }
    return data;
-  },data->a.run(()->{
+  },data->{if(queue!=null)queue.saving();a.run(()->{
    if(!sub)return old==null?a.api.post("/countdown/events",data):a.api.put("/countdown/events/"+m.id(old),data);
    if(old==null)return a.api.post("/subscriptions/members",data);
    JSONObject rec=(JSONObject)data.remove("record");
    if(rec!=null){rec.put("member_id",str(old,"id"));if(last.has("id"))a.api.patch("/subscriptions/records/"+m.id(last),rec);else a.api.post("/subscriptions/records",rec);}
    return a.api.patch("/subscriptions/members/"+m.id(old),data);
-  },res->{if(!sub)a.selectedDay=LocalDate.parse(str(data,"target_date"));a.toast("已保存");m.refresh();}));
+  },res->{if(!sub)a.selectedDay=LocalDate.parse(str(data,"target_date"));a.toast("已保存");m.refresh();if(queue!=null)queue.saved();},()->{if(queue!=null)queue.reset();});});
  }
 }

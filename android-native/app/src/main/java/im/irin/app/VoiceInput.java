@@ -138,6 +138,10 @@ final class VoiceInput {
    String value=out.getText().toString();if(value.trim().isEmpty())return;
    target.getText().replace(start,end,value);target.requestFocus();cancel();
   });
+  if(target==null&&a.api.loggedIn())a.action(panel,"智能记录",true,()->{
+   String words=out.getText().toString().trim();if(words.isEmpty())return;
+   cancel();new QuickEntry(a).open(words,"auto");
+  });
   a.actions(panel,"复制",()->a.copy(out.getText().toString()),"完成",this::cancel);
  }
 }
