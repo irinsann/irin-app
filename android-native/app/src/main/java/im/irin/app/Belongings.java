@@ -221,7 +221,7 @@ final class Belongings {
   String image=x.optString("image");
   if(!image.isEmpty()){
    ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setClipToOutline(true);iv.setBackground(a.bg(a.soft,14,false));
-   box.addView(iv,-1,a.dp(180));a.modules.thumbnail(image,iv);a.gap(box,10);
+   box.addView(iv,-1,a.dp(180));a.modules.thumbnail(image,iv);iv.setOnClickListener(v->new PhotoViewer(a,java.util.Collections.singletonList(image),0));a.gap(box,10);
   }
   a.line(box,(wish?"预估价格  ":"购买价格  ")+yuan(x.optLong("price")),16,true);
   if(!wish){

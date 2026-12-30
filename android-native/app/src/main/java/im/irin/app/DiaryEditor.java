@@ -50,12 +50,12 @@ final class DiaryEditor {
  boolean isVideo(Uri u){return String.valueOf(a.getContentResolver().getType(u)).startsWith("video/");}
  void render(){
   attachments.removeAllViews();int n=0;
-  for(JSONObject j:kept){ImageView iv=row(++n,()->{kept.remove(j);render();});String url=m.first(j,"url","public_url");if(m.video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setOnClickListener(v->m.playVideo(url));continue;}m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0));}
+  for(JSONObject j:kept){ImageView iv=row(++n,()->{kept.remove(j);render();});String url=m.first(j,"url","public_url");if(m.video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setOnClickListener(v->m.playVideo(url));continue;}m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0,m.companions(new JSONArray(kept),false)));}
   for(Uri uri:local){
    ImageView iv=row(++n,()->{local.remove(uri);render();});
    iv.setOnClickListener(v->{
     if(isVideo(uri)){Dialog preview=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);VideoView player=new VideoView(a);player.setMediaController(new MediaController(a));player.setVideoURI(uri);preview.setContentView(player);preview.setOnDismissListener(x->player.stopPlayback());preview.show();player.start();return;}
-    ArrayList<Uri> photos=new ArrayList<>();for(Uri u:local)if(!isVideo(u))photos.add(u);PhotoViewer.draft(a,photos,photos.indexOf(uri));
+    ArrayList<Uri> photos=new ArrayList<>();for(Uri u:local)if(!isVideo(u))photos.add(u);PhotoViewer.draft(a,photos,photos.indexOf(uri),new ArrayList<>(local));
    });
    m.images.execute(()->{try{android.graphics.Bitmap b=a.getContentResolver().loadThumbnail(uri,new android.util.Size(200,200),null);a.handler.post(()->{if(iv.isAttachedToWindow())iv.setImageBitmap(b);});}catch(Exception ignored){}});
   }

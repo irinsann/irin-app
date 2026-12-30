@@ -81,11 +81,11 @@ final class NoteEditor {
  }
  void picture(){
   if(busy)return;
-  Runnable select=()->a.pick("image/*",false,uris->{
-   if(uris.isEmpty()||!dialog.isShowing())return;
-   Uri uri=uris.get(0);int pos=Math.max(0,content.getSelectionStart());
+  Runnable select=()->m.pickPhoto((uri,movie)->{
+   if(!dialog.isShowing())return;
+   int pos=Math.max(0,content.getSelectionStart());
    JSONObject b=payload();lock(true);
-   Runnable upload=()->a.run(()->m.upload(uri,"/notes/notes/"+path(noteId)+"/images",false,20L*1024*1024),r->{
+   Runnable upload=()->a.run(()->m.upload(uri,"/notes/notes/"+path(noteId)+"/images",false,20L*1024*1024,movie),r->{
     lock(false);String url=str(item(r,"image"),"url");m.URIcheck(url);
     String md="\n![图片]("+url+")\n";content.getText().insert(pos,md);content.setSelection(pos+md.length());content.requestFocus();
    },()->lock(false));

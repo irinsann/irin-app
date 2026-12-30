@@ -115,7 +115,7 @@ final class ImportQueue {
     lanFiles=new ArrayList<>(chosen);a.navigate("localsend");
    });
    if(!pics.isEmpty())a.action(box,"图床 · "+pics.size()+" 个图片或视频",false,()->
-    a.confirm("将 "+pics.size()+" 个媒体上传到图床？获得链接的人可查看。其他文件留在导入队列。",()->upload(pics,null,true)));
+    a.confirm("将 "+pics.size()+" 个媒体上传到图床？同名照片和 MOV / MP4 将关联为 Live 图，视频含声音。获得链接的人可查看。其他文件留在导入队列。",()->upload(pics,null,true)));
    int skipped=chosen.size()-pics.size();
    if(skipped>0)a.line(box,skipped+" 个文件不适用于图床。仅支持可识别的图片和视频，单个不超过 50 MiB。",13,false);
   };
@@ -142,7 +142,13 @@ final class ImportQueue {
   a.uploading=true;show();
   a.run(()->{
    List<String> failed=new ArrayList<>();
-   for(Inbox.Item i:batch){
+   Map<Inbox.Item,Inbox.Item> pairs=pics?LivePhoto.pairs(batch,x->x.name):new HashMap<>();
+   pairs.entrySet().removeIf(e->!e.getKey().media.startsWith("image/")||!e.getValue().media.startsWith("video/"));
+   Set<Inbox.Item> movies=new HashSet<>(pairs.values());
+   Map<Inbox.Item,String> saved=new HashMap<>();
+   List<Inbox.Item> order=new ArrayList<>(batch);
+   order.sort(Comparator.comparingInt(x->movies.contains(x)?0:1));
+   for(Inbox.Item i:order){
     if(session!=api.token||!api.loggedIn())throw new IOException("会话已更改，请重新登录后重试");
     Signals.Upload report=new Signals.Upload(a,i.name,i.size);boolean ok=false;
     try{
@@ -150,10 +156,26 @@ final class ImportQueue {
      if(pics){
       if(!media(i))throw new IOException("不支持的媒体");
       MediaType type=MediaType.get(i.media);
-      JSONObject result=api.binary("POST","/pics/upload?filename="+Api.path(i.name),report.body(i.file,type));
+      Inbox.Item movie=pairs.get(i);
+      if(movie!=null&&!saved.containsKey(movie))throw new IOException("请重试上传配套视频");
+      okhttp3.RequestBody body=report.body(i.file,type);
+      if(movie!=null)body=new okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+        .addFormDataPart("files",i.name,body).addFormDataPart("live_movie",saved.get(movie)).build();
+      JSONObject result=api.binary("POST","/pics/upload?filename="+Api.path(i.name),body);
+      if(movies.contains(i)){
+       String key=result.optString("md5");
+       if(!key.matches("[0-9a-f]{32}")||result.optString("url").isEmpty())throw new IOException("未取得动态视频标识");
+       saved.put(i,key);
+      }
+      if(movie!=null){
+       JSONObject live=Api.item(result,"image").optJSONObject("live");
+       if(live==null)throw new IOException("照片已保存，动态关联未完成");
+       if(!live.optString("url").contains(saved.get(movie)))throw new IOException("照片已有其他动态内容，请分开上传");
+       a.inbox.remove(movie);
+      }
       if(result.optString("url").isEmpty())throw new IOException("图床未返回链接");
      }else Inbox.upload(api,i,parent,report);
-     ok=true;a.inbox.remove(i);
+     ok=true;if(!movies.contains(i))a.inbox.remove(i);
     }catch(Api.Failure e){if(e.status==401)throw e;failed.add(i.name+" · "+MainActivity.message(e));}
     catch(Exception e){failed.add(i.name+" · "+MainActivity.message(e));}
     finally{report.finish(ok);}

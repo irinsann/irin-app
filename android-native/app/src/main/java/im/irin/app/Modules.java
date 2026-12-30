@@ -82,18 +82,84 @@ final class Modules {
  void menu(String title,String[] actions,java.util.function.IntConsumer click){choose(title,actions,click);}
  void export(String module){a.saveFile("irin-"+module+"-"+MainActivity.today()+".json","application/json","/"+module+"/export?format=json");}
  // Reads exact caller-granted URI into a bounded private temporary file, uploads original bytes, removes temp.
+ // Resolve companions only within the visible collection. A server link wins over a filename match.
+ Map<String,String> galleryLinks(JSONArray rows){
+  Map<String,String> links=new HashMap<>();
+  for(int i=0;i<rows.length();i++){
+   JSONObject j=rows.optJSONObject(i);if(j==null)continue;
+   JSONObject live=j.optJSONObject("live");
+   if(live!=null&&!s(live,"url").isEmpty())links.put(s(j,"url"),s(live,"url"));
+  }
+  return links;
+ }
+ Map<String,String> companions(JSONArray rows,boolean drive){
+  List<JSONObject> all=new ArrayList<>();Map<String,String> links=galleryLinks(rows);
+  for(int i=0;i<rows.length();i++){
+   JSONObject j=rows.optJSONObject(i);if(j==null||"folder".equals(s(j,"kind")))continue;all.add(j);
+  }
+  LivePhoto.pairs(all,j->first(j,"original_name","orig_filename","name")).forEach((photo,movie)->{
+   String aUrl=drive?"/drive/nodes/"+id(photo)+"/download":first(photo,"url","public_url");
+   String bUrl=drive?"/drive/nodes/"+id(movie)+"/download":first(movie,"url","public_url");
+   if(!aUrl.isEmpty()&&!bUrl.isEmpty()&&!links.containsKey(aUrl))links.put(aUrl,bUrl);
+  });
+  return links;
+ }
+ String fileName(Uri uri){
+  try(android.database.Cursor c=a.getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+   if(c!=null&&c.moveToFirst())return Inbox.safeName(c.getString(0));
+  }catch(Exception ignored){}
+  return "";
+ }
+ void pickPhoto(java.util.function.BiConsumer<Uri,Uri> accept){
+  a.pick("irin/media",true,uris->{
+   if(uris.size()==1){
+    Uri uri=uris.get(0);
+    if(String.valueOf(a.getContentResolver().getType(uri)).startsWith("video/")){a.toast("请同时选择同名照片和动态视频");return;}
+    accept.accept(uri,null);return;
+   }
+   if(uris.size()!=2){a.toast("请选择一张照片，或一组同名照片和 MOV / MP4");return;}
+   a.run(()->LivePhoto.pairs(uris,this::fileName),pairs->{
+    if(pairs.size()!=1){a.toast("请选择一组同名照片和 MOV / MP4");return;}
+    Uri photo=pairs.keySet().iterator().next();
+    a.confirm("将视频（含声音）附在照片后一起上传？分享原图链接也会分享动态部分。",()->accept.accept(photo,pairs.get(photo)));
+   });
+  });
+ }
  JSONObject upload(Uri uri,String endpoint,boolean multipart,long max)throws Exception{
+  return upload(uri,endpoint,multipart,max,null);
+ }
+ JSONObject upload(Uri uri,String endpoint,boolean multipart,long max,Uri movie)throws Exception{
   String name="file",mime=a.getContentResolver().getType(uri);try(android.database.Cursor c=a.getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=Inbox.safeName(c.getString(0));}catch(Exception ignored){}
   if(!"content".equals(uri.getScheme()))throw new IOException("仅接受授权文件");if(mime==null)mime="application/octet-stream";
   File f=File.createTempFile("irin-upload-",".tmp",a.getCacheDir());
   try{try(InputStream in=a.getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException("无法打开文件");byte[] b=new byte[65536];int n;long total=0;while((n=in.read(b))!=-1){total+=n;if(total>max)throw new IOException("文件大小超出限制");out.write(b,0,n);}}
+   if(movie!=null){
+    if(!"content".equals(movie.getScheme())||!ImportMedia.inspect(f).startsWith("image/"))throw new IOException("无效的动态照片");
+    long start=f.length();
+    try(InputStream in=a.getContentResolver().openInputStream(movie);OutputStream out=new FileOutputStream(f,true)){
+     if(in==null)throw new IOException("无法打开动态视频");
+     LivePhoto.copy(in,out,max-start);
+    }
+    try(FileInputStream in=new FileInputStream(f)){
+     if(LivePhoto.movie(in.getChannel(),start,f.length())==null)throw new IOException("不支持此动态视频，请选择完整的 MOV / MP4");
+    }
+   }else if(endpoint.equals("/ledger/ai/parse-image")){
+    try(RandomAccessFile still=new RandomAccessFile(f,"rw")){
+     LivePhoto.Clip clip=LivePhoto.scan(still.getChannel());
+     if(clip!=null)still.setLength(clip.start());
+    }
+   }
    MediaType mt=MediaType.parse(mime);if(mt==null)mt=BIN;Signals.Upload report=new Signals.Upload(a,name,f.length());boolean ok=false;try{RequestBody raw=report.body(f,mt);
    RequestBody body=multipart?new MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file",name,raw).build():raw;
    String target=multipart?endpoint:endpoint+(endpoint.contains("?")?"&":"?")+"filename="+path(name);
    JSONObject result=api.binary("POST",target,body);ok=true;return result;}finally{report.finish(ok);}
   }finally{f.delete();}
  }
- void pickUpload(String endpoint,String type,boolean multipart,long max,MainActivity.Success<JSONObject> done){a.pick(type,false,uris->{if(!uris.isEmpty())a.run(()->upload(uris.get(0),endpoint,multipart,max),done);});}
+ void pickUpload(String endpoint,String type,boolean multipart,long max,MainActivity.Success<JSONObject> done){
+  if(type.equals("image/*")&&!endpoint.startsWith("/ledger/")){
+   pickPhoto((photo,movie)->a.run(()->upload(photo,endpoint,multipart,max,movie),done));return;
+  }
+  a.pick(type,false,uris->{if(!uris.isEmpty())a.run(()->upload(uris.get(0),endpoint,multipart,max),done);});}
 
  // 日迹
  void diary(){
@@ -228,7 +294,7 @@ final class Modules {
    String url=drive?"/drive/nodes/"+id(j)+"/download":s(j,"url");if(url.isEmpty())continue;
    if(j==selected)index=urls.size();urls.add(url);
   }
-  if(!urls.isEmpty())new PhotoViewer(a,urls,index);
+  if(!urls.isEmpty())new PhotoViewer(a,urls,index,drive?companions(rows,true):galleryLinks(rows));
  }
   void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.loadGet(p,r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();h.addView(new FileBadge(a,j),new LinearLayout.LayoutParams(a.dp(46),a.dp(46)));a.hgap(h,12);LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);info.addView(title);a.gap(info,4);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));more.setContentDescription("更多操作");more.setMinWidth(a.dp(48));more.setPadding(0,0,0,0);more.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(new FolderState(folder,driveView,driveQuery,a.pages.getScrollY()));a.pulse();folder=s(j,"id");driveView="files";driveQuery="";refresh();}else if(!"trash".equals(driveView)&&FileBadge.photo(j))openGroup(array(r,"items"),j,true);else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
  void driveDetail(JSONObject j){String name=s(j,"name"),p="/drive/nodes/"+id(j);boolean isFolder="folder".equals(s(j,"kind"));if("trash".equals(driveView)){choose(name,new String[]{"恢复","彻底删除"},n->{if(n==0)mutate(()->api.post(p+"/restore",obj()));else remove("永久删除 "+name+"？此操作不可撤销。",p+"?permanent=1",null,this::refresh);});return;}
@@ -269,7 +335,12 @@ final class Modules {
      gallery.put(j);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,18,false));iv.setClipToOutline(true);
      if(video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setScaleType(ImageView.ScaleType.CENTER);}
      else thumbnail(s(j,"url"),iv);
-     iv.setContentDescription("查看媒体详情");iv.setOnClickListener(v->picDetail(j));row.addView(iv,new LinearLayout.LayoutParams(0,edge,1));
+     iv.setContentDescription("查看媒体详情");iv.setOnClickListener(v->picDetail(j));FrameLayout cell=new FrameLayout(a);cell.addView(iv,-1,-1);
+     if(j.optJSONObject("live")!=null){
+      TextView label=a.text("◎ LIVE",12,Color.WHITE,true);label.setBackground(a.bg(0xaa10231d,9,false));label.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
+      FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);lp.setMargins(a.dp(9),a.dp(9),0,0);cell.addView(label,lp);
+     }
+     row.addView(cell,new LinearLayout.LayoutParams(0,edge,1));
     }
    }
    if(page==picturePages.size()&&rows.length()>0&&r.optBoolean("hasMore")){
@@ -319,7 +390,7 @@ final class Modules {
   });
  }
   void URIcheck(String url)throws Exception{java.net.URI u=java.net.URI.create(url),o=java.net.URI.create(api.ORIGIN);String host=o.getHost();String suffix=host.contains(".")?host.substring(host.indexOf('.')+1):host;if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1||!("assets."+suffix).equals(u.getHost()))throw new IOException("不可信的图片域名");}
- void picDetail(JSONObject j){a.page("媒体详情");a.action(a.body,video(j)?"播放视频":"查看原图",true,()->{if(video(j))playVideo(s(j,"url"));else openGroup(gallery,j,false);});LinearLayout c=a.card(a.body);a.line(c,first(j,"original_name","key"),20,true);a.line(c,MainActivity.bytes(j.optLong("size"))+"  "+s(j,"mime_type"),14,false);a.line(c,date(j,"created_at"),13,false);a.line(c,s(j,"note"),15,true);a.line(c,join(array(j,"tags")),13,false);a.actions(a.body,"复制链接",()->a.copy(s(j,"url")),"分享链接",()->a.shareText(s(j,"url")));a.action(a.body,"复制 Markdown",false,()->a.copy(s(item(j,"formats"),"markdown")));a.action(a.body,"编辑信息",false,()->{MainActivity.Form f=a.new Form();EditText note=f.field("备注",s(j,"note"),true),tag=f.field("标签",join(array(j,"tags")).replace(" · ",","),false);f.show("编辑信息","保存",()->obj("note",value(note),"tags",tags(value(tag))),b->mutate(()->api.patch("/pics/images/"+path(s(j,"md5")),b)));});a.action(a.body,"删除媒体",false,()->remove("永久删除此媒体？引用该图片的内容可能受影响。","/pics/images/"+path(s(j,"md5")),null,this::refresh));}
+ void picDetail(JSONObject j){a.page("媒体详情");a.action(a.body,video(j)?"播放视频":j.optJSONObject("live")!=null?"查看原图与 Live 动态":"查看原图",true,()->{if(video(j))playVideo(s(j,"url"));else openGroup(gallery,j,false);});LinearLayout c=a.card(a.body);a.line(c,first(j,"original_name","key"),20,true);a.line(c,MainActivity.bytes(j.optLong("size"))+"  "+s(j,"mime_type"),14,false);a.line(c,date(j,"created_at"),13,false);a.line(c,s(j,"note"),15,true);a.line(c,join(array(j,"tags")),13,false);a.actions(a.body,"复制链接",()->a.copy(s(j,"url")),"分享链接",()->a.shareText(s(j,"url")));a.action(a.body,"复制 Markdown",false,()->a.copy(s(item(j,"formats"),"markdown")));a.action(a.body,"编辑信息",false,()->{MainActivity.Form f=a.new Form();EditText note=f.field("备注",s(j,"note"),true),tag=f.field("标签",join(array(j,"tags")).replace(" · ",","),false);f.show("编辑信息","保存",()->obj("note",value(note),"tags",tags(value(tag))),b->mutate(()->api.patch("/pics/images/"+path(s(j,"md5")),b)));});a.action(a.body,"删除媒体",false,()->remove("永久删除此媒体？引用该图片的内容可能受影响。","/pics/images/"+path(s(j,"md5")),null,this::refresh));}
  void mediaList(JSONArray imgs,java.util.function.Consumer<JSONObject> remove){photos(a.body,imgs);for(int i=0;i<imgs.length();i++){JSONObject j=imgs.optJSONObject(i);if(j!=null)a.listItem(a.body,first(j,"orig_filename","original_name","name","mime_type"),"图片附件",()->{if(remove==null)a.copy(s(j,"url"));else choose("图片",new String[]{"复制链接","移除图片"},n->{if(n==0)a.copy(s(j,"url"));else remove.accept(j);});});}}
  // 订阅管理
  void subscriptions(){new Planner(a).smartButton(true);
@@ -419,11 +490,12 @@ final class Modules {
     Uri.parse(first(j,"url","public_url")).getPath()!=null&&Uri.parse(first(j,"url","public_url")).getPath().matches("(?i).*\\.(mp4|mov|webm|m4v|mkv|3gp)");
  }
  androidx.media3.exoplayer.ExoPlayer playing;
- void playVideo(String url){
+ void playVideo(String url){playVideo(url,null);}
+ void playVideo(String url,File clip){
   try{
-   Request req=imageCall(url).request();
+   Request req=clip==null?imageCall(url).request():null;
    var source=new androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(api.http);
-   String token=req.header("CF-Access-Token");
+   String token=req==null?null:req.header("CF-Access-Token");
    if(token!=null)source.setDefaultRequestProperties(Collections.singletonMap("CF-Access-Token",token));
    var player=new androidx.media3.exoplayer.ExoPlayer.Builder(a).build();
    playing=player;
@@ -434,16 +506,18 @@ final class Modules {
    root.setOnApplyWindowInsetsListener((v,in)->{var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(b.left,b.top,b.right,b.bottom);return in;});
    TextView close=a.text("关闭",16,Color.WHITE,true);close.setGravity(Gravity.CENTER);close.setOnClickListener(v->dialog.dismiss());
    root.addView(close,a.dp(80),a.dp(48));root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
-   dialog.setContentView(root);dialog.setOnDismissListener(d->{view.setPlayer(null);player.release();if(playing==player)playing=null;});
+   dialog.setContentView(root);dialog.setOnDismissListener(d->{view.setPlayer(null);player.release();if(clip!=null)clip.delete();if(playing==player)playing=null;});
    dialog.show();
    player.addListener(new androidx.media3.common.Player.Listener(){
     public void onPlayerError(androidx.media3.common.PlaybackException error){dialog.dismiss();a.toast("视频播放失败，请检查网络或视频格式");}
    });
-   player.setMediaSource(new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(source).createMediaSource(androidx.media3.common.MediaItem.fromUri(req.url().toString())));
+   if(clip!=null)player.setMediaItem(androidx.media3.common.MediaItem.fromUri(Uri.fromFile(clip)));
+   else player.setMediaSource(new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(source).createMediaSource(androidx.media3.common.MediaItem.fromUri(req.url().toString())));
    player.prepare();player.play();
-  }catch(Exception e){if(playing!=null){playing.release();playing=null;}a.toast("无法打开视频");}
+  }catch(Exception e){if(clip!=null)clip.delete();if(playing!=null){playing.release();playing=null;}a.toast("无法打开视频");}
  }
  void photos(LinearLayout parent,JSONArray media){
+  Map<String,String> linked=companions(media,false);
   ArrayList<String> urls=new ArrayList<>();
   for(int i=0;i<media.length();i++){JSONObject m=media.optJSONObject(i);if(m==null)continue;String url=first(m,"url","public_url");if(url.isEmpty())continue;
    if(video(m)){
@@ -467,7 +541,7 @@ final class Modules {
    };
    iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));
    row.addView(iv,new LinearLayout.LayoutParams(0,a.dp(single?228:104),1));thumbnail(url,iv);
-   iv.setOnClickListener(v->new PhotoViewer(a,urls,index));
+   iv.setOnClickListener(v->new PhotoViewer(a,urls,index,linked));
   }
  }
 }

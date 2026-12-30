@@ -29,20 +29,34 @@ final class PhotoViewer extends View {
  private final List<android.net.Uri> local;
  private final LinearLayout scene;
  private final Runnable redraw=this::decode;
+ private final Map<String,String> links;
+ private final List<android.net.Uri> draftFiles;
+ private final TextView live;
+ private Runnable play;
  PhotoViewer(MainActivity a,List<String> items,int start){
-  this(a,items,start,null);
+  this(a,items,start,Collections.emptyMap());
  }
- static void draft(MainActivity a,List<android.net.Uri> selected,int start){
-  new PhotoViewer(a,Collections.nCopies(selected.size(),""),start,new ArrayList<>(selected));
+ PhotoViewer(MainActivity a,List<String> items,int start,Map<String,String> links){
+  this(a,items,start,null,links,Collections.emptyList());
  }
- private PhotoViewer(MainActivity a,List<String> items,int start,List<android.net.Uri> picked){
-  super(a);host=a;urls=items;local=picked;
+ static void draft(MainActivity a,List<android.net.Uri> selected,int start,List<android.net.Uri> all){
+  new PhotoViewer(a,Collections.nCopies(selected.size(),""),start,new ArrayList<>(selected),Collections.emptyMap(),all);
+ }
+ private PhotoViewer(MainActivity a,List<String> items,int start,List<android.net.Uri> picked,Map<String,String> pairs,List<android.net.Uri> all){
+  super(a);links=pairs;draftFiles=all;
+  host=a;urls=items;local=picked;
   setClickable(true);setContentDescription("图片，轻触关闭，双击缩放");
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
   LinearLayout root=a.col();scene=root;root.setBackgroundColor(Color.BLACK);
-  root.addView(this,-1,-1);
+  FrameLayout stage=new FrameLayout(a);root.addView(stage,-1,-1);stage.addView(this,-1,-1);
+  live=control("◎ LIVE  ▶",()->{if(play!=null)play.run();});
+  live.setBackground(a.bg(0xbb17251f,24,false));live.setContentDescription("播放动态照片");
+  live.setPadding(a.dp(16),0,a.dp(16),0);
+  FrameLayout.LayoutParams lpLive=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+  lpLive.topMargin=a.dp(48);stage.addView(live,lpLive);live.setVisibility(GONE);
   setVerticalScrollBarEnabled(false);setHorizontalScrollBarEnabled(false);
   gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
+   public void onLongPress(MotionEvent e){if(play!=null&&live.isEnabled()&&!multi)play.run();}
    public boolean onDown(MotionEvent e){fromTop=decoder==null||y>=-1;return true;}
    public boolean onDoubleTap(MotionEvent e){if(scale>fit*1.1f)fitWidth();else zoom(2.5f,e.getX(),e.getY());return true;}
    public boolean onScroll(MotionEvent down,MotionEvent now,float dx,float dy){
@@ -84,7 +98,83 @@ final class PhotoViewer extends View {
  }
  boolean pinchActive(){return pinch.isInProgress();}
  TextView control(String s,Runnable action){TextView t=host.text(s,15,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setMinWidth(host.dp(76));t.setMinHeight(host.dp(48));t.setOnClickListener(v->action.run());return t;}
+ void offer(int g,Runnable action){
+  host.handler.post(()->{
+   if(g!=generation||closing||!dialog.isShowing())return;
+   play=action;live.setEnabled(true);live.setVisibility(VISIBLE);
+  });
+ }
+ void discover(int g,int i,String url){
+  if(g!=generation)return;
+  String paired=links.get(url);
+  if(paired!=null){offer(g,()->host.modules.playVideo(paired));return;}
+  if(local!=null){
+   android.net.Uri movie=LivePhoto.pairs(draftFiles,host.modules::fileName).get(local.get(i));
+   if(movie!=null){offer(g,()->extract(g,i,movie,null));return;}
+  }
+  try{
+   LivePhoto.Clip range;
+   if(local!=null){
+    File temp=File.createTempFile("motion-still-",".bin",host.getCacheDir());
+    try{
+     try(InputStream in=host.getContentResolver().openInputStream(local.get(i));OutputStream out=new FileOutputStream(temp)){
+      if(in==null)return;LivePhoto.copy(in,out,ImportMedia.LIMIT);
+     }
+     try(FileInputStream source=new FileInputStream(temp)){range=LivePhoto.scan(source.getChannel());}
+    }finally{temp.delete();}
+   }else{
+    try(FileInputStream source=host.modules.original(url)){range=LivePhoto.scan(source.getChannel());}
+   }
+   if(range!=null){offer(g,()->extract(g,i,null,range));return;}
+   // Notes and inventory links may only contain the CDN URL, without gallery metadata.
+   if(g!=generation||local!=null||!url.matches("https://[^/]+/[0-9a-f]{32}[.](jpg|heic|avif|webp)"))return;
+   host.modules.URIcheck(url);
+   String hash=url.substring(url.lastIndexOf('/')+1).split("[.]")[0];
+   org.json.JSONArray items=Api.array(host.api.get("/pics/images?limit=1&q="+hash),"items");
+   org.json.JSONObject image=items.optJSONObject(0);
+   if(image==null||!url.equals(image.optString("url")))return;
+   org.json.JSONObject metadata=image.optJSONObject("live");
+   if(metadata!=null&&!metadata.optString("url").isEmpty()){
+    String movie=metadata.optString("url");offer(g,()->host.modules.playVideo(movie));
+   }
+  }catch(Exception ignored){/* A still remains usable offline or with unsupported metadata. */}
+ }
+ void extract(int g,int i,android.net.Uri movie,LivePhoto.Clip clip){
+  if(g!=generation||worker.isShutdown()||!live.isEnabled())return;
+  live.setEnabled(false);
+  worker.execute(()->{
+   File temp=null;
+   try{
+    temp=File.createTempFile("motion-video-",".mp4",host.getCacheDir());
+    try(InputStream in=local==null?host.modules.original(urls.get(i)):
+      host.getContentResolver().openInputStream(movie==null?local.get(i):movie);
+      OutputStream out=new FileOutputStream(temp)){
+     if(in==null)throw new IOException();
+     if(clip==null)LivePhoto.copy(in,out,ImportMedia.LIMIT);
+     else{
+      long skip=clip.start(),left=clip.length();
+      while(skip>0){long n=in.skip(skip);if(n==0){if(in.read()<0)throw new EOFException();n=1;}skip-=n;}
+      byte[] buf=new byte[65536];
+      while(left>0){
+       if(g!=generation)throw new InterruptedIOException();
+       int n=in.read(buf,0,(int)Math.min(left,buf.length));if(n<0)throw new EOFException();
+       out.write(buf,0,n);left-=n;
+      }
+     }
+    }
+    File ready=temp;
+    host.handler.post(()->{
+     if(g!=generation||closing||!dialog.isShowing()||host.isDestroyed()){ready.delete();return;}
+     live.setEnabled(true);host.modules.playVideo(null,ready);
+    });
+   }catch(Exception error){
+    if(temp!=null)temp.delete();
+    host.handler.post(()->{if(g==generation){live.setEnabled(true);host.toast("动态视频读取失败，原图仍可查看");}});
+   }
+  });
+ }
  void clear(){
+  play=null;live.setVisibility(GONE);
   generation++;removeCallbacks(redraw);
   BitmapRegionDecoder old=decoder;decoder=null;if(old!=null)worker.execute(old::recycle);
   region=base=null;busy=dirty=false;invalidate();
@@ -96,6 +186,7 @@ final class PhotoViewer extends View {
   Bitmap cached=preview(i);if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
   int g=generation;String url=urls.get(i);busy=true;
   warm(i-1);warm(i+1);
+  host.modules.images.execute(()->discover(g,i,url));
   worker.execute(()->{
    BitmapRegionDecoder dec=null;
    try{
