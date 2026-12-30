@@ -32,7 +32,7 @@ final class Planner {
   head.getChildAt(2).setContentDescription("下个月");
   for(int n=0;n<3;n++)a.tap(head.getChildAt(n),a.surface,15,false);
   a.gap(panel,8);LinearLayout week=a.row();panel.addView(week);a.gap(panel,6);
-  for(String w:new String[]{"一","二","三","四","五","六","日"}){TextView t=a.text(w,13,a.muted,false);t.setGravity(Gravity.CENTER);a.weight(week,t);}
+  for(String w:new String[]{"一","二","三","四","五","六","日"}){TextView t=a.text(w,13,("六".equals(w)||"日".equals(w))?Design.seal(a.dark):a.muted,false);t.setGravity(Gravity.CENTER);a.weight(week,t);}
   int start=month.atDay(1).getDayOfWeek().getValue()-1;
   cells.clear();
   for(int n=0;n<start+month.lengthOfMonth();n+=7){
@@ -57,13 +57,13 @@ final class Planner {
   dateBox.removeAllViews();
   Scenery.dateCard(a,dateBox,day,()->select(LocalDate.now(DiaryTime.ZONE)));
   events.removeAllViews();
-  a.gap(events,8);a.heading(events,DiaryTime.heading(day.toString())+" · 安排");
+  a.gap(events,2);a.heading(events,DiaryTime.heading(day.toString())+" · 安排");
   String today=DiaryTime.today();
   cells.forEach((date,t)->{
    boolean sel=day.equals(date),now=date.toString().equals(today);
    t.setSelected(sel);t.setTextColor(sel?(a.dark?a.paper:0xffffffff):now?a.accent:a.ink);
    t.setTypeface(android.graphics.Typeface.create(t.getTypeface(),sel||now?680:485,false));
-   a.tap(t,sel?a.accent:now?a.soft:a.surface,14,false);
+   a.tap(t,sel?Design.seal(a.dark):now?a.soft:a.surface,22,false);
    t.setCompoundDrawables(null,null,null,null);t.setPadding(0,0,0,0);
   });
   int count=0;

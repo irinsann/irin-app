@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
  Typeface song;
  NoteEditor notebook;
  static final int RADIUS=Design.RADIUS;
- void theme(){song=prefs().getInt("font",0)==0?getResources().getFont(R.font.irin_song):Typeface.DEFAULT;dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;int mode=prefs().getInt("mode",0);if(mode!=0)dark=mode==2;paper=Color.parseColor(dark?"#141716":"#F5F3ED");surface=Color.parseColor(dark?"#202422":"#FFFEFA");ink=Color.parseColor(dark?"#F3F1E9":"#202822");muted=Color.parseColor(dark?"#BBC4BD":"#58645C");border=Color.parseColor(dark?"#3B423E":"#DFE1D8");int tone=prefs().getInt("tone",0);accent=Design.accent(dark,tone);soft=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,dark?.18f:.10f);}
+ void theme(){song=prefs().getInt("font",0)==0?getResources().getFont(R.font.irin_song):Typeface.DEFAULT;dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;int mode=prefs().getInt("mode",0);if(mode!=0)dark=mode==2;paper=Color.parseColor(dark?"#211F1C":"#EFEADE");surface=Color.parseColor(dark?"#2D2A25":"#FFFBF3");ink=Color.parseColor(dark?"#F6F0E4":"#28271F");muted=Color.parseColor(dark?"#C6BFB3":"#645F54");border=Color.parseColor(dark?"#504B43":"#DAD2C2");int tone=prefs().getInt("tone",0);accent=Design.accent(dark,tone);soft=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,dark?.18f:.10f);}
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(Math.max(1,dp(.65f)),border);return b;}
  void tap(View v,int c,int radius,boolean stroke){
@@ -68,10 +68,10 @@ public final class MainActivity extends Activity {
  void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  void hgap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(n),1));}
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
- TextView button(String title,boolean primary,Runnable click){TextView t=text(title,14,primary?(dark?paper:Color.WHITE):ink,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(Design.TOUCH));t.setPadding(dp(7),dp(5),dp(7),dp(5));tap(t,primary?accent:surface,16,!primary);t.setTextColor(primary?(dark?paper:Color.WHITE):accent);t.setOnClickListener(v->click.run());t.setFocusable(true);return t;}
+ TextView button(String title,boolean primary,Runnable click){TextView t=text(title,14,primary?(dark?paper:Color.WHITE):ink,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(Design.TOUCH));t.setPadding(dp(7),dp(5),dp(7),dp(5));tap(t,primary?accent:surface,9,!primary);t.setTextColor(primary?(dark?paper:Color.WHITE):accent);t.setOnClickListener(v->click.run());t.setFocusable(true);return t;}
  void action(LinearLayout l,String title,boolean primary,Runnable click){l.addView(button(title,primary,click),new LinearLayout.LayoutParams(-1,-2));gap(l,8);}
  void actions(LinearLayout l,String a,Runnable ra,String b,Runnable rb){LinearLayout r=row();weight(r,button(a,l!=body||l.getChildCount()==0,ra));hgap(r,8);weight(r,button(b,false,rb));l.addView(r);gap(l,9);}
- LinearLayout card(LinearLayout l){LinearLayout c=col();c.setPadding(dp(16),dp(15),dp(16),dp(15));tap(c,surface,RADIUS,true);c.setElevation(dark?0:dp(1));c.setOutlineSpotShadowColor(0x3324322a);l.addView(c,new LinearLayout.LayoutParams(-1,-2));gap(l,12);return c;}
+ LinearLayout card(LinearLayout l){LinearLayout c=col();c.setPadding(dp(15),dp(13),dp(15),dp(13));tap(c,surface,RADIUS,true);c.setElevation(dark?0:dp(1));c.setOutlineSpotShadowColor(0x3324322a);l.addView(c,new LinearLayout.LayoutParams(-1,-2));gap(l,Design.GAP);return c;}
  TextView heading(LinearLayout l,String s){TextView t=text(s,21,ink,true);l.addView(t);gap(l,8);return t;}
  void line(LinearLayout l,String s,int size,boolean strong){if(s==null||s.trim().isEmpty())return;TextView t=text(s,size,strong?ink:muted,strong);l.addView(t);gap(l,5);}
  boolean detail;
@@ -124,7 +124,7 @@ public final class MainActivity extends Activity {
  }
  FrameLayout switchButton;
  ScrollView pages;
- void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackgroundColor(paper);root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
+ void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackground(new Scenery(this,paper,0));root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
   swipe=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
   swipe.setColorSchemeColors(accent);swipe.setProgressBackgroundColorSchemeColor(surface);
@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
   swipe.setProgressViewOffset(false,dp(16),dp(86));
 
 
-  GradientDrawable topGlass=bg((surface&0xffffff)|0xf6000000,40,false);
+  GradientDrawable topGlass=bg((surface&0xffffff)|0xfa000000,13,false);
   topGlass.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
   toolbar.setBackground(topGlass);toolbar.setClickable(true);toolbar.setPadding(dp(5),dp(4),dp(5),dp(4));
   FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(-2,dp(56),Gravity.TOP|Gravity.START);
@@ -233,7 +233,7 @@ public final class MainActivity extends Activity {
     String key=keys[k],title=k==0?"主页":k==keys.length-1?"设置":TITLES[k-1];
     LinearLayout tile=row();boolean selected=key.equals(current);
     tile.setSelected(selected);tile.setMinimumHeight(dp(50));tile.setGravity(Gravity.CENTER);tile.setContentDescription(title);tile.setTooltipText(title);
-    tap(tile,selected?accent:surface,18,!selected);
+    tap(tile,selected?accent:surface,9,!selected);
     int fg=selected?(dark?paper:Color.WHITE):ink;
     ImageView ic=glyph(k==0?8:k==keys.length-1?14:k-1,selected?fg:accent,24);
     if(key.equals("localsend"))ic.setImageResource(R.drawable.ir_lansend);
@@ -243,12 +243,12 @@ public final class MainActivity extends Activity {
    }gap(grid,9);
   }
   ImageView add=tool(13,"导入文件",()->{dialog.dismiss();sharePage();});
-  add.setTooltipText("导入文件");tap(add,soft,16,false);grid.addView(add,-1,dp(48));
+  add.setTooltipText("导入文件");tap(add,soft,9,false);grid.addView(add,-1,dp(48));
   ScrollView sc=new ScrollView(this);sc.addView(grid);sc.setVerticalScrollBarEnabled(false);
   dialog.setContentView(sc);dialog.show();styleSheet(dialog);dialog.getWindow().setLayout(Math.min(dp(304),getResources().getDisplayMetrics().widthPixels-dp(16)),-2);Motion.reveal(grid,0,.8f);
  }
  void styleSheet(Dialog dialog){
-  Window w=dialog.getWindow();w.setWindowAnimations(R.style.IrinSheetMotion);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(bg(paper,26,false));
+  Window w=dialog.getWindow();w.setWindowAnimations(R.style.IrinSheetMotion);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(new Scenery(this,paper,14));
   w.setLayout(Math.min(dp(560),getResources().getDisplayMetrics().widthPixels-dp(16)),-2);
   WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(8);lp.dimAmount=.32f;w.setAttributes(lp);
  }
@@ -259,7 +259,7 @@ public final class MainActivity extends Activity {
  }
  LinearLayout banner(String title,String sub){
   LinearLayout box=col();box.setPadding(dp(18),dp(14),dp(18),dp(14));box.setBackground(new Scenery(this));
-  box.addView(text(title,14,0xffe1f3eb,false));gap(box,5);TextView big=text(sub,30,Color.WHITE,true);big.setFontFeatureSettings("tnum");big.setTypeface(song,Typeface.BOLD);box.addView(big);return box;
+  box.addView(text(title,14,0xfff0e5cd,false));gap(box,8);View rule=new View(this);rule.setBackgroundColor(0x66f0e5cd);box.addView(rule,-1,1);gap(box,7);TextView big=text(sub,30,Color.WHITE,true);big.setFontFeatureSettings("tnum");big.setTypeface(song,Typeface.BOLD);box.addView(big);return box;
  }
 
  Belongings belongings;
@@ -342,7 +342,7 @@ public final class MainActivity extends Activity {
  Dialog browserWindow(String url){
   if(!url.startsWith("https://"))throw new IllegalArgumentException("仅允许 HTTPS");
   Dialog window=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
-  LinearLayout wrap=col();wrap.setBackgroundColor(paper);
+  LinearLayout wrap=col();wrap.setBackground(new Scenery(this,paper,0));
   wrap.setOnApplyWindowInsetsListener((v,in)->{var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(b.left,b.top,b.right,b.bottom);return in;});
   BrowserPane pane=new BrowserPane(this,true);browser=pane;
   LinearLayout r=row();weight(r,button("返回",false,()->{if(!pane.back())window.dismiss();}));
@@ -441,7 +441,7 @@ public final class MainActivity extends Activity {
  static String date(long n){return n<=0?"":new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date(n));}
  class Form{
   final LinearLayout content=col();final ScrollView scroll=new ScrollView(MainActivity.this);
-  Form(){scroll.setVerticalScrollBarEnabled(false);scroll.setBackgroundColor(paper);content.setPadding(dp(20),dp(6),dp(20),dp(8));scroll.addView(content);}
+  Form(){scroll.setVerticalScrollBarEnabled(false);scroll.setBackground(new Scenery(MainActivity.this,paper,0));content.setPadding(dp(20),dp(6),dp(20),dp(8));scroll.addView(content);}
   EditText field(String label,String value,boolean multi){line(content,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(Design.size(16,prefs().getInt("scale",0)));e.setMinHeight(dp(52));e.setLineSpacing(dp(3),1.12f);e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setBackground(bg(surface,14,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,14,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){e.setMinLines(4);e.setGravity(Gravity.TOP);}else e.setSingleLine(true);e.setTypeface(song);content.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(content,12);return e;}
   Spinner select(String label,String[] choices,int index){line(content,label,13,true);Spinner s=new Spinner(MainActivity.this);ArrayAdapter<String> adapter=new ArrayAdapter<>(MainActivity.this,android.R.layout.simple_spinner_dropdown_item,choices);s.setAdapter(adapter);s.setSelection(Math.max(0,Math.min(index,choices.length-1)));s.setMinimumHeight(dp(52));s.setBackground(bg(surface,14,true));s.setPadding(dp(12),0,dp(12),0);content.addView(s);gap(content,8);return s;}
   CheckBox check(String label,boolean v){CheckBox c=new CheckBox(MainActivity.this);c.setText(label);c.setTypeface(song);c.setTextColor(ink);c.setChecked(v);content.addView(c);gap(content,6);return c;}

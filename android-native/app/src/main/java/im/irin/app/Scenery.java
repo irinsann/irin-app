@@ -2,74 +2,68 @@ package im.irin.app;
 
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
-import android.view.*;
 import android.widget.*;
-import androidx.core.graphics.ColorUtils;
 import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Random;
 
-/** Scales with its host. The left side is reserved for live, accessible text. */
+/** One small, transparent fibre tile shared by all sheets. */
 final class Scenery extends Drawable {
- private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
- private final Path hills=new Path();
- private final int base,light;
- private final boolean night;
+ private static final Bitmap TILE=makeTile();
+ private final Paint grain=new Paint(Paint.ANTI_ALIAS_FLAG),base=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final float radius;
- private LinearGradient sky;
- Scenery(MainActivity a){
-  night=a.dark;
-  int tone=Design.accent(false,a.prefs().getInt("tone",0));
-  base=ColorUtils.blendARGB(tone,0xff121b22,night?.72f:.49f);
-  light=ColorUtils.blendARGB(tone,night?0xff344258:0xffced6b3,night?.65f:.42f);
-  radius=a.dp(26);
+ private final RectF area=new RectF();
+ private static Bitmap makeTile(){
+  Bitmap tile=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
+  Random random=new Random(31);
+  int[] pixels=new int[192*192];
+  for(int n=0;n<pixels.length;n++){
+   int alpha=random.nextInt(10);
+   pixels[n]=(alpha<<24)|(random.nextBoolean()?0xffffff:0x321f12);
+  }
+  tile.setPixels(pixels,0,192,0,0,192,192);
+  Canvas c=new Canvas(tile);
+  Paint fibre=new Paint(Paint.ANTI_ALIAS_FLAG);
+  fibre.setColor(0x115e4934);
+  for(int i=0;i<100;i++){
+   float x=random.nextInt(192),y=random.nextInt(192);
+   c.drawLine(x,y,x+2+random.nextInt(8),y+random.nextInt(5)-2,fibre);
+  }
+  return tile;
  }
- @Override protected void onBoundsChange(Rect r){
-  sky=new LinearGradient(0,0,r.width(),r.height()*.48f,new int[]{base,ColorUtils.blendARGB(base,light,.28f),light},new float[]{0,.54f,1},Shader.TileMode.CLAMP);
+ Scenery(MainActivity a){this(a,a.dark?0xff233831:0xff29473c,Design.RADIUS);}
+ Scenery(MainActivity a,int color,int corners){
+  radius=a.dp(corners);
+  base.setColor(color);
+  grain.setShader(new BitmapShader(TILE,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT));
  }
+ @Override protected void onBoundsChange(Rect bounds){area.set(bounds);}
  @Override public void draw(Canvas c){
-  Rect r=getBounds();float w=r.width(),h=r.height();
-  if(w<=0||h<=0)return;
-  c.save();c.translate(r.left,r.top);
-  hills.reset();hills.addRoundRect(0,0,w,h,radius,radius,Path.Direction.CW);c.clipPath(hills);
-  brush.setShader(sky);c.drawRect(0,0,w,h,brush);brush.setShader(null);
-  float unit=Math.min(w*.065f,h*.17f),x=w*.82f,y=h*.32f;
-  brush.setColor(0x18fff2ca);c.drawCircle(x,y,unit*1.52f,brush);
-  brush.setColor(night?0xffe1e9e9:0xffffdfaa);c.drawCircle(x,y,unit,brush);
-  if(night){
-   brush.setColor(0xaaffffef);
-   for(int i=1;i<13;i++)c.drawCircle(w*(.48f+(i*37%47)*.01f),h*(.08f+(i*17%32)*.01f),unit*(i%3==0?.045f:.026f),brush);
-  }
-  for(int n=0;n<3;n++){
-   hills.reset();hills.moveTo(0,h);
-   for(int i=0;i<=120;i++){
-    float u=i/120f;
-    double wave=.085*Math.sin(16*u+n*3)+.027*Math.sin(41*u+n)+.009*Math.sin(125*u);
-    hills.lineTo(w*u,h*(float)(1.04+wave+(.16*n-.72)*u));
-   }
-   hills.lineTo(w,h);hills.close();
-   brush.setColor(n==0?0x46e0ede0:n==1?0x8024363b:0xaf101d24);c.drawPath(hills,brush);
-  }
-  c.restore();
+  c.drawRoundRect(area,radius,radius,base);
+  c.drawRoundRect(area,radius,radius,grain);
  }
- @Override public void setAlpha(int alpha){brush.setAlpha(alpha);}
- @Override public void setColorFilter(ColorFilter filter){brush.setColorFilter(filter);}
+ @Override public void setAlpha(int alpha){base.setAlpha(alpha);grain.setAlpha(alpha);invalidateSelf();}
+ @Override public void setColorFilter(ColorFilter f){base.setColorFilter(f);grain.setColorFilter(f);invalidateSelf();}
  @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 
  static void dateCard(MainActivity a,LinearLayout host,LocalDate day,Runnable todayAction){
-  LinearLayout box=a.col();box.setBackground(new Scenery(a));
-  box.setPadding(a.dp(20),a.dp(17),a.dp(16),a.dp(18));
-  LocalDate today=LocalDate.now(DiaryTime.ZONE);
-  boolean now=day.equals(today);
-  TextView month=a.text(day.getYear()+" 年  "+day.getMonthValue()+" 月",14,0xffedf5ed,false);
-  box.addView(month);a.gap(box,4);
-  LinearLayout row=a.row();box.addView(row);
-  TextView number=a.text(String.format(Locale.ROOT,"%02d",day.getDayOfMonth()),44,Color.WHITE,true);
-  number.setFontFeatureSettings("tnum");row.addView(number);a.hgap(row,12);
-  LinearLayout copy=a.col();row.addView(copy);
-  copy.addView(a.text("星期"+"一二三四五六日".charAt(day.getDayOfWeek().getValue()-1),16,Color.WHITE,true));
-  a.gap(copy,4);
-  copy.addView(a.text(now?"今天":"回到今天",13,0xffeef6ef,false));
+  LinearLayout box=a.row();
+  a.tap(box,Color.TRANSPARENT,8,false);
+  box.setPadding(a.dp(4),a.dp(4),a.dp(4),a.dp(8));
+  boolean now=day.equals(LocalDate.now(DiaryTime.ZONE));
+  TextView number=a.text(String.format(Locale.ROOT,"%02d",day.getDayOfMonth()),38,Design.seal(a.dark),true);
+  number.setFontFeatureSettings("tnum");box.addView(number);a.hgap(box,12);
+  LinearLayout copy=a.col();a.weight(box,copy);
+  copy.addView(a.text("星期"+"一二三四五六日".charAt(day.getDayOfWeek().getValue()-1),16,a.ink,true));
+  copy.addView(a.text(day.getYear()+" 年 "+day.getMonthValue()+" 月",13,a.muted,false));
+  TextView mark=a.text(now?"今天":"回到今天",13,Design.seal(a.dark),true);
+  mark.setPadding(a.dp(8),a.dp(5),a.dp(8),a.dp(5));
+  var outline=a.bg(Color.TRANSPARENT,3,false);
+  outline.setStroke(Math.max(1,a.dp(.8f)),Design.seal(a.dark));
+  mark.setBackground(outline);box.addView(mark);
   box.setOnClickListener(v->todayAction.run());
-  host.addView(box,-1,-2);a.gap(host,14);
+  host.addView(box,-1,-2);
+  android.view.View rule=new android.view.View(a);
+  rule.setBackgroundColor(a.muted);host.addView(rule,-1,1);a.gap(host,10);
  }
 }
