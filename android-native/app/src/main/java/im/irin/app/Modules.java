@@ -97,7 +97,7 @@ final class Modules {
   for(int i=0;i<rows.length();i++){
    JSONObject j=rows.optJSONObject(i);if(j==null||"folder".equals(s(j,"kind")))continue;all.add(j);
   }
-  LivePhoto.pairs(all,j->first(j,"original_name","orig_filename","name")).forEach((photo,movie)->{
+  LivePhoto.pairs(all,j->(drive?s(j,"parent_id")+"/":"")+first(j,"original_name","orig_filename","name")).forEach((photo,movie)->{
    String aUrl=drive?"/drive/nodes/"+id(photo)+"/download":first(photo,"url","public_url");
    String bUrl=drive?"/drive/nodes/"+id(movie)+"/download":first(movie,"url","public_url");
    if(!aUrl.isEmpty()&&!bUrl.isEmpty()&&!links.containsKey(aUrl))links.put(aUrl,bUrl);
@@ -110,7 +110,8 @@ final class Modules {
   }catch(Exception ignored){}
   return "";
  }
- void pickPhoto(java.util.function.BiConsumer<Uri,Uri> accept){
+ void pickPhoto(java.util.function.BiConsumer<Uri,Uri> accept){pickPhoto(accept,true);}
+ void pickPhoto(java.util.function.BiConsumer<Uri,Uri> accept,boolean uploadMovie){
   a.pick("irin/media",true,uris->{
    if(uris.size()==1){
     Uri uri=uris.get(0);
@@ -121,6 +122,7 @@ final class Modules {
    a.run(()->LivePhoto.pairs(uris,this::fileName),pairs->{
     if(pairs.size()!=1){a.toast("请选择一组同名照片和 MOV / MP4");return;}
     Uri photo=pairs.keySet().iterator().next();
+    if(!uploadMovie){accept.accept(photo,pairs.get(photo));return;}
     a.confirm("将视频（含声音）附在照片后一起上传？分享原图链接也会分享动态部分。",()->accept.accept(photo,pairs.get(photo)));
    });
   });
@@ -143,20 +145,21 @@ final class Modules {
     try(FileInputStream in=new FileInputStream(f)){
      if(LivePhoto.movie(in.getChannel(),start,f.length())==null)throw new IOException("不支持此动态视频，请选择完整的 MOV / MP4");
     }
-   }else if(endpoint.equals("/ledger/ai/parse-image")){
-    try(RandomAccessFile still=new RandomAccessFile(f,"rw")){
-     LivePhoto.Clip clip=LivePhoto.scan(still.getChannel());
-     if(clip!=null)still.setLength(clip.start());
-    }
    }
+   byte[] preview=endpoint.equals("/ledger/ai/parse-image")?ImagePreview.jpeg(a,uri):null;
    MediaType mt=MediaType.parse(mime);if(mt==null)mt=BIN;Signals.Upload report=new Signals.Upload(a,name,f.length());boolean ok=false;try{RequestBody raw=report.body(f,mt);
-   RequestBody body=multipart?new MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file",name,raw).build():raw;
+   RequestBody body=raw;
+   if(multipart){
+    MultipartBody.Builder form=new MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file",name,raw);
+    if(preview!=null)form.addFormDataPart("ai_image","preview.jpg",RequestBody.create(preview,MediaType.get("image/jpeg")));
+    body=form.build();
+   }
    String target=multipart?endpoint:endpoint+(endpoint.contains("?")?"&":"?")+"filename="+path(name);
    JSONObject result=api.binary("POST",target,body);ok=true;return result;}finally{report.finish(ok);}
   }finally{f.delete();}
  }
  void pickUpload(String endpoint,String type,boolean multipart,long max,MainActivity.Success<JSONObject> done){
-  if(type.equals("image/*")&&!endpoint.startsWith("/ledger/")){
+  if(type.equals("image/*")){
    pickPhoto((photo,movie)->a.run(()->upload(photo,endpoint,multipart,max,movie),done));return;
   }
   a.pick(type,false,uris->{if(!uris.isEmpty())a.run(()->upload(uris.get(0),endpoint,multipart,max),done);});}
@@ -228,14 +231,16 @@ final class Modules {
   a.loadGet("/ledger/bootstrap?month="+month,r->{ledgerData=r;JSONObject summary=item(r,"summary");LinearLayout c=a.banner(ledgerMonth+"  ·  支出",cash(summary,"expense_cents"));a.gap(c,6);c.addView(a.text("收入  "+cash(summary,"income_cents")+"     结余  "+money(summary.optLong("income_cents")-summary.optLong("expense_cents")),14,Color.WHITE,false));top.addView(c);a.gap(top,10);
    metrics(top,"待还分期",cash(summary,"pending_installment_cents"),"总欠款",cash(summary,"total_debt_cents"),"储值余额",cash(summary,"total_prepaid_balance_cents"));});
   a.loadGet(query,r->{a.heading(a.body,"流水");transactions(array(r,"transactions"),0);});}
-  void ledgerAi(boolean image){if(image){pickUpload("/ledger/ai/parse-image","image/*",true,50L*1024*1024,r->txEdit(null,r));return;}new QuickEntry(a).open("");}
- void txDetail(JSONObject j){a.page("流水详情");LinearLayout c=a.card(a.body);a.line(c,first(j,"title","category_name"),21,true);a.line(c,money(j.optLong("amount_cents")),28,true);a.line(c,s(j,"occurred_at")+"  "+s(j,"occurred_time"),14,false);a.line(c,s(j,"note"),16,true);a.line(c,first(j,"account_name","prepaid_card_name")+" · "+s(j,"category_name"),14,false);a.actions(a.body,"编辑",()->txEdit(j,null),"返回",this::refresh);a.action(a.body,"删除流水",false,()->remove("删除这条流水？","/ledger/transactions/"+id(j),null,this::refresh));}
+  void ledgerAi(boolean image){if(image){a.confirm("原件会上传至图床，包括 Live 图中的视频和声音。仅用于识别、不保存原图时，请使用智能记录。",()->pickUpload("/ledger/ai/parse-image","image/*",true,50L*1024*1024,r->txEdit(null,r)));return;}new QuickEntry(a).open("");}
+ void txDetail(JSONObject j){a.page("流水详情");LinearLayout c=a.card(a.body);a.line(c,first(j,"title","category_name"),21,true);a.line(c,money(j.optLong("amount_cents")),28,true);a.line(c,s(j,"occurred_at")+"  "+s(j,"occurred_time"),14,false);a.line(c,s(j,"note"),16,true);a.line(c,first(j,"account_name","prepaid_card_name")+" · "+s(j,"category_name"),14,false);photos(c,array(j,"attachments"));a.actions(a.body,"编辑",()->txEdit(j,null),"返回",this::refresh);a.action(a.body,"删除流水",false,()->remove("删除这条流水？","/ledger/transactions/"+id(j),null,this::refresh));}
  String[] choices(JSONArray rows,boolean none,String field){ArrayList<String> s=new ArrayList<>();if(none)s.add("不选择");for(int i=0;i<rows.length();i++){JSONObject r=rows.optJSONObject(i);s.add(r==null?"":first(r,field,"name","id"));}return s.toArray(new String[0]);}
  int choice(JSONArray rows,String id){for(int i=0;i<rows.length();i++){JSONObject j=rows.optJSONObject(i);if(j!=null&&id.equals(s(j,"id")))return i+1;}return 0;}
  Object selected(JSONArray rows,Spinner s){int i=s.getSelectedItemPosition()-1;JSONObject j=rows.optJSONObject(i);return j==null?JSONObject.NULL:str(j,"id");}
  void txEdit(JSONObject old,JSONObject result){txEdit(old,result,null);}
  void txEdit(JSONObject old,JSONObject result,QuickEntry queue){if(ledgerData.length()==0){a.run(()->api.get("/ledger/bootstrap"),r->{ledgerData=r;txEdit(old,result,queue);});return;}JSONObject j=old!=null?old:result==null?new JSONObject():item(result,"draft");MainActivity.Form f=a.new Form();if(result!=null){
    if(!str(result,"ai_raw").isEmpty()&&!result.has("attachment"))a.line(f.content,"原文 · "+str(result,"ai_raw"),14,false);
+   if(result.optJSONObject("attachment")!=null)photos(f.content,new JSONArray().put(result.optJSONObject("attachment")));
+   if(!str(result,"warning").isEmpty())a.line(f.content,str(result,"warning"),14,true);
    JSONArray warnings=array(j,"warnings");
    for(int i=0;i<warnings.length();i++)a.line(f.content,warnings.optString(i),14,true);
   }
@@ -304,12 +309,23 @@ final class Modules {
  }
   void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.loadGet(p,r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();h.addView(new FileBadge(a,j),new LinearLayout.LayoutParams(a.dp(46),a.dp(46)));a.hgap(h,12);LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);info.addView(title);a.gap(info,4);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));more.setContentDescription("更多操作");more.setMinWidth(a.dp(48));more.setPadding(0,0,0,0);more.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(new FolderState(folder,driveView,driveQuery,a.pages.getScrollY()));a.pulse();folder=s(j,"id");driveView="files";driveQuery="";refresh();}else if(!"trash".equals(driveView)&&FileBadge.photo(j))openGroup(array(r,"items"),j,true);else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
  void driveDetail(JSONObject j){String name=s(j,"name"),p="/drive/nodes/"+id(j);boolean isFolder="folder".equals(s(j,"kind"));if("trash".equals(driveView)){choose(name,new String[]{"恢复","彻底删除"},n->{if(n==0)mutate(()->api.post(p+"/restore",obj()));else remove("永久删除 "+name+"？此操作不可撤销。",p+"?permanent=1",null,this::refresh);});return;}
-  ArrayList<String> labels=new ArrayList<>(Arrays.asList("重命名","编辑备注与标签",j.optBoolean("starred")?"取消收藏":"收藏","移动","复制","创建分享"));if(!isFolder)labels.add("下载文件");labels.add("移至回收站");
-  choose(name,labels.toArray(new String[0]),n->{switch(n){case 0:MainActivity.Form f=a.new Form();EditText v=f.field("名称",name,false);f.show("重命名","保存",()->obj("name",value(v)),b->mutate(()->api.patch(p,b)));break;case 1:MainActivity.Form g=a.new Form();EditText note=g.field("备注",s(j,"note"),true),tags=g.field("标签",join(array(j,"tags")).replace(" · ",","),false);g.show("详细信息","保存",()->obj("note",value(note),"tags",tags(value(tags))),b->mutate(()->api.patch(p,b)));break;case 2:mutate(()->api.patch(p,obj("starred",!j.optBoolean("starred"))));break;case 3:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("移动到 "+label+"？",()->mutate(()->api.patch(p,obj("parent_id",dest)))));break;case 4:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("复制到 "+label+"？",()->mutate(()->api.post(p+"/copy",obj("parent_id",dest)))));break;case 5:newShare(j);break;default:if(!isFolder&&n==6)DriveDownloads.start(a,new DriveDownloads.Job(j));else remove("移至回收站？",p,null,this::refresh);}});
+  ArrayList<String> labels=new ArrayList<>(Arrays.asList("重命名","编辑备注与标签",j.optBoolean("starred")?"取消收藏":"收藏","移动","复制","创建分享"));if(!isFolder){labels.add("下载文件");labels.add("提取直链");}labels.add("移至回收站");
+  choose(name,labels.toArray(new String[0]),n->{switch(n){case 0:MainActivity.Form f=a.new Form();EditText v=f.field("名称",name,false);f.show("重命名","保存",()->obj("name",value(v)),b->mutate(()->api.patch(p,b)));break;case 1:MainActivity.Form g=a.new Form();EditText note=g.field("备注",s(j,"note"),true),tags=g.field("标签",join(array(j,"tags")).replace(" · ",","),false);g.show("详细信息","保存",()->obj("note",value(note),"tags",tags(value(tags))),b->mutate(()->api.patch(p,b)));break;case 2:mutate(()->api.patch(p,obj("starred",!j.optBoolean("starred"))));break;case 3:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("移动到 "+label+"？",()->mutate(()->api.patch(p,obj("parent_id",dest)))));break;case 4:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("复制到 "+label+"？",()->mutate(()->api.post(p+"/copy",obj("parent_id",dest)))));break;case 5:newShare(j);break;default:if(!isFolder&&n==6)DriveDownloads.start(a,new DriveDownloads.Job(j));else if(!isFolder&&n==7)directLink(j);else remove("移至回收站？",p,null,this::refresh);}});
  }
  void driveStats(JSONObject j){a.page("云盘容量");LinearLayout c=a.card(a.body);a.line(c,MainActivity.bytes(j.optLong("used"))+" / "+MainActivity.bytes(j.optLong("quota")),24,true);a.line(c,"上传预留 "+MainActivity.bytes(j.optLong("pending")),14,false);a.action(a.body,"调整容量上限",false,()->{MainActivity.Form f=a.new Form();EditText size=f.field("容量（GiB）",String.valueOf(j.optLong("quota")/(1024L*1024*1024)),false);f.show("调整容量","保存",()->obj("quota_bytes",Long.parseLong(value(size))*1024L*1024*1024),b->a.run(()->api.put("/drive/settings",b),this::driveStats));});}
+ void directLink(JSONObject j){
+  MainActivity.Form form=a.new Form();
+  a.line(form.content,"拿到直链的人无需登录即可读取原文件，包括 Live 图的声音。网址不含文件名和日期，可在分享管理中撤销。",15,false);
+  EditText days=form.field("有效天数（1–365，留空永久）","7",false);
+  form.show("提取直链","生成并复制",()->obj("target_id",s(j,"id"),"direct",true,"expires_days",value(days).isEmpty()?null:Integer.parseInt(value(days))),
+   body->a.run(()->api.post("/drive/shares",body),r->{
+    JSONObject share=item(r,"share");
+    if(!share.optBoolean("direct"))throw new IOException("直链服务暂不可用");
+    a.copy(share.getString("link"));
+   }));
+ }
  void newShare(JSONObject j){MainActivity.Form f=a.new Form();EditText password=f.field("提取码（可留空）","",false),days=f.field("有效天数（空=永久）","7",false),max=f.field("下载次数（空=不限）","",false);CheckBox preview=f.check("允许预览",true);f.show("创建分享","创建",()->obj("target_id",s(j,"id"),"password",value(password),"expires_days",value(days).isEmpty()?null:Integer.parseInt(value(days)),"max_downloads",value(max).isEmpty()?null:Integer.parseInt(value(max)),"allow_preview",preview.isChecked()),b->a.run(()->api.post("/drive/shares",b),r->{String link=s(item(r,"share"),"link");new AlertDialog.Builder(a).setTitle("分享已创建").setMessage(link).setNegativeButton("关闭",null).setNeutralButton("复制",(d,n)->a.copy(link)).setPositiveButton("分享",(d,n)->a.shareText(link)).show();}));}
- void shares(){a.page("分享管理");a.loadGet("/drive/shares",r->list(a.body,array(r,"shares"),j->a.listItem(a.body,s(j,"name"),j.isNull("revoked_at")?"已下载 "+j.optInt("download_count")+" 次":"已撤销",()->menu("分享",new String[]{"复制链接","分享链接","访问记录","撤销"},n->{String link=s(j,"link");if(n==0)a.copy(link);if(n==1)a.shareText(link);if(n==2)a.run(()->api.get("/drive/shares/"+id(j)+"/visits"),d->statsPage("访问记录",d));if(n==3)a.confirm("撤销这个分享？",()->a.run(()->api.delete("/drive/shares/"+id(j),null),d->shares()));}))));}
+ void shares(){a.page("分享管理");a.loadGet("/drive/shares",r->list(a.body,array(r,"shares"),j->a.listItem(a.body,(j.optBoolean("direct")?"直链 · ":"")+s(j,"name"),j.isNull("revoked_at")?"已下载 "+j.optInt("download_count")+" 次":"已撤销",()->menu("分享",new String[]{"复制链接","分享链接","访问记录","撤销"},n->{String link=s(j,"link");if(n==0)a.copy(link);if(n==1)a.shareText(link);if(n==2)a.run(()->api.get("/drive/shares/"+id(j)+"/visits"),d->statsPage("访问记录",d));if(n==3)a.confirm("撤销这个分享？",()->a.run(()->api.delete("/drive/shares/"+id(j),null),d->shares()));}))));}
  // 图床
  void pics(){a.actions(a.body,"上传图片 / 视频",()->a.pick("irin/media",true,uris->a.stage(uris,null)),picsQ.isEmpty()?"搜索":picsQ,()->search("搜索图床",picsQ,q->{picsQ=q;refresh();}));a.action(a.body,"格式与标签",false,()->fields("筛选图床",picFilter,new String[]{"格式，如 jpg","标签"}));reset(picFilter);picsPage(1);}
  JSONArray gallery=new JSONArray();

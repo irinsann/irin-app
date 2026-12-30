@@ -133,7 +133,7 @@ export async function nativeAPI(request,auth,dispatch,plan){
   const {route,tail}=resolved;
   if(!route.module){
     if(route.path==='planner/draft'){
-      if(Number(request.headers.get('content-length'))>8192)return failure(413,id);
+      if(Number(request.headers.get('content-length'))>1600000)return failure(413,id);
       try{return success(await plan(await request.json()),id);}
       catch{return failure(422,id,'无法解析，请补充名称和日期后重试');}
     }

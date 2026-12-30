@@ -13,6 +13,18 @@ final class QuickEntry {
  private EditText input;
  private TextView hint;
  private Button next;
+ private android.net.Uri photo,movie;
+ private LinearLayout attachment;
+ private void attach(android.net.Uri still,android.net.Uri clip){
+  if(busy||!dialog.isShowing())return;
+  photo=still;movie=clip;items=null;index=0;attachment.removeAllViews();
+  if(photo!=null){
+   a.actions(attachment,"查看原图",()->PhotoViewer.draft(a,java.util.List.of(photo),0,
+     movie==null?java.util.List.of(photo):java.util.List.of(photo,movie)),"移除图片",()->attach(null,null));
+   a.line(attachment,"仅发送静态预览给 AI，不保存原图或声音",13,false);
+  }
+  preview();
+ }
  private boolean busy;
  private JSONArray items;
  private int index;
@@ -23,7 +35,8 @@ final class QuickEntry {
   input=form.field("输入想记录的内容",text,true);
   input.setHint("明天下午三点半开会，今天午饭花了二十五块五");
   input.setSelection(text.length());input.setMaxLines(7);
-  a.action(form.content,"语音输入",false,()->a.dictate(input));
+  a.actions(form.content,"添加图片",()->{if(!busy)m.pickPhoto(this::attach,false);},"语音输入",()->{if(!busy)a.dictate(input);});
+  attachment=a.col();form.content.addView(attachment);
   hint=a.text("",14,a.muted,false);form.content.addView(hint);
   dialog=new AlertDialog.Builder(a).setTitle("智能记录").setView(form.scroll)
    .setNegativeButton("关闭",null).setPositiveButton("生成草稿",null).create();
@@ -44,7 +57,7 @@ final class QuickEntry {
  void preview(){
   if(next==null||busy)return;
   String s=m.value(input);
-  next.setEnabled(!s.isEmpty()&&s.length()<=1800);
+  next.setEnabled((photo!=null||!s.isEmpty())&&s.length()<=1800);
   next.setText(items==null?"生成草稿":"核对草稿");
   hint.setText(s.length()>1800?"最多 1800 字，请缩短内容":items==null?"可一次输入多件事，由 AI 整理，确认后保存":"待核对 "+(items.length()-index)+" 条 · 编辑原文后将重新解析");
  }
@@ -62,6 +75,7 @@ final class QuickEntry {
  void saved(){
   if(!a.api.loggedIn()||++index>=items.length()){dialog.dismiss();return;}
   JSONArray cached=items;int position=index;
+  photo=null;movie=null;attachment.removeAllViews();
   input.setText(remaining());input.setSelection(input.length());
   items=cached;index=position;reset();
  }
@@ -72,12 +86,14 @@ final class QuickEntry {
  }
  void submit(){
   String source=m.value(input);
-  if(busy||source.isEmpty()||source.length()>1800)return;
+  if(busy||(photo==null&&source.isEmpty())||source.length()>1800)return;
   int epoch=a.epoch;
   busy=true;next.setEnabled(false);input.setEnabled(false);hint.setText("正在整理记录…");
   JSONArray cached=items;int position=index;
   a.run(()->{
-   JSONArray batch=cached!=null?cached:array(a.api.post("/planner/draft",obj("module","auto","text",source)),"items");
+   JSONObject request=obj("module","auto","text",source);
+   if(cached==null&&photo!=null)request.put("image",android.util.Base64.encodeToString(ImagePreview.jpeg(a,photo),android.util.Base64.NO_WRAP));
+   JSONArray batch=cached!=null?cached:array(a.api.post("/planner/draft",request),"items");
    if(batch.length()==0)throw new java.io.IOException("未生成草稿，请补充内容后重试");
    return batch;
   },batch->{

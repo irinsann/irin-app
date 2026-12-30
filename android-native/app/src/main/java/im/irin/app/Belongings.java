@@ -272,6 +272,10 @@ final class Belongings {
   EditText tags=f.field("标签 · 逗号分隔",x.optString("tags"),false);
   EditText icon=f.field("图标 · Emoji",x.optString("icon"),false);
   EditText image=f.field("图片链接 · 站内图床 HTTPS",x.optString("image"),false);
+  a.action(f.content,"上传图片 / Live 图",false,()->a.confirm("原件会上传至图床，持有链接的人可查看动态内容和声音。",()->
+   a.modules.pickPhoto((photo,movie)->a.run(()->a.modules.upload(photo,"/pics/upload",false,50L*1024*1024,movie),r->{
+    String url=r.getString("url");a.modules.URIcheck(url);image.setText(url);
+   }))));
   EditText link=f.field("购买链接",x.optString("link"),false);
   EditText note=f.field("备注",x.optString("note"),true);
   f.show(wish?"心愿":"物品档案","保存",()->{

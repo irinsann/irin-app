@@ -20,7 +20,7 @@ final class NoteEditor {
  final LinearLayout page,tools;
  final EditText title,content,tags;
  final CheckBox pin;
- final TextView mode,save,photo;
+ final TextView mode,save,photo,album;
  final BrowserPane preview;
  final HorizontalScrollView bar;
  final String noteId,creation;
@@ -44,6 +44,11 @@ final class NoteEditor {
   content=field("开始写 Markdown…",str(j,"content"),17,true);content.setGravity(Gravity.TOP|Gravity.START);content.setBackground(a.bg(a.surface,18,false));
   content.setLineSpacing(a.dp(5),1.2f);content.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   preview=new BrowserPane(a,false);page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
+  album=a.button("查看原图与 Live 动态",false,()->{
+   ArrayList<String> pictures=notePictures();
+   if(!pictures.isEmpty())new PhotoViewer(a,pictures,0);
+  });
+  page.addView(album);
   bar=new HorizontalScrollView(a);bar.setHorizontalScrollBarEnabled(false);tools=a.row();bar.addView(tools);page.addView(bar,-1,-2);
   tools.addView(a.button("语音",false,()->a.dictate(content)));a.hgap(tools,6);
   photo=a.button("图片",false,this::picture);tools.addView(photo);
@@ -63,7 +68,14 @@ final class NoteEditor {
    String value=content.getText().subSequence(x,y).toString();content.getText().replace(x,y,before+value+after);content.setSelection(x+before.length()+value.length());content.requestFocus();
   }));
  }
+ ArrayList<String> notePictures(){
+  LinkedHashSet<String> urls=new LinkedHashSet<>();
+  java.util.regex.Matcher images=java.util.regex.Pattern.compile("!\\[[^\\]\\n]*\\]\\((https://[^\\s)]+)").matcher(content.getText());
+  while(images.find())try{m.URIcheck(images.group(1));urls.add(images.group(1));}catch(Exception ignored){}
+  return new ArrayList<>(urls);
+ }
  void toggle(boolean read){
+  album.setVisibility(read&&!notePictures().isEmpty()?View.VISIBLE:View.GONE);
   reading=read;mode.setText(read?"编辑":"预览");int state=read?View.GONE:View.VISIBLE;
   content.setVisibility(state);bar.setVisibility(state);tags.setVisibility(state);pin.setVisibility(state);title.setEnabled(!read);preview.setVisibility(read?View.VISIBLE:View.GONE);
   int gen=++revision;if(!read){Motion.reveal(content,0,.8f);return;}
