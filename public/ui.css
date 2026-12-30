@@ -1060,7 +1060,8 @@ body[data-module] #irin-app-sheet[open]{
 #irin-app-sheet a.irin-sheet-exit:not([hidden]){background:none;color:var(--irin-muted)}
 
 /* One spread, with a ruled contents page and a calendar. */
-body[data-module=home]{margin:0;min-height:100dvh}
+/* Contain the desk margins and count shell padding within the viewport. */
+body[data-module=home]{display:flow-root;box-sizing:border-box;margin:0;min-height:100dvh;padding-bottom:0}
 .ir-desk,.ir-desk *{box-sizing:border-box}
 body[data-module=home] .ir-desk{
   width:min(1136px,94%);margin:clamp(16px,5vh,60px) auto max(16px,env(safe-area-inset-bottom));
