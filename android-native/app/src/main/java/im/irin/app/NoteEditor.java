@@ -44,7 +44,7 @@ final class NoteEditor {
   content=field("开始写 Markdown…",str(j,"content"),17,true);content.setGravity(Gravity.TOP|Gravity.START);content.setBackground(a.bg(a.surface,18,false));
   content.setLineSpacing(a.dp(5),1.2f);content.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   preview=new BrowserPane(a,false);page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
-  album=a.button("查看原图与 Live 动态",false,()->{
+  album=a.button("查看图片",false,()->{
    ArrayList<String> pictures=notePictures();
    if(!pictures.isEmpty())new PhotoViewer(a,pictures,0);
   });
@@ -93,11 +93,11 @@ final class NoteEditor {
  }
  void picture(){
   if(busy)return;
-  Runnable select=()->m.pickPhoto((uri,movie)->{
+  Runnable select=()->m.pickPhoto(uri->{
    if(!dialog.isShowing())return;
    int pos=Math.max(0,content.getSelectionStart());
    JSONObject b=payload();lock(true);
-   Runnable upload=()->a.run(()->m.upload(uri,"/notes/notes/"+path(noteId)+"/images",false,20L*1024*1024,movie),r->{
+   Runnable upload=()->a.run(()->m.upload(uri,"/notes/notes/"+path(noteId)+"/images",false,20L*1024*1024),r->{
     lock(false);String url=str(item(r,"image"),"url");m.URIcheck(url);
     String md="\n![图片]("+url+")\n";content.getText().insert(pos,md);content.setSelection(pos+md.length());content.requestFocus();
    },()->lock(false));

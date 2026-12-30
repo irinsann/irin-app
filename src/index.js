@@ -1,3 +1,4 @@
+import {toolsAPI,readSite} from './api/tools.js';
 import {belongings} from './api/belongings.js';
 import {voice} from './api/voice.js';
 import {planDraft} from './ledger/ai.js';
@@ -286,6 +287,7 @@ export default {
     const url = new URL(request.url);
     if (url.hostname === 's.irin.im') return drive.publicFetch(request,env);
     if (url.hostname === 'assets.irin.im') {
+      if(url.pathname.startsWith('/h/'))return readSite(request,env.STORAGE);
       if (url.pathname === '/' || url.pathname === '/favicon.svg') return assetsLanding(request,env);
       return url.pathname.startsWith('/fonts/') ? songFont(request,ctx) : publicMedia(request,env);
     }
@@ -307,6 +309,7 @@ export default {
       const origin=request.headers.get('Origin');
       if ((origin&&origin!==url.origin)||request.headers.get('Sec-Fetch-Site')==='cross-site') return versioned?apiFailure(403):new Response('Forbidden',{status:403});
     }
+    if(['/api/v1/assistant','/api/v1/sites'].includes(url.pathname))return toolsAPI(request,env);
     if(url.pathname==='/api/v1/voice') return voice(request,env.AI);
     if(url.pathname==='/api/v1/belongings') return belongings(request,env.DB,auth.email);
     if(versioned)return nativeAPI(request,auth,(name,forward)=>MODULES[name].worker.fetch(forward,moduleEnv(env,name),ctx),input=>planDraft(moduleEnv(env,'ledger'),input));

@@ -50,15 +50,30 @@ final class DiaryEditor {
  boolean isVideo(Uri u){return String.valueOf(a.getContentResolver().getType(u)).startsWith("video/");}
  void render(){
   attachments.removeAllViews();int n=0;
-  for(JSONObject j:kept){ImageView iv=row(++n,()->{kept.remove(j);render();});String url=m.first(j,"url","public_url");if(m.video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setOnClickListener(v->m.playVideo(url));continue;}m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0,m.companions(new JSONArray(kept),false)));}
+  Map<String,String> links=m.companions(new JSONArray(kept),false);
+  for(JSONObject j:kept){
+   String url=m.first(j,"url","public_url");if(links.containsValue(url))continue;
+   String companion=links.get(url);
+   ImageView iv=row(++n,()->{kept.remove(j);if(companion!=null)kept.removeIf(x->companion.equals(m.first(x,"url","public_url")));render();});
+   if(m.video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setOnClickListener(v->m.playVideo(url));continue;}
+   if(companion!=null)mark(iv);
+   m.thumbnail(url,iv);iv.setOnClickListener(v->new PhotoViewer(a,Collections.singletonList(url),0,links));
+  }
+  Map<Uri,Uri> pairs=LivePhoto.pairs(local,m::fileName);
   for(Uri uri:local){
-   ImageView iv=row(++n,()->{local.remove(uri);render();});
+   if(pairs.containsValue(uri))continue;
+   ImageView iv=row(++n,()->{local.remove(uri);local.remove(pairs.get(uri));render();});
+   if(pairs.containsKey(uri))mark(iv);
    iv.setOnClickListener(v->{
     if(isVideo(uri)){Dialog preview=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);VideoView player=new VideoView(a);player.setMediaController(new MediaController(a));player.setVideoURI(uri);preview.setContentView(player);preview.setOnDismissListener(x->player.stopPlayback());preview.show();player.start();return;}
     ArrayList<Uri> photos=new ArrayList<>();for(Uri u:local)if(!isVideo(u))photos.add(u);PhotoViewer.draft(a,photos,photos.indexOf(uri),new ArrayList<>(local));
    });
    m.images.execute(()->{try{android.graphics.Bitmap b=a.getContentResolver().loadThumbnail(uri,new android.util.Size(200,200),null);a.handler.post(()->{if(iv.isAttachedToWindow())iv.setImageBitmap(b);});}catch(Exception ignored){}});
   }
+ }
+ void mark(ImageView iv){
+  TextView label=(TextView)((LinearLayout)iv.getParent()).getChildAt(2);
+  label.setText(label.getText()+" · ◎ LIVE");
  }
  ImageView row(int number,Runnable remove){
   LinearLayout r=a.row();attachments.addView(r);a.gap(attachments,6);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,12,false));iv.setClipToOutline(true);r.addView(iv,a.dp(64),a.dp(64));a.hgap(r,12);a.weight(r,a.text("附件 "+number,14,a.ink,false));r.addView(a.button("移除",false,()->{if(!saving)remove.run();}));return iv;

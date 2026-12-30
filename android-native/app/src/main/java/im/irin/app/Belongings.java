@@ -271,9 +271,9 @@ final class Belongings {
   Spinner st=wish||retired(x.optString("state"))?null:f.select("状态",new String[]{"使用中","闲置"},x.optString("state").equals("闲置")?1:0);
   EditText tags=f.field("标签 · 逗号分隔",x.optString("tags"),false);
   EditText icon=f.field("图标 · Emoji",x.optString("icon"),false);
-  EditText image=f.field("图片链接 · 站内图床 HTTPS",x.optString("image"),false);
-  a.action(f.content,"上传图片 / Live 图",false,()->a.confirm("原件会上传至图床，持有链接的人可查看动态内容和声音。",()->
-   a.modules.pickPhoto((photo,movie)->a.run(()->a.modules.upload(photo,"/pics/upload",false,50L*1024*1024,movie),r->{
+  EditText image=f.field("图片链接 · 站内托管 HTTPS",x.optString("image"),false);
+  a.action(f.content,"上传图片",false,()->a.confirm("静态图片会上传至托管，持有链接的人可查看。",()->
+   a.modules.pickPhoto(photo->a.run(()->a.modules.upload(photo,"/pics/upload",false,50L*1024*1024),r->{
     String url=r.getString("url");a.modules.URIcheck(url);image.setText(url);
    }))));
   EditText link=f.field("购买链接",x.optString("link"),false);

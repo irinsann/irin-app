@@ -114,10 +114,10 @@ final class ImportQueue {
     if(total>LanWire.MAX){a.toast("一次最多发送 32 GiB，请分批选择");return;}
     lanFiles=new ArrayList<>(chosen);a.navigate("localsend");
    });
-   if(!pics.isEmpty())a.action(box,"图床 · "+pics.size()+" 个图片或视频",false,()->
-    a.confirm("将 "+pics.size()+" 个媒体上传到图床？同名照片和 MOV / MP4 将关联为 Live 图，视频含声音。获得链接的人可查看。其他文件留在导入队列。",()->upload(pics,null,true)));
+   if(!pics.isEmpty())a.action(box,"托管 · "+pics.size()+" 个图片或视频",false,()->
+    a.confirm("将 "+pics.size()+" 个媒体上传到托管？同名照片和 MOV / MP4 将关联为 Live 图，视频含声音。获得链接的人可查看。其他文件留在导入队列。",()->upload(pics,null,true)));
    int skipped=chosen.size()-pics.size();
-   if(skipped>0)a.line(box,skipped+" 个文件不适用于图床。仅支持可识别的图片和视频，单个不超过 50 MiB。",13,false);
+   if(skipped>0)a.line(box,skipped+" 个文件不适用于托管。仅支持可识别的图片和视频，单个不超过 50 MiB。",13,false);
   };
   for(Inbox.Item i:items){
    LinearLayout card=a.card(a.body),row=a.row(),copy=a.col();card.addView(row);
@@ -125,7 +125,7 @@ final class ImportQueue {
    check.setContentDescription(i.name);check.setButtonTintList(android.content.res.ColorStateList.valueOf(a.accent));
    row.addView(check);a.hgap(row,8);a.weight(row,copy);
    a.line(copy,i.name,16,true);
-   String kind=media(i)?(i.media.startsWith("image/")?"图片":"视频")+" · 可上传图床":i.size>ImportMedia.LIMIT?"超出图床限制":i.mime;
+   String kind=media(i)?(i.media.startsWith("image/")?"图片":"视频")+" · 可上传托管":i.size>ImportMedia.LIMIT?"超出托管限制":i.mime;
    a.line(copy,MainActivity.bytes(i.size)+" · "+kind,13,false);
    check.setOnCheckedChangeListener((btn,on)->{if(on)excluded.remove(i.file);else excluded.add(i.file);refresh.run();});
    card.setOnClickListener(v->check.toggle());
@@ -173,7 +173,7 @@ final class ImportQueue {
        if(!live.optString("url").contains(saved.get(movie)))throw new IOException("照片已有其他动态内容，请分开上传");
        a.inbox.remove(movie);
       }
-      if(result.optString("url").isEmpty())throw new IOException("图床未返回链接");
+      if(result.optString("url").isEmpty())throw new IOException("托管未返回链接");
      }else Inbox.upload(api,i,parent,report);
      ok=true;if(!movies.contains(i))a.inbox.remove(i);
     }catch(Api.Failure e){if(e.status==401)throw e;failed.add(i.name+" · "+MainActivity.message(e));}

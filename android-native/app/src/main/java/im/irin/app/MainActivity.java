@@ -21,7 +21,7 @@ import java.text.SimpleDateFormat;
 
 public final class MainActivity extends Activity {
  static final String[] KEYS={"diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend"};
- static final String[] TITLES={"日迹","记账本","番茄钟","倒数日","记事本","云盘","图床","订阅管理","归物","LocalSend"};
+ static final String[] TITLES={"日迹","记账本","番茄钟","倒数日","记事本","云盘","托管","订阅管理","归物","LocalSend"};
  static final int[] icons={R.drawable.ir_0,R.drawable.ir_1,R.drawable.ir_2,R.drawable.ir_3,R.drawable.ir_4,R.drawable.ir_5,R.drawable.ir_6,R.drawable.ir_7,R.drawable.ir_8,R.drawable.ir_9,R.drawable.ir_10,R.drawable.ir_11,R.drawable.ir_12,R.drawable.ir_13,R.drawable.ir_14,R.drawable.ir_15};
  Api api;Inbox inbox;Modules modules;LinearLayout root,body,toolbar;TextView status;
  final ExecutorService pool=Executors.newFixedThreadPool(3); final Handler handler=new Handler(Looper.getMainLooper());
@@ -225,11 +225,12 @@ public final class MainActivity extends Activity {
   LinearLayout.LayoutParams grip=new LinearLayout.LayoutParams(dp(36),dp(4));grip.gravity=Gravity.CENTER_HORIZONTAL;
   grid.addView(handle,grip);gap(grid,16);
   int columns=getResources().getConfiguration().screenWidthDp<265?3:4;
-  String[] keys={"home","diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend","settings"};
+  String[] keys={"home","diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend","clock","language","chat","import","settings"};
   for(int i=0;i<keys.length;i+=columns){
    LinearLayout r=row();grid.addView(r);
    for(int k=i;k<Math.min(keys.length,i+columns);k++){
-    String key=keys[k],title=k==0?"主页":k==keys.length-1?"设置":TITLES[k-1];
+    String key=keys[k],title=switch(key){
+     case "home"->"主页";case "settings"->"设置";case "clock"->"翻页时钟";case "language"->"翻译与查词";case "chat"->"AI 对话";case "import"->"导入文件";default->TITLES[k-1];};
     LinearLayout tile=row();boolean selected=key.equals(current);
     tile.setSelected(selected);tile.setMinimumHeight(dp(50));tile.setGravity(Gravity.CENTER);tile.setContentDescription(title);tile.setTooltipText(title);
     tap(tile,selected?accent:surface,9,!selected);
@@ -237,12 +238,17 @@ public final class MainActivity extends Activity {
     ImageView ic=glyph(k==0?8:k==keys.length-1?14:k-1,selected?fg:accent,24);
     if(key.equals("localsend"))ic.setImageResource(R.drawable.ir_lansend);
     if(key.equals("belongings"))ic.setImageResource(R.drawable.ir_belongings);
-    tile.addView(ic);tile.setOnClickListener(v->{dialog.dismiss();if(detail&&key.equals(current))onBackPressed();else if(!key.equals(current))navigate(key);});
+    if(key.equals("clock"))ic.setImageResource(R.drawable.ir_clock);
+    if(key.equals("language"))ic.setImageResource(R.drawable.ir_language);
+    if(key.equals("chat"))ic.setImageResource(R.drawable.ir_chat);
+    tile.addView(ic);tile.setOnClickListener(v->{dialog.dismiss();
+     if(key.equals("clock")){pulse();new FlipClock(this);return;}
+     if(key.equals("language")||key.equals("chat")){pulse();new Intelligence(this,key.equals("chat"));return;}
+     if(key.equals("import")){sharePage();return;}
+     if(detail&&key.equals(current))onBackPressed();else if(!key.equals(current))navigate(key);});
     if(k>i)hgap(r,8);weight(r,tile);
    }gap(grid,9);
   }
-  ImageView add=tool(13,"导入文件",()->{dialog.dismiss();sharePage();});
-  add.setTooltipText("导入文件");tap(add,soft,9,false);grid.addView(add,-1,dp(48));
   ScrollView sc=new ScrollView(this);sc.addView(grid);sc.setVerticalScrollBarEnabled(false);
   dialog.setContentView(sc);dialog.show();styleSheet(dialog);dialog.getWindow().setLayout(Math.min(dp(304),getResources().getDisplayMetrics().widthPixels-dp(16)),-2);Motion.reveal(grid,0,.8f);
  }
@@ -356,6 +362,7 @@ public final class MainActivity extends Activity {
  DiaryEditor editor;
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
   super.onRequestPermissionsResult(code,permissions,results);
+  if(code==MediaShelf.REQUEST){if(shelf!=null)shelf.load();return;}
   if(code==VoiceInput.PERMISSION){
    if(voice!=null){
     if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)voice.begin();
@@ -382,16 +389,27 @@ public final class MainActivity extends Activity {
   },()->loginStarting=false);
  }
  @Override protected void onStop(){closeLan();if(voice!=null&&voice.recording)voice.cancel();if(modules.playing!=null)modules.playing.pause();super.onStop();}
- @Override protected void onDestroy(){closeLan();releaseInventory();if(voice!=null)voice.cancel();if(modules.playing!=null)modules.playing.release();if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){if(shelf!=null)shelf.dialog.dismiss();closeLan();releaseInventory();if(voice!=null)voice.cancel();if(modules.playing!=null)modules.playing.release();if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
  final ImportQueue imports=new ImportQueue(this);
  void handle(Intent intent){imports.handle(intent);}
  void stage(List<Uri> uris,String txt){imports.stage(uris,txt);}
  void sharePage(){imports.show();}
  void progress(String label,long n,long total){long now=SystemClock.elapsedRealtime();if(n!=total&&now-lastProgress<150)return;lastProgress=now;final int pct=total>0?(int)Math.min(100,n*100.0/total):0;handler.post(()->{if(status!=null&&status.isAttachedToWindow())status.setText(label+"  "+(total>0?pct+"%":bytes(n)));});}
  void chooseFolder(String parent,String name,java.util.function.BiConsumer<String,String> selected){run(()->api.get("/drive/list?sort=name"+(parent==null?"":"&parent="+Api.path(parent))),d->{ArrayList<String> labels=new ArrayList<>(),ids=new ArrayList<>();labels.add("保存到 "+name);ids.add(parent);JSONArray items=Api.array(d,"items");for(int i=0;i<items.length();i++){JSONObject n=items.optJSONObject(i);if(n!=null&&"folder".equals(Api.str(n,"kind"))){labels.add("文件夹 · "+Api.str(n,"name"));ids.add(Api.str(n,"id"));}}new AlertDialog.Builder(this).setTitle("选择保存位置").setItems(labels.toArray(new String[0]),(dialog,n)->{if(n==0)selected.accept(parent,name);else chooseFolder(ids.get(n),labels.get(n).substring(6),selected);}).setNegativeButton("取消",null).show();});}
- void pick(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){picker=on;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);if("irin/media".equals(mime)){i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"});}else i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);startActivityForResult(i,41);}
+ MediaShelf shelf;
+ void media(boolean videos,boolean multi,boolean live,java.util.function.Consumer<List<Uri>> callback){
+  if(shelf!=null)return;
+  shelf=new MediaShelf(this,videos,multi,live,callback);shelf.open();
+ }
+ void pick(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){
+  if("irin/media".equals(mime)){media(true,multi,true,on);return;}
+  if(mime.startsWith("image/")){media(false,multi,false,on);return;}
+  if("*/*".equals(mime)&&multi){sheet("添加文件",new String[]{"图片或视频","其他文件"},i->{if(i==0)media(true,true,false,on);else document(mime,multi,on);});return;}
+  document(mime,multi,on);
+ }
+ void document(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){picker=on;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);startActivityForResult(i,41);}
  void saveFile(String name,String mime,String apiPath){saver=u->run(()->{try(OutputStream out=getContentResolver().openOutputStream(u,"w")){if(out==null)throw new IOException("无法写入文件");api.download(apiPath,out);}return true;},x->toast("已保存文件"));Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);i.putExtra(Intent.EXTRA_TITLE,Inbox.safeName(name));startActivityForResult(i,42);}
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null)return;if(request==41&&picker!=null){ArrayList<Uri> list=new ArrayList<>();if(data.getData()!=null)list.add(data.getData());if(data.getClipData()!=null)for(int j=0;j<data.getClipData().getItemCount();j++){Uri u=data.getClipData().getItemAt(j).getUri();if(!list.contains(u))list.add(u);}java.util.function.Consumer<List<Uri>> c=picker;picker=null;c.accept(list);}if(request==42&&saver!=null&&data.getData()!=null){java.util.function.Consumer<Uri> c=saver;saver=null;c.accept(data.getData());}}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null)return;if(request==SiteLibrary.TREE&&data.getData()!=null&&"pics".equals(current)){new SiteLibrary(this).inspect(data.getData(),true);return;}if(request==41&&picker!=null){ArrayList<Uri> list=new ArrayList<>();if(data.getData()!=null)list.add(data.getData());if(data.getClipData()!=null)for(int j=0;j<data.getClipData().getItemCount();j++){Uri u=data.getClipData().getItemAt(j).getUri();if(!list.contains(u))list.add(u);}java.util.function.Consumer<List<Uri>> c=picker;picker=null;c.accept(list);}if(request==42&&saver!=null&&data.getData()!=null){java.util.function.Consumer<Uri> c=saver;saver=null;c.accept(data.getData());}}
  <T>void run(Work<T> w,Success<T> s){run(w,s,()->{});}
  <T>void run(Work<T> w,Success<T> s,Runnable failed){pool.execute(()->{try{T v=w.run();handler.post(()->{if(isFinishing()||isDestroyed())return;try{s.accept(v);}catch(Exception e){failed.run();alert("操作失败",message(e));}});}catch(Exception e){handler.post(()->{if(isFinishing()||isDestroyed())return;failed.run();if(e instanceof Api.Failure&&((Api.Failure)e).status==401){api.clear();alert("需要重新登录","会话已过期，请重新登录");loginPage();}else alert("操作失败",message(e));});}});}
  void loadGet(String path,Success<JSONObject> render){

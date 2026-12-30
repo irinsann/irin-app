@@ -13,14 +13,14 @@ final class QuickEntry {
  private EditText input;
  private TextView hint;
  private Button next;
- private android.net.Uri photo,movie;
+ private android.net.Uri photo;
  private LinearLayout attachment;
- private void attach(android.net.Uri still,android.net.Uri clip){
+ private void attach(android.net.Uri still){
   if(busy||!dialog.isShowing())return;
-  photo=still;movie=clip;items=null;index=0;attachment.removeAllViews();
+  photo=still;items=null;index=0;attachment.removeAllViews();
   if(photo!=null){
    a.actions(attachment,"查看原图",()->PhotoViewer.draft(a,java.util.List.of(photo),0,
-     movie==null?java.util.List.of(photo):java.util.List.of(photo,movie)),"移除图片",()->attach(null,null));
+     java.util.List.of(photo),false),"移除图片",()->attach(null));
    a.line(attachment,"仅发送静态预览给 AI，不保存原图或声音",13,false);
   }
   preview();
@@ -35,7 +35,7 @@ final class QuickEntry {
   input=form.field("输入想记录的内容",text,true);
   input.setHint("明天下午三点半开会，今天午饭花了二十五块五");
   input.setSelection(text.length());input.setMaxLines(7);
-  a.actions(form.content,"添加图片",()->{if(!busy)m.pickPhoto(this::attach,false);},"语音输入",()->{if(!busy)a.dictate(input);});
+  a.actions(form.content,"添加图片",()->{if(!busy)m.pickPhoto(this::attach);},"语音输入",()->{if(!busy)a.dictate(input);});
   attachment=a.col();form.content.addView(attachment);
   hint=a.text("",14,a.muted,false);form.content.addView(hint);
   dialog=new AlertDialog.Builder(a).setTitle("智能记录").setView(form.scroll)
@@ -75,7 +75,7 @@ final class QuickEntry {
  void saved(){
   if(!a.api.loggedIn()||++index>=items.length()){dialog.dismiss();return;}
   JSONArray cached=items;int position=index;
-  photo=null;movie=null;attachment.removeAllViews();
+  photo=null;attachment.removeAllViews();
   input.setText(remaining());input.setSelection(input.length());
   items=cached;index=position;reset();
  }

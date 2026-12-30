@@ -31,19 +31,26 @@ final class PhotoViewer extends View {
  private final Runnable redraw=this::decode;
  private final Map<String,String> links;
  private final List<android.net.Uri> draftFiles;
+ private final boolean allowLive;
  private final TextView live;
  private Runnable play;
  PhotoViewer(MainActivity a,List<String> items,int start){
-  this(a,items,start,Collections.emptyMap());
+  this(a,items,start,Collections.emptyMap(),false);
  }
  PhotoViewer(MainActivity a,List<String> items,int start,Map<String,String> links){
-  this(a,items,start,null,links,Collections.emptyList());
+  this(a,items,start,links,true);
+ }
+ PhotoViewer(MainActivity a,List<String> items,int start,Map<String,String> links,boolean enabled){
+  this(a,items,start,null,links,Collections.emptyList(),enabled);
  }
  static void draft(MainActivity a,List<android.net.Uri> selected,int start,List<android.net.Uri> all){
-  new PhotoViewer(a,Collections.nCopies(selected.size(),""),start,new ArrayList<>(selected),Collections.emptyMap(),all);
+  draft(a,selected,start,all,true);
  }
- private PhotoViewer(MainActivity a,List<String> items,int start,List<android.net.Uri> picked,Map<String,String> pairs,List<android.net.Uri> all){
-  super(a);links=pairs;draftFiles=all;
+ static void draft(MainActivity a,List<android.net.Uri> selected,int start,List<android.net.Uri> all,boolean enabled){
+  new PhotoViewer(a,Collections.nCopies(selected.size(),""),start,new ArrayList<>(selected),Collections.emptyMap(),all,enabled);
+ }
+ private PhotoViewer(MainActivity a,List<String> items,int start,List<android.net.Uri> picked,Map<String,String> pairs,List<android.net.Uri> all,boolean enabled){
+  super(a);allowLive=enabled;links=pairs;draftFiles=all;
   host=a;urls=items;local=picked;
   setClickable(true);setContentDescription("图片，轻触关闭，双击缩放");
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
@@ -107,7 +114,7 @@ final class PhotoViewer extends View {
  void discover(int g,int i,String url){
   if(g!=generation)return;
   String paired=links.get(url);
-  if(paired!=null){offer(g,()->host.modules.playVideo(paired));return;}
+  if(paired!=null){offer(g,()->host.modules.playVideo(paired,null,true));return;}
   if(local!=null){
    android.net.Uri movie=LivePhoto.pairs(draftFiles,host.modules::fileName).get(local.get(i));
    if(movie!=null){offer(g,()->extract(g,i,movie,null));return;}
@@ -135,7 +142,7 @@ final class PhotoViewer extends View {
    if(image==null||!url.equals(image.optString("url")))return;
    org.json.JSONObject metadata=image.optJSONObject("live");
    if(metadata!=null&&!metadata.optString("url").isEmpty()){
-    String movie=metadata.optString("url");offer(g,()->host.modules.playVideo(movie));
+    String movie=metadata.optString("url");offer(g,()->host.modules.playVideo(movie,null,true));
    }
   }catch(Exception ignored){/* A still remains usable offline or with unsupported metadata. */}
  }
@@ -165,7 +172,7 @@ final class PhotoViewer extends View {
     File ready=temp;
     host.handler.post(()->{
      if(g!=generation||closing||!dialog.isShowing()||host.isDestroyed()){ready.delete();return;}
-     live.setEnabled(true);host.modules.playVideo(null,ready);
+     live.setEnabled(true);host.modules.playVideo(null,ready,true);
     });
    }catch(Exception error){
     if(temp!=null)temp.delete();
@@ -186,7 +193,7 @@ final class PhotoViewer extends View {
   Bitmap cached=preview(i);if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
   int g=generation;String url=urls.get(i);busy=true;
   warm(i-1);warm(i+1);
-  host.modules.images.execute(()->discover(g,i,url));
+  if(allowLive)host.modules.images.execute(()->discover(g,i,url));
   worker.execute(()->{
    BitmapRegionDecoder dec=null;
    try{
