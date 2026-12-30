@@ -415,12 +415,55 @@ function normalizeTags(input) {
   return out;
 }
 
+// Android Motion Photos contain a second ISO BMFF file after the still.
+// Require complete media and movie boxes. Ignore vendor trailers and partial clips.
+export function motionRange(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let attempts = 0;
+  for (let i=bytes.indexOf(102,8); i>=0 && i+12<=bytes.length; i=bytes.indexOf(102,i+1)) {
+    if (bytes[i+1]!==116 || bytes[i+2]!==121 || bytes[i+3]!==112) continue;
+    const start=i-4;
+    if (view.getUint32(start)<16 || ++attempts>32) continue;
+    let pos=start, moov=false, data=false;
+    for(let n=0;n<256 && pos+8<=bytes.length;n++) {
+      let size=view.getUint32(pos), header=8;
+      const type=readAscii(bytes,pos+4,4);
+      if(size===1 && pos+16<=bytes.length && !view.getUint32(pos+8)){
+        header=16;size=view.getUint32(pos+12);
+      }else if(size===0 && type==='mdat')size=bytes.length-pos;
+      if(size<header || size>bytes.length-pos)break;
+      if(type==='moov' && size>header)moov=true;
+      if(type==='mdat' && size>header)data=true;
+      pos+=size;
+      if(moov && data)return {start,count:pos-start};
+    }
+  }
+  return null;
+}
+
+const liveSelect = `SELECT i.*, l.start_byte, l.byte_count, v.r2_key AS movie_key
+  FROM images i LEFT JOIN pic_live l ON l.photo=i.md5 LEFT JOIN images v ON v.md5=l.movie`;
+
+async function saveMotion(db,item,range,movie,base){
+  if(range){
+    await db.prepare('INSERT OR IGNORE INTO pic_live(photo,start_byte,byte_count) VALUES(?,?,?)')
+      .bind(item.md5,range.start,range.count).run();
+  }else if(movie){
+    await db.prepare("INSERT OR IGNORE INTO pic_live(photo,movie) SELECT ?,md5 FROM images WHERE md5=? AND ext IN ('mov','mp4')")
+      .bind(item.md5,movie).run();
+  }else return;
+  const row=await db.prepare(liveSelect+' WHERE i.md5=?').bind(item.md5).first();
+  if(row)item.live=buildImageResponse(row,[],base).live;
+}
+
 function buildImageResponse(row, tags, cdnBase) {
   const base = cdnBase.replace(/\/+$/, "");
   const url = `${base}/${row.r2_key}`;
   const alt = (row.note || row.original_name || row.r2_key).replace(/[\[\]]/g, "");
   const isVideo = (row.mime_type || "").startsWith("video/");
   return {
+    live: row.movie_key ? {url:base+'/'+row.movie_key} :
+      row.start_byte ? {start:row.start_byte,count:row.byte_count} : null,
     md5: row.md5,
     key: row.r2_key,
     ext: row.ext,
@@ -495,6 +538,7 @@ async function handleUpload(request, env) {
   const urlObj = new URL(request.url);
   const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
   const files = [];
+  let liveMovie=null;
   let tags = normalizeTags(urlObj.searchParams.get("tags") || "");
   let note = (urlObj.searchParams.get("note") || "").trim().slice(0, 500);
 
@@ -505,6 +549,8 @@ async function handleUpload(request, env) {
     } catch {
       return json({ ok: false, error: "Invalid multipart/form-data payload" }, 400);
     }
+    const movie=formData.get('live_movie');
+    if(typeof movie==='string' && /^[a-f0-9]{32}$/.test(movie))liveMovie=movie;
     const formTags = formData.get("tags");
     if (typeof formTags === "string" && formTags.trim()) {
       tags = normalizeTags(formTags);
@@ -643,6 +689,11 @@ async function handleUpload(request, env) {
     return json({ ok: false, error: errors[0]?.error || "上传失败", errors }, 400);
   }
 
+  if(items.length===1 && files.length===1 && ['jpg','heic','avif','webp'].includes(items[0].ext)){
+    const range=motionRange(new Uint8Array(files[0].buffer));
+    try{await saveMotion(env.DB,items[0],range,liveMovie,cdnBase);}
+    catch{items[0].live_error=true;}
+  }
   const first = items[0];
   return json(
     {
@@ -694,7 +745,7 @@ async function handleListImages(request, env) {
 
   const [countRow, listRes, statsRow] = await Promise.all([
     env.DB.prepare(`SELECT COUNT(*) AS total FROM images i ${whereSql}`).bind(...binds).first(),
-    env.DB.prepare(`SELECT i.* FROM images i ${whereSql} ORDER BY i.created_at DESC LIMIT ? OFFSET ?`)
+    env.DB.prepare(`${liveSelect} ${whereSql} ORDER BY i.created_at DESC LIMIT ? OFFSET ?`)
       .bind(...binds, limit, offset)
       .all(),
     env.DB.prepare(`SELECT COUNT(*) AS totalCount, COALESCE(SUM(size), 0) AS totalBytes FROM images`).first(),
@@ -749,7 +800,7 @@ async function handleGetTags(env) {
 }
 
 async function handlePatchImage(md5, request, env) {
-  const existing = await env.DB.prepare(`SELECT * FROM images WHERE md5 = ?`).bind(md5).first();
+  const existing = await env.DB.prepare(liveSelect+' WHERE i.md5=?').bind(md5).first();
   if (!existing) {
     return json({ ok: false, error: "图片不存在" }, 404);
   }

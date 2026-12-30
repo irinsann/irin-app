@@ -35,12 +35,12 @@
       <!-- Upload Zone -->
       <section class="upload-section">
         <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="点击或拖拽上传图片或视频">
-          <input id="fileInput" type="file" accept="image/*,video/*" multiple hidden />
+          <input id="fileInput" type="file" accept="image/*,video/*,.heic,.heif,.jpg,.jpeg,.mov,.mp4" multiple hidden />
           <div class="dropzone-main">
             <div class="dropzone-icon">↑</div>
             <div class="dropzone-copy">
               <div class="dropzone-title">上传图片或视频</div>
-              <div class="dropzone-hint">视频 ≤ 50 MB<code id="urlPatternHint" hidden></code></div>
+              <div class="dropzone-hint">单文件 ≤ 50 MB · 支持动态照片，iPhone 请同时选择同名照片和 MOV<code id="urlPatternHint" hidden></code></div>
             </div>
           </div>
           <div class="dropzone-meta" id="uploadMetaRow">
@@ -121,6 +121,8 @@
             </div>
           </div>
 
+          <p id="liveStatus" role="status" hidden></p>
+          <a id="liveLink" class="btn btn-ghost btn-sm" target="_blank" rel="noreferrer" hidden>打开动态文件 ↗</a>
           <dl id="detailMeta" class="meta-list"></dl>
 
           <form id="detailForm" class="edit-form">

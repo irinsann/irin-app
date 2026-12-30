@@ -1,5 +1,21 @@
 import {uploadJson, mediaProgress} from '/pics/upload-progress.js?v=1';
 
+// Pair only unambiguous companions from the same selection.
+export function livePairs(files) {
+  const groups=new Map(), pairs=new Map();
+  for(const file of files){
+    const match=/^(.+)\.(jpe?g|heic|heif|mov|mp4)$/i.exec(file.name);
+    if(!match)continue;
+    const stem=match[1].normalize('NFC').toLowerCase();
+    if(!groups.has(stem))groups.set(stem,{images:[],videos:[]});
+    groups.get(stem)[/^(mov|mp4)$/i.test(match[2])?'videos':'images'].push(file);
+  }
+  for(const {images,videos} of groups.values()){
+    if(images.length===1 && videos.length===1)pairs.set(images[0],videos[0]);
+  }
+  return pairs;
+}
+
 export function mount(ctx){
 const {document,window,history,location,matchMedia}=ctx;
 
@@ -218,7 +234,9 @@ function renderGallery() {
       return `
         <article class="card${selected ? " selected" : ""}" data-md5="${img.md5}">
           <div class="card-media" data-action="open">
-            ${mediaEl}
+            ${img.live && img.ext==="heic" && img.live.url
+              ? `<video muted playsinline preload="metadata" src="${escapeHtml(img.live.url)}#t=0.1"></video>` : mediaEl}
+            ${img.live ? '<span class="media-badge">◎ LIVE</span>' : ''}
             ${state.selectMode ? `<span class="card-check">${selected ? "✓" : ""}</span>` : ""}
             ${
               !state.selectMode
@@ -270,6 +288,7 @@ function showUploadResult(item, progress) {
         <span>${formatBytes(item.size)}</span>
         ${item.width && item.height ? `<span>${item.width}×${item.height}</span>` : ""}
         ${isVideo ? `<span class="badge-video">${escapeHtml(item.ext.toUpperCase())} 视频</span>` : ""}
+        ${item.live ? '<span>◎ LIVE</span>' : ''}
         ${item.duplicated ? `<span class="badge-dup">MD5 去重秒传</span>` : ""}
       </div>
     </div>
@@ -294,6 +313,9 @@ async function uploadFiles(fileList) {
     return false;
   });
   if (!files.length) return;
+  const pairs=livePairs(files);
+  const companions=new Set(pairs.values());
+  files.sort((a,b)=>Number(companions.has(b))-Number(companions.has(a)));
   const resultsBox = $("uploadResults");
   resultsBox.classList.remove("hidden");
   const progress = mediaProgress(resultsBox, {total: files.length, processing: "正在校验并保存原文件…"});
@@ -303,16 +325,22 @@ async function uploadFiles(fileList) {
   const run = async () => {
     const items = [];
     let failed = 0;
+    const saved=new Map();
     for (const [index, file] of files.entries()) {
       progress.prepare(file, index + 1);
       const fd = new FormData();
       fd.append("files", file, file.name || `paste-${Date.now()}.png`);
+      const companion=saved.get(pairs.get(file));
+      if(companion)fd.append("live_movie",companion.md5);
       if (tags) fd.append("tags", tags);
       if (note) fd.append("note", note);
       try {
         const data = await uploadJson("/pics/api/upload", {method:"POST", body:fd}, progress.update);
         const item = data.items?.[0];
         if (!item) throw new Error(data.errors?.[0]?.error || "服务器未确认保存");
+        saved.set(file,item);
+        if(item.live_error || (pairs.has(file) && !item.live))toast('照片已保存，动态部分未关联，请重试',true);
+        else if(companion && item.live?.url && item.live.url!==companion.url)toast('该照片已关联其他动态视频，保留原关联',true);
         showUploadResult(item, progress);
         items.push(item);
       } catch (error) {
@@ -334,6 +362,46 @@ async function uploadFiles(fileList) {
 }
 
 // --- Detail Modal ---
+let motionRequest, motionBlob;
+function resetMotion(){
+  motionRequest?.abort();
+  motionRequest=null;
+  if(motionBlob)URL.revokeObjectURL(motionBlob);
+  motionBlob=null;
+  $('liveLink').hidden=true;
+  $('liveLink').removeAttribute('href');
+  $('liveStatus').hidden=true;
+  $('detailVideo').onerror=null;
+  $('detailVideo').removeAttribute('poster');
+}
+async function previewMotion(img,video){
+  const request=motionRequest=new AbortController();
+  const link=$('liveLink'), status=$('liveStatus');
+  const message=text=>{status.hidden=false;status.textContent=text;};
+  let url=img.live.url;
+  if(!url){
+    message('读取动态部分…');
+    const {start,count}=img.live;
+    try{
+      const res=await fetch(img.url,{headers:{Range:'bytes='+start+'-'+(start+count-1)},signal:request.signal});
+      if(!res.ok)throw Error();
+      const raw=await res.blob();
+      if(request.signal.aborted)return;
+      const clip=res.status===206?raw.slice(0,count,'video/mp4'):raw.slice(start,start+count,'video/mp4');
+      if(clip.size!==count)throw Error();
+      url=motionBlob=URL.createObjectURL(clip);
+    }catch{
+      if(!request.signal.aborted)message('动态部分读取失败，可打开原文件。');
+      return;
+    }
+  }
+  link.href=url;
+  link.hidden=false;
+  message(img.live.url?'Live · 照片和视频分别保存':'Live · 原文件包含动态视频');
+  video.onerror=()=>{if(!request.signal.aborted)message('浏览器无法播放此编码，请打开动态文件。');};
+  if(img.ext!=='heic')video.poster=img.url;
+  video.src=url;
+}
 function openDetail(img) {
   state.activeImage = img;
   const isVideo = isVideoItem(img);
@@ -341,14 +409,16 @@ function openDetail(img) {
   const vidEl = $("detailVideo");
   const preview = vidEl.closest(".detail-preview");
   const body = preview.closest(".detail-body");
-  // Image details are metadata-first. Only videos have an inline player.
-  preview.hidden = !isVideo;
-  body.classList.toggle("metadata-only", !isVideo);
+  resetMotion();
+  const playable=isVideo || !!img.live;
+  preview.hidden = !playable;
+  body.classList.toggle("metadata-only", !playable);
   vidEl.pause();
   vidEl.removeAttribute("src");
   vidEl.load();
-  vidEl.classList.toggle("hidden", !isVideo);
-  if (isVideo) vidEl.src = img.url;
+  vidEl.classList.toggle("hidden", !playable);
+  if(isVideo)vidEl.src=img.url;
+  else if(img.live)void previewMotion(img,vidEl);
   $("detailOpenLink").href = img.url;
   $("detailUrlInput").value = img.url;
   $("detailTagsInput").value = (img.tags || []).join(", ");
@@ -372,6 +442,7 @@ function openDetail(img) {
 function closeModal(id) {
   $(id).classList.add("hidden");
   if (id === "detailModal") {
+    resetMotion();
     const vidEl = $("detailVideo");
     if (vidEl) {
       vidEl.pause();
@@ -595,7 +666,7 @@ function bindEvents() {
   $("detailDeleteBtn").addEventListener("click", async () => {
     if (!state.activeImage) return;
     const img = state.activeImage;
-    if (!confirm(`确定永久删除 ${img.key} 吗？`)) return;
+    if (!confirm(`确定永久删除 ${img.key} 吗？${img.live?.url?"关联视频将保留。":""}`)) return;
     try {
       await api(`/pics/api/images/${img.md5}`, { method: "DELETE" });
       closeModal("detailModal");
