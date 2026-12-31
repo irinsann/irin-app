@@ -17,7 +17,7 @@ final class Intelligence {
  final EditText field;
  final Spinner selector,target;
  final TextView send,lookup;
- final LinearLayout intro;
+
  final ArrayList<JSONObject> turns=new ArrayList<>();
  final String[] languages={"中英互译","简体中文","英语","日语","韩语","法语","德语","西班牙语"};
  JSONArray models=new JSONArray(),stars=new JSONArray();
@@ -29,40 +29,55 @@ final class Intelligence {
   a=host;chat=conversation;session=a.api.token;
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
   Window w=dialog.getWindow();w.setDecorFitsSystemWindows(false);
-  w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-  LinearLayout root=a.col();root.setBackground(new Scenery(a,a.paper,0));
-  a.insetEditor(root);
-  log=a.col();intro=a.col();
-  LinearLayout head=a.row();root.addView(head);
-  head.addView(a.tool(11,"返回",dialog::dismiss));a.weight(head,a.text(chat?"AI 对话":"翻译与查词",21,a.ink,true));
+  w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+  LinearLayout root=a.col();root.setBackground(new Scenery(a,a.paper,0));a.insetEditor(root);
+  root.setFocusableInTouchMode(true);
+  scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);
+  root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout page=a.col();scroll.addView(page);
+  log=a.col();
+  LinearLayout head=a.row();page.addView(head);
+  a.weight(head,a.text(chat?"AI 对话":"翻译与查词",21,a.ink,true));
   head.addView(a.button(chat?"新对话":"收藏夹",false,()->{
-   if(chat)a.confirm("清空当前对话并重新开始？",()->{generation++;turns.clear();log.removeAllViews();log.addView(intro);ready();});
-   else favorites();
+   if(chat)resetChat();else favorites();
   }));
-  a.gap(root,Design.GAP);LinearLayout bar=a.row();root.addView(bar);
-  selector=a.choiceMenu(new String[]{"加载模型…"});a.weight(bar,selector);
-  target=a.choiceMenu(languages);if(!chat){a.hgap(bar,Design.CONTROL_GAP);a.weight(bar,target);target.setSelection(a.prefs().getInt("translateTarget",0));}
-  scroll=new ScrollView(a);scroll.addView(log);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  log.setPadding(0,a.dp(14),0,a.dp(10));scroll.setVerticalScrollBarEnabled(false);
-  log.addView(intro);intro.setGravity(Gravity.CENTER_HORIZONTAL);
-  a.gap(intro,32);
-  ImageView icon=new ImageView(a);icon.setImageResource(chat?R.drawable.ir_chat:R.drawable.ir_language);
-  icon.setColorFilter(a.accent);intro.addView(icon,a.dp(36),a.dp(36));a.gap(intro,Design.GAP);
-  intro.addView(a.text(chat?"想聊点什么？":"翻译文本，或查一个词",20,a.ink,true));a.gap(intro,Design.CONTROL_GAP);
-  TextView hint=a.text(chat?"对话仅保留在当前窗口":"查词可查看读音、释义和双语例句",14,a.muted,false);
-  hint.setGravity(Gravity.CENTER);intro.addView(hint);
-  field=a.new Form().field("", "",true);
-  ((ViewGroup)field.getParent()).removeView(field);
-  field.setHint(chat?"输入消息…":"输入单词、短语或段落…");field.setMinLines(2);field.setMaxLines(5);
-  root.addView(field,-1,-2);a.gap(root,Design.CONTROL_GAP);
-  LinearLayout buttons=a.row();root.addView(buttons);
-  FrameLayout logo=a.brandButton();
-  logo.setOnClickListener(v->a.switcher(chat?"chat":"language",dialog));
-  buttons.addView(logo,a.dp(50),a.dp(50));a.hgap(buttons,Design.CONTROL_GAP);
-  buttons.addView(a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,Design.CONTROL_GAP);
+  a.gap(page,Design.GAP);
+  MainActivity.Form form=a.new Form();
+  field=form.field("","",true);
+  form.content.removeView(field);
+  field.setHint(chat?"输入问题或粘贴文本…":"输入单词、短语或段落…");
+  field.setContentDescription(chat?"对话消息":"翻译或查词原文");
+  field.setMinLines(chat?3:4);field.setMaxLines(8);
+  page.addView(field,-1,-2);a.gap(page,Design.CONTROL_GAP);
+
+  LinearLayout bar=a.row();page.addView(bar);
+  selector=a.choiceMenu(new String[]{"加载模型…"});selector.setEnabled(false);
+  selector.setContentDescription("选择模型");
+  target=a.choiceMenu(languages);target.setContentDescription("翻译方向");
+  if(!chat){
+   target.setSelection(a.prefs().getInt("translateTarget",0));
+   a.weight(bar,target);a.hgap(bar,Design.CONTROL_GAP);
+  }
+  a.weight(bar,selector);
+  a.gap(page,Design.CONTROL_GAP);
+  LinearLayout buttons=a.row();page.addView(buttons);
+  a.weight(buttons,a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,Design.CONTROL_GAP);
   lookup=a.button("查词",false,()->submit("lookup"));lookup.setEnabled(false);
   if(!chat){a.weight(buttons,lookup);a.hgap(buttons,Design.CONTROL_GAP);}
   send=a.button(chat?"发送":"翻译",true,()->submit(chat?"chat":"translate"));a.weight(buttons,send);send.setEnabled(false);
+  a.gap(page,Design.GAP);page.addView(log);
+  LinearLayout dock=a.row();dock.setPadding(a.dp(6),a.dp(8),a.dp(6),a.dp(6));root.addView(dock);
+  FrameLayout logo=a.brandButton();
+  logo.setOnClickListener(v->a.switcher(chat?"chat":"language",dialog));
+  dock.addView(logo,a.dp(56),a.dp(56));a.weight(dock,new Space(a));
+  TextView resume=a.button(chat?"继续提问":"编辑原文",false,()->{
+   field.requestFocus();field.setSelection(field.length());
+   scroll.scrollTo(0,field.getTop());
+   field.post(()->w.getInsetsController().show(WindowInsets.Type.ime()));
+  });
+  resume.setVisibility(View.GONE);dock.addView(resume);
+  scroll.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->
+   resume.setVisibility(y>=field.getBottom()?View.VISIBLE:View.GONE));
   dialog.setContentView(root);dialog.show();
   w.setLayout(-1,-1);
   int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -74,6 +89,13 @@ final class Intelligence {
   },key->{if(active()){store=key;JSONObject saved=a.api.vault.get(key);if(saved!=null)stars=array(saved,"items");}});
   load();
  }
+ void resetChat(){
+  if(turns.isEmpty()&&!busy&&field.length()==0)return;
+  a.confirm("清空当前对话和输入，重新开始？",()->{
+   generation++;turns.clear();field.setText("");scroll.scrollTo(0,0);
+   if(models.length()>0){log.removeAllViews();ready();}
+  });
+ }
  boolean active(){return dialog.isShowing()&&!a.isDestroyed()&&session==a.api.token;}
  void load(){
   a.run(()->a.api.get("/assistant"),r->{
@@ -84,9 +106,9 @@ final class Intelligence {
     if(str(m,"id").equals(a.prefs().getString("model"+chat,"")))selected=i;
    }
    selector.setAdapter(a.choiceOptions(names));selector.setSelection(selected);ready();
-  },()->{if(active())a.action(log,"重新加载模型",false,()->{log.removeAllViews();log.addView(intro);load();});});
+  },()->{if(active())a.action(log,"重新加载模型",false,()->{log.removeAllViews();load();});});
  }
- void ready(){busy=false;selector.setEnabled(true);target.setEnabled(true);send.setText(chat?"发送":"翻译");send.setEnabled(models.length()>0);lookup.setEnabled(models.length()>0);}
+ void ready(){busy=false;lookup.setText("查词");selector.setEnabled(true);target.setEnabled(true);send.setText(chat?"发送":"翻译");send.setEnabled(models.length()>0);lookup.setEnabled(models.length()>0);}
  void submit(String task){
   String input=a.modules.value(field);
   if(busy||!active()||models.length()==0)return;
@@ -101,22 +123,31 @@ final class Intelligence {
    JSONObject t=turns.get(i);messages.put(obj("role","user","content",str(t,"input")));messages.put(obj("role","assistant","content",str(t,"text")));
   }
   messages.put(obj("role","user","content",input));
-  int id=++generation;busy=true;send.setText("处理中…");send.setEnabled(false);lookup.setEnabled(false);selector.setEnabled(false);target.setEnabled(false);
+  field.clearFocus();dialog.getWindow().getInsetsController().hide(WindowInsets.Type.ime());
+  int id=++generation;busy=true;
+  if(task.equals("lookup"))lookup.setText("查询中…");else send.setText(chat?"回复中…":"翻译中…");send.setEnabled(false);lookup.setEnabled(false);selector.setEnabled(false);target.setEnabled(false);
   a.run(()->a.api.post("/assistant",obj("task",task,"model",model,"messages",messages,"target",lang)),r->{
    if(!active()||id!=generation)return;
    ready();r.put("input",input);r.put("target",lang);r.put("task",task);turns.add(r);
    if(chat&&input.equals(a.modules.value(field)))field.setText("");
-   if(!chat||turns.size()==1)log.removeAllViews();
-   View reply=render(log,r,false);
-   scroll.post(()->scroll.scrollTo(0,chat?reply.getTop():0));
+   if(!chat)log.removeAllViews();
+   // Keep the latest answer next to the composer without reversing API history.
+   LinearLayout latest=a.col();log.addView(latest,0);render(latest,r,false);
+   scroll.post(()->{
+    if(active()&&id==generation&&!field.hasFocus()&&log.getTop()>scroll.getHeight()/2)
+     scroll.scrollTo(0,log.getTop());
+   });
   },()->{if(active()&&id==generation)ready();});
  }
  View render(LinearLayout list,JSONObject turn,boolean saved){
   LinearLayout c=a.card(list);String q=str(turn,"input"),answer=str(turn,"text");
-  TextView prompt=a.text(q,16,a.ink,false);prompt.setTextIsSelectable(true);
-  prompt.setBackground(a.bg(a.soft,Design.RADIUS,false));prompt.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));
-  LinearLayout.LayoutParams bubble=new LinearLayout.LayoutParams(-2,-2);bubble.gravity=Gravity.END;
-  c.addView(prompt,bubble);a.gap(c,Design.EDGE);
+  if(chat||saved||!q.equals(a.modules.value(field))){
+   TextView prompt=a.text(q,16,a.ink,false);prompt.setTextIsSelectable(true);
+   prompt.setBackground(a.bg(a.soft,Design.RADIUS,false));
+   prompt.setPadding(a.dp(Design.INSET),a.dp(8),a.dp(Design.INSET),a.dp(8));
+   LinearLayout.LayoutParams bubble=new LinearLayout.LayoutParams(-2,-2);bubble.gravity=Gravity.END;
+   c.addView(prompt,bubble);a.gap(c,Design.GAP);
+  }
   String kind="lookup".equals(str(turn,"task"))?"查词":"翻译";
   c.addView(a.text(str(turn,"model")+(chat?"":" · "+kind+" · "+str(turn,"target")),13,a.accent,true));
   a.gap(c,Design.TIGHT);new ReplyMarkdown(a).show(c,answer);
