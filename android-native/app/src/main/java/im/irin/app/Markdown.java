@@ -16,5 +16,6 @@ final class Markdown {
   AutolinkExtension.create(),FootnotesExtension.create());
  private static final Parser PARSER=Parser.builder().extensions(FEATURES).build();
  private static final HtmlRenderer HTML=HtmlRenderer.builder().extensions(FEATURES).escapeHtml(true).sanitizeUrls(true).build();
- static String render(String source){return HTML.render(PARSER.parse(source));}
+ static org.commonmark.node.Node parse(String source){return PARSER.parse(source);}
+ static String render(String source){return HTML.render(parse(source));}
 }

@@ -47,3 +47,30 @@ test('publish, resolve and remove a private R2 bundle through its isolated publi
  await toolsAPI(new Request(base+'sites?id='+data.id,{method:'DELETE'}),{STORAGE:bucket});
  assert.equal((await read('')).status,404);
 });
+test('expanded menu, both chat protocols, and reply-only extraction',async()=>{
+ const menu=(await (await toolsAPI(new Request(base+'assistant'),{})).json()).data.models;
+ assert.equal(new Set(menu.map(m=>m.id)).size,14);
+ for(const {id:model} of menu){
+  const messages=[{role:'user',content:'问'},{role:'assistant',content:'答'},{role:'user',content:'继续'}];
+  const req=new Request(base+'assistant',{method:'POST',body:JSON.stringify({task:'chat',messages,model})});
+  const result=await toolsAPI(req,{AI:{run:async(id,body)=>{
+   assert.equal(model,id);
+   assert.deepEqual((body.input??body.messages).slice(1),messages);
+   if(id.includes('mistralai'))assert.ok(!body.chat_template_kwargs);
+   if(id.includes('gpt-oss'))return {output:[{type:'reasoning',content:[{text:'internal'}]},{type:'message',role:'assistant',content:[{type:'output_text',text:'回答'}]}],usage:{input_tokens:10,output_tokens:8}};
+   return {choices:[{message:{content:'回答'}}],usage:{prompt_tokens:10,completion_tokens:8}};
+  }}});
+  const {data}=await result.json();assert.equal(data.text,'回答');assert.equal(data.usage.total,18);assert.ok(data.usage.usd>0);
+ }
+});
+
+test('new models calculate cached input separately',async()=>{
+ for(const [model,usd] of [['@cf/deepseek-ai/deepseek-v4.1-flash-1214',0.00001506],['@cf/zai-org/glm-5.3',0.0000606],['@cf/thinkingmachines/inkling-2-small',0.000014]]){
+  const body={task:'chat',model,messages:[{role:'user',content:'hi'}]};
+  const res=await toolsAPI(new Request(base+'assistant',{method:'POST',body:JSON.stringify(body)}),
+   {AI:{run:async()=>({response:'**ok**',usage:{prompt_tokens:20,completion_tokens:10,prompt_tokens_details:{cached_tokens:10}}})}});
+  const {data}=await res.json();
+  assert.equal(data.text,'**ok**');
+  assert.ok(Math.abs(data.usage.usd-usd)<1e-12);
+ }
+});

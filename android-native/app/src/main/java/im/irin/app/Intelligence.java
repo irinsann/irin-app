@@ -16,7 +16,8 @@ final class Intelligence {
  final ScrollView scroll;
  final EditText field;
  final Spinner selector,target;
- final TextView send;
+ final TextView send,lookup;
+ final LinearLayout intro;
  final ArrayList<JSONObject> turns=new ArrayList<>();
  final String[] languages={"中英互译","简体中文","英语","日语","韩语","法语","德语","西班牙语"};
  JSONArray models=new JSONArray(),stars=new JSONArray();
@@ -34,11 +35,11 @@ final class Intelligence {
    var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
    v.setPadding(b.left+a.dp(14),b.top+a.dp(6),b.right+a.dp(14),b.bottom+a.dp(8));return in;
   });
-  log=a.col();
+  log=a.col();intro=a.col();
   LinearLayout head=a.row();root.addView(head);
   head.addView(a.tool(11,"返回",dialog::dismiss));a.weight(head,a.text(chat?"AI 对话":"翻译与查词",21,a.ink,true));
   head.addView(a.button(chat?"新对话":"收藏夹",false,()->{
-   if(chat)a.confirm("清空当前对话并重新开始？",()->{generation++;turns.clear();log.removeAllViews();ready();});
+   if(chat)a.confirm("清空当前对话并重新开始？",()->{generation++;turns.clear();log.removeAllViews();log.addView(intro);ready();});
    else favorites();
   }));
   a.gap(root,10);LinearLayout bar=a.row();root.addView(bar);
@@ -46,16 +47,29 @@ final class Intelligence {
   target=spinner(languages);if(!chat){a.hgap(bar,6);a.weight(bar,target);target.setSelection(a.prefs().getInt("translateTarget",0));}
   scroll=new ScrollView(a);scroll.addView(log);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   log.setPadding(0,a.dp(14),0,a.dp(10));scroll.setVerticalScrollBarEnabled(false);
-  if(chat)a.line(log,"对话仅保留在当前窗口。每条回复可查看用量。",14,false);
+  log.addView(intro);intro.setGravity(Gravity.CENTER_HORIZONTAL);
+  a.gap(intro,32);
+  ImageView icon=new ImageView(a);icon.setImageResource(chat?R.drawable.ir_chat:R.drawable.ir_language);
+  icon.setColorFilter(a.accent);intro.addView(icon,a.dp(36),a.dp(36));a.gap(intro,12);
+  intro.addView(a.text(chat?"想聊点什么？":"翻译文本，或查一个词",20,a.ink,true));a.gap(intro,6);
+  TextView hint=a.text(chat?"对话仅保留在当前窗口":"查词可查看读音、释义和双语例句",14,a.muted,false);
+  hint.setGravity(Gravity.CENTER);intro.addView(hint);
   field=a.new Form().field("", "",true);
   ((ViewGroup)field.getParent()).removeView(field);
   field.setHint(chat?"输入消息…":"输入单词、短语或段落…");field.setMinLines(2);field.setMaxLines(5);
   root.addView(field,-1,-2);a.gap(root,6);
   LinearLayout buttons=a.row();root.addView(buttons);
-  buttons.addView(a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,8);
-  if(!chat){a.weight(buttons,a.button("查词",false,()->submit("lookup")));a.hgap(buttons,8);}
+  FrameLayout logo=a.brandButton();
+  logo.setOnClickListener(v->{dialog.dismiss();a.switcher();});
+  buttons.addView(logo,a.dp(50),a.dp(50));a.hgap(buttons,8);
+  buttons.addView(a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,6);
+  lookup=a.button("查词",false,()->submit("lookup"));lookup.setEnabled(false);
+  if(!chat){a.weight(buttons,lookup);a.hgap(buttons,6);}
   send=a.button(chat?"发送":"翻译",true,()->submit(chat?"chat":"translate"));a.weight(buttons,send);send.setEnabled(false);
   dialog.setContentView(root);dialog.show();
+  w.setLayout(-1,-1);
+  int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+  w.getInsetsController().setSystemBarsAppearance(a.dark?0:light,light);
   a.run(()->{
    try(InventoryStore scope=new InventoryStore(a,a.api)){
     return "phrases:"+scope.owner;
@@ -65,12 +79,17 @@ final class Intelligence {
  }
  boolean active(){return dialog.isShowing()&&!a.isDestroyed()&&session==a.api.token;}
  Spinner spinner(String[] values){
-  Spinner v=new Spinner(a);v.setMinimumHeight(a.dp(48));v.setBackground(a.bg(a.surface,9,true));v.setAdapter(options(values));return v;
+  Spinner v=new Spinner(a,Spinner.MODE_DROPDOWN);v.setDropDownWidth(Math.min(a.dp(265),a.getResources().getDisplayMetrics().widthPixels-a.dp(32)));v.setPopupBackgroundDrawable(a.bg(a.surface,10,true));v.setMinimumHeight(a.dp(48));v.setBackground(a.bg(a.surface,9,true));v.setAdapter(options(values));return v;
  }
  ArrayAdapter<String> options(String[] values){
   return new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,values){
    @Override public View getView(int i,View old,ViewGroup parent){
-    TextView t=a.text("  "+getItem(i)+"  ▾",14,a.ink,true);t.setMaxLines(2);return t;
+    TextView t=a.text(getItem(i)+"  ▾",14,a.ink,true);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    t.setPadding(a.dp(10),0,a.dp(6),0);return t;
+   }
+   @Override public View getDropDownView(int i,View old,ViewGroup parent){
+    TextView t=a.text(getItem(i),15,a.ink,false);t.setMinHeight(a.dp(48));t.setGravity(Gravity.CENTER_VERTICAL);
+    t.setPadding(a.dp(14),a.dp(6),a.dp(12),a.dp(6));return t;
    }
   };
  }
@@ -83,10 +102,9 @@ final class Intelligence {
     if(str(m,"id").equals(a.prefs().getString("model"+chat,"")))selected=i;
    }
    selector.setAdapter(options(names));selector.setSelection(selected);ready();
-  },()->{if(active())a.action(log,"重新加载模型",false,this::load);});
+  },()->{if(active())a.action(log,"重新加载模型",false,()->{log.removeAllViews();log.addView(intro);load();});});
  }
- void ready(){busy=false;selector.setEnabled(true);target.setEnabled(true);send.setText(chat?"发送":"翻译");send.setEnabled(models.length()>0);}
- void bottom(){scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
+ void ready(){busy=false;selector.setEnabled(true);target.setEnabled(true);send.setText(chat?"发送":"翻译");send.setEnabled(models.length()>0);lookup.setEnabled(models.length()>0);}
  void submit(String task){
   String input=a.modules.value(field);
   if(busy||!active()||models.length()==0)return;
@@ -101,19 +119,25 @@ final class Intelligence {
    JSONObject t=turns.get(i);messages.put(obj("role","user","content",str(t,"input")));messages.put(obj("role","assistant","content",str(t,"text")));
   }
   messages.put(obj("role","user","content",input));
-  int id=++generation;busy=true;send.setText("处理中…");send.setEnabled(false);selector.setEnabled(false);target.setEnabled(false);
+  int id=++generation;busy=true;send.setText("处理中…");send.setEnabled(false);lookup.setEnabled(false);selector.setEnabled(false);target.setEnabled(false);
   a.run(()->a.api.post("/assistant",obj("task",task,"model",model,"messages",messages,"target",lang)),r->{
    if(!active()||id!=generation)return;
    ready();r.put("input",input);r.put("target",lang);r.put("task",task);turns.add(r);
    if(chat&&input.equals(a.modules.value(field)))field.setText("");
-   if(!chat)log.removeAllViews();
-   render(log,r,false);bottom();
+   if(!chat||turns.size()==1)log.removeAllViews();
+   View reply=render(log,r,false);
+   scroll.post(()->scroll.scrollTo(0,chat?reply.getTop():0));
   },()->{if(active()&&id==generation)ready();});
  }
- void render(LinearLayout list,JSONObject turn,boolean saved){
+ View render(LinearLayout list,JSONObject turn,boolean saved){
   LinearLayout c=a.card(list);String q=str(turn,"input"),answer=str(turn,"text");
-  a.line(c,q,16,true);a.gap(c,4);a.line(c,str(turn,"model")+(chat?"":" · "+str(turn,"target")),13,false);
-  TextView result=a.text(answer,16,a.ink,false);result.setTextIsSelectable(true);result.setLineSpacing(a.dp(4),1.12f);c.addView(result);
+  TextView prompt=a.text(q,16,a.ink,false);prompt.setTextIsSelectable(true);
+  prompt.setBackground(a.bg(a.soft,12,false));prompt.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));
+  LinearLayout.LayoutParams bubble=new LinearLayout.LayoutParams(-2,-2);bubble.gravity=Gravity.END;
+  c.addView(prompt,bubble);a.gap(c,14);
+  String kind="lookup".equals(str(turn,"task"))?"查词":"翻译";
+  c.addView(a.text(str(turn,"model")+(chat?"":" · "+kind+" · "+str(turn,"target")),13,a.accent,true));
+  a.gap(c,5);new ReplyMarkdown(a).show(c,answer);
   if(turn.optBoolean("truncated"))a.line(c,"已达到单次输出上限",13,false);
   a.gap(c,12);LinearLayout buttons=a.row();c.addView(buttons);
   a.weight(buttons,a.button("复制",false,()->a.copy(answer)));a.hgap(buttons,6);
@@ -134,6 +158,7 @@ final class Intelligence {
     catch(Exception e){a.toast("收藏保存失败");}
    });a.weight(buttons,star);
   }
+  return c;
  }
  void favorites(){
   if(stars.length()==0){a.toast("暂无收藏");return;}

@@ -122,6 +122,25 @@ public final class MainActivity extends Activity {
   if(!api.loggedIn()){toast("请先登录");return;}
   voice=new VoiceInput(this,target);voice.open();
  }
+ FrameLayout brandButton(){
+  FrameLayout switchButton=new FrameLayout(this);
+  tap(switchButton,getColor(R.color.logo_background),40,false);
+  switchButton.setOutlineProvider(new android.view.ViewOutlineProvider(){
+   public void getOutline(View view,android.graphics.Outline outline){outline.setOval(0,0,view.getWidth(),view.getHeight());}
+  });
+  switchButton.setClipToOutline(true);switchButton.setElevation(dp(6));switchButton.setOutlineSpotShadowColor(0x66152821);
+  ImageView brandMark=new ImageView(this);
+  brandMark.setImageResource(R.drawable.logo_foreground);
+  brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+  brandMark.setScaleX(1.25f);brandMark.setScaleY(1.25f);
+  switchButton.addView(brandMark,new FrameLayout.LayoutParams(-1,-1));
+  switchButton.setContentDescription("切换页面，长按智能记录");
+  switchButton.setOnLongClickListener(v->{
+   if(api.loggedIn())new QuickEntry(this).open("");else toast("请先登录");
+   return true;
+  });
+  return switchButton;
+ }
  FrameLayout switchButton;
  ScrollView pages;
  void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackground(new Scenery(this,paper,0));root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
@@ -141,22 +160,7 @@ public final class MainActivity extends Activity {
   toolbar.setBackground(topGlass);toolbar.setClickable(true);toolbar.setPadding(dp(5),dp(4),dp(5),dp(4));
   FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(-2,dp(56),Gravity.TOP|Gravity.START);
   topParams.setMargins(dp(6),dp(8),dp(6),0);viewport.addView(toolbar,topParams);
-  switchButton=new FrameLayout(this);
-  tap(switchButton,getColor(R.color.logo_background),40,false);
-  switchButton.setOutlineProvider(new android.view.ViewOutlineProvider(){
-   public void getOutline(View view,android.graphics.Outline outline){outline.setOval(0,0,view.getWidth(),view.getHeight());}
-  });
-  switchButton.setClipToOutline(true);switchButton.setElevation(dp(6));switchButton.setOutlineSpotShadowColor(0x66152821);
-  ImageView brandMark=new ImageView(this);
-  brandMark.setImageResource(R.drawable.logo_foreground);
-  brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  brandMark.setScaleX(1.25f);brandMark.setScaleY(1.25f);
-  switchButton.addView(brandMark,new FrameLayout.LayoutParams(-1,-1));
-  switchButton.setContentDescription("切换页面，长按智能记录");
-  switchButton.setOnLongClickListener(v->{
-   if(api.loggedIn())new QuickEntry(this).open("");else toast("请先登录");
-   return true;
-  });
+  switchButton=brandButton();
   switchButton.setOnClickListener(v->switcher());
   FrameLayout.LayoutParams anchor=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.LEFT);
   anchor.setMargins(dp(6),0,0,dp(14));viewport.addView(switchButton,anchor);
