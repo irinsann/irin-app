@@ -140,15 +140,15 @@ final class Belongings {
   }
   if(tab==0){
    LinearLayout banner=a.banner("总资产 · 累计购入及附加费用",yuan(gross));
-   a.gap(banner,8);banner.addView(a.text("在用 "+count+" 件  ·  "+yuan(active),15,0xffffffff,true));
-   banner.addView(a.text("在用日均成本  "+yuan(daily),14,0xffffffff,false));a.body.addView(banner);a.gap(a.body,12);
+   a.gap(banner,Design.CONTROL_GAP);banner.addView(a.text("在用 "+count+" 件  ·  "+yuan(active),15,0xffffffff,true));
+   banner.addView(a.text("在用日均成本  "+yuan(daily),14,0xffffffff,false));a.body.addView(banner);a.gap(a.body,Design.GAP);
   }
   LinearLayout nav=a.row();a.body.addView(nav);
   for(int i=0;i<tabs.length;i++){
-   final int k=i;if(i>0)a.hgap(nav,6);
+   final int k=i;if(i>0)a.hgap(nav,Design.CONTROL_GAP);
    a.weight(nav,a.button(tabs[i],i==tab,()->{tab=k;reset();render();}));
   }
-  a.gap(a.body,10);
+  a.gap(a.body,Design.GAP);
   if(tab==0){
    a.actions(a.body,"物品建档",()->edit(null,false),"成本分布",()->chart(all));
   }else if(tab==1){
@@ -174,8 +174,8 @@ final class Belongings {
  }
  void tile(JSONObject x,String today){
   LinearLayout card=a.card(a.body),r=a.row(),copy=a.col();card.addView(r);
-  TextView icon=a.text(x.optString("icon"),24,a.accent,false);icon.setGravity(Gravity.CENTER);icon.setBackground(a.bg(a.soft,14,false));
-  r.addView(icon,a.dp(48),a.dp(48));a.hgap(r,12);a.weight(r,copy);
+  TextView icon=a.text(x.optString("icon"),24,a.accent,false);icon.setGravity(Gravity.CENTER);icon.setBackground(a.bg(a.soft,Design.RADIUS,false));
+  r.addView(icon,a.dp(48),a.dp(48));a.hgap(r,Design.CONTROL_GAP);a.weight(r,copy);
   a.line(copy,x.optString("name"),17,true);
   String s=x.optString("state");
   a.line(copy,(x.optBoolean("deleted")?"回收站 · ":"")+s+" · "+x.optString("category"),13,false);
@@ -220,8 +220,8 @@ final class Belongings {
   a.line(box,state+" · "+x.optString("category")+"   "+x.optString("tags"),14,false);
   String image=x.optString("image");
   if(!image.isEmpty()){
-   ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setClipToOutline(true);iv.setBackground(a.bg(a.soft,14,false));
-   box.addView(iv,-1,a.dp(180));a.modules.thumbnail(image,iv);iv.setOnClickListener(v->new PhotoViewer(a,java.util.Collections.singletonList(image),0));a.gap(box,10);
+   ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setClipToOutline(true);iv.setBackground(a.bg(a.soft,Design.RADIUS,false));
+   box.addView(iv,-1,a.dp(180));a.modules.thumbnail(image,iv);iv.setOnClickListener(v->new PhotoViewer(a,java.util.Collections.singletonList(image),0));a.gap(box,Design.GAP);
   }
   a.line(box,(wish?"预估价格  ":"购买价格  ")+yuan(x.optLong("price")),16,true);
   if(!wish){

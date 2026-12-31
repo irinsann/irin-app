@@ -78,9 +78,9 @@ final class ImportQueue {
   a.current="share";a.page("文件导入");a.swipe.setEnabled(false);lanFiles=Collections.emptyList();
   LinearLayout head=a.row();a.body.addView(head);a.weight(head,a.text("导入文件",24,a.ink,true));
   if(!a.staging&&!a.uploading)head.addView(a.button("添加文件",false,()->a.pick("*/*",true,u->stage(u,null,true))));
-  a.gap(a.body,10);
+  a.gap(a.body,Design.GAP);
   a.status=a.text(a.staging?"正在读取文件…":a.uploading?"正在上传…":"",15,a.accent,true);
-  a.body.addView(a.status);a.gap(a.body,10);
+  a.body.addView(a.status);a.gap(a.body,Design.GAP);
   if(a.staging||a.uploading)return;
   List<Inbox.Item> items=a.inbox.items();
   if(items.isEmpty()){a.empty(a.body,"从文件管理器打开，或从其他应用分享至 Irin");return;}
@@ -92,7 +92,7 @@ final class ImportQueue {
   if(!a.api.loggedIn())a.action(a.body,"登录后继续",true,a::loginPage);
   LinearLayout tools=a.row();a.body.addView(tools);
   TextView select=a.button("全选",false,()->{}),remove=a.button("移除所选",false,()->{});
-  a.weight(tools,select);a.hgap(tools,8);a.weight(tools,remove);a.gap(a.body,10);
+  a.weight(tools,select);a.hgap(tools,Design.CONTROL_GAP);a.weight(tools,remove);a.gap(a.body,Design.GAP);
   List<CheckBox> checks=new ArrayList<>();
   Runnable refresh=()->{
    List<Inbox.Item> chosen=new ArrayList<>(),pics=new ArrayList<>();long bytes=0;
@@ -123,7 +123,7 @@ final class ImportQueue {
    LinearLayout card=a.card(a.body),row=a.row(),copy=a.col();card.addView(row);
    CheckBox check=new CheckBox(a);checks.add(check);check.setChecked(!excluded.contains(i.file));
    check.setContentDescription(i.name);check.setButtonTintList(android.content.res.ColorStateList.valueOf(a.accent));
-   row.addView(check);a.hgap(row,8);a.weight(row,copy);
+   row.addView(check);a.hgap(row,Design.CONTROL_GAP);a.weight(row,copy);
    a.line(copy,i.name,16,true);
    String kind=media(i)?(i.media.startsWith("image/")?"图片":"视频")+" · 可上传托管":i.size>ImportMedia.LIMIT?"超出托管限制":i.mime;
    a.line(copy,MainActivity.bytes(i.size)+" · "+kind,13,false);

@@ -37,9 +37,9 @@ final class MediaShelf {
   a=host;video=videos;multi=multiple;live=liveMode;callback=consumer;
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);dialog.getWindow().setDecorFitsSystemWindows(false);
   LinearLayout page=a.col();page.setBackgroundColor(a.paper);
-  page.setOnApplyWindowInsetsListener((v,in)->{var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(b.left+a.dp(10),b.top+a.dp(6),b.right+a.dp(10),b.bottom+a.dp(6));return in;});
+  a.insetEditor(page);
   LinearLayout top=a.row();page.addView(top);top.addView(a.tool(11,"关闭",dialog::dismiss));
-  album=a.button("全部相册 ▾",false,this::albums);a.weight(top,album);a.hgap(top,6);
+  album=a.button("全部相册 ▾",false,this::albums);a.weight(top,album);a.hgap(top,Design.CONTROL_GAP);
   done=a.button("完成",true,this::finish);top.addView(done);done.setEnabled(false);
   status=a.text("正在加载…",14,a.muted,false);status.setPadding(0,a.dp(9),0,a.dp(9));page.addView(status);
   grid=new GridView(a);grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(a.dp(104));grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
@@ -141,7 +141,7 @@ final class MediaShelf {
   public View getView(int i,View recycled,ViewGroup parent){
    Cell c=recycled==null?new Cell():(Cell)recycled;Asset x=visible.get(i);Uri u=x.uri();c.bound=u;
    c.setContentDescription(x.name());boolean on=selected.contains(u);c.mark.setText(on?"✓ "+(new ArrayList<>(selected).indexOf(u)+1):"○");
-   c.mark.setBackground(a.bg(on?a.accent:0x77000000,10,false));c.mark.setTextColor(on&&a.dark?a.paper:Color.WHITE);
+   c.mark.setBackground(a.bg(on?a.accent:0x77000000,Design.RADIUS,false));c.mark.setTextColor(on&&a.dark?a.paper:Color.WHITE);
    label(c,x);Bitmap cached=cache.get(u);c.image.setImageBitmap(cached);c.image.setAlpha(on?.68f:1f);
    if(cached==null&&!executor.isShutdown())executor.execute(()->{
     try{

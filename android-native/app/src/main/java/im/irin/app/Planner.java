@@ -19,19 +19,18 @@ final class Planner {
   LinearLayout calendar=a.body,agenda=a.body;
   if(a.getResources().getConfiguration().screenWidthDp>=760){
    LinearLayout split=a.row();split.setGravity(Gravity.TOP);a.body.addView(split,-1,-2);
-   calendar=a.col();agenda=a.col();a.weight(split,calendar);a.hgap(split,18);a.weight(split,agenda);
+   calendar=a.col();agenda=a.col();a.weight(split,calendar);a.hgap(split,Design.CONTROL_GAP);a.weight(split,agenda);
   }
   dateBox=a.col();calendar.addView(dateBox);
   LinearLayout panel=a.card(calendar),head=a.row();panel.addView(head);
-  panel.setPadding(a.dp(9),a.dp(10),a.dp(9),a.dp(12));
-  head.addView(a.button("‹",false,()->select(a.selectedDay.minusMonths(1))),a.dp(44),-2);
+  head.addView(a.button("‹",false,()->select(a.selectedDay.minusMonths(1))),a.dp(Design.TOUCH),-2);
   a.weight(head,a.button(day.getYear()+"年 "+day.getMonthValue()+"月",false,()->select(LocalDate.now(DiaryTime.ZONE))));
-  head.addView(a.button("›",false,()->select(a.selectedDay.plusMonths(1))),a.dp(44),-2);
+  head.addView(a.button("›",false,()->select(a.selectedDay.plusMonths(1))),a.dp(Design.TOUCH),-2);
   head.getChildAt(0).setContentDescription("上个月");
   head.getChildAt(1).setContentDescription(day.getYear()+"年"+day.getMonthValue()+"月，回到今天");
   head.getChildAt(2).setContentDescription("下个月");
-  for(int n=0;n<3;n++)a.tap(head.getChildAt(n),a.surface,15,false);
-  a.gap(panel,8);LinearLayout week=a.row();panel.addView(week);a.gap(panel,6);
+  for(int n=0;n<3;n++)a.tap(head.getChildAt(n),a.surface,Design.RADIUS,false);
+  a.gap(panel,Design.CONTROL_GAP);LinearLayout week=a.row();panel.addView(week);a.gap(panel,Design.CONTROL_GAP);
   for(String w:new String[]{"一","二","三","四","五","六","日"}){TextView t=a.text(w,13,("六".equals(w)||"日".equals(w))?Design.seal(a.dark):a.muted,false);t.setGravity(Gravity.CENTER);a.weight(week,t);}
   int start=month.atDay(1).getDayOfWeek().getValue()-1;
   cells.clear();
@@ -63,7 +62,7 @@ final class Planner {
    boolean sel=day.equals(date),now=date.toString().equals(today);
    t.setSelected(sel);t.setTextColor(sel?(a.dark?a.paper:0xffffffff):now?a.accent:a.ink);
    t.setTypeface(android.graphics.Typeface.create(t.getTypeface(),sel||now?680:485,false));
-   a.tap(t,sel?Design.seal(a.dark):now?a.soft:a.surface,22,false);
+   a.tap(t,sel?Design.seal(a.dark):now?a.soft:a.surface,Design.RADIUS,false);
    t.setCompoundDrawables(null,null,null,null);t.setPadding(0,0,0,0);
   });
   int count=0;

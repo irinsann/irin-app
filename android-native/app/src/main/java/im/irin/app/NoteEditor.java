@@ -34,14 +34,14 @@ final class NoteEditor {
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
   dialog.getWindow().setDecorFitsSystemWindows(false);
   page=a.col();page.setBackground(new Scenery(a,a.paper,0));
-  page.setOnApplyWindowInsetsListener((v,in)->{Insets b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(a.dp(12)+b.left,a.dp(8)+b.top,a.dp(12)+b.right,a.dp(6)+b.bottom);return in;});
-  LinearLayout header=a.row();page.addView(header);a.weight(header,a.button("关闭",false,this::exit));a.hgap(header,6);
-  mode=a.button("预览",false,()->toggle(!reading));a.weight(header,mode);a.hgap(header,6);
-  save=a.button("保存",true,this::saveNote);a.weight(header,save);a.gap(page,8);
+  a.insetEditor(page);
+  LinearLayout header=a.row();page.addView(header);a.weight(header,a.button("关闭",false,this::exit));a.hgap(header,Design.CONTROL_GAP);
+  mode=a.button("预览",false,()->toggle(!reading));a.weight(header,mode);a.hgap(header,Design.CONTROL_GAP);
+  save=a.button("保存",true,this::saveNote);a.weight(header,save);a.gap(page,Design.CONTROL_GAP);
   title=field("标题",str(j,"title"),21,false);title.setTypeface(a.song,android.graphics.Typeface.BOLD);page.addView(title,-1,-2);
   LinearLayout meta=a.row();page.addView(meta);tags=field("标签，用逗号分隔",m.join(array(j,"tags")).replace(" · ",","),14,false);a.weight(meta,tags);
   pin=new CheckBox(a);pin.setText("置顶");pin.setTypeface(a.song);pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);meta.addView(pin);
-  content=field("开始写 Markdown…",str(j,"content"),17,true);content.setGravity(Gravity.TOP|Gravity.START);content.setBackground(a.bg(a.surface,18,false));
+  content=field("开始写 Markdown…",str(j,"content"),17,true);content.setGravity(Gravity.TOP|Gravity.START);content.setBackground(a.bg(a.surface,Design.RADIUS,false));
   content.setLineSpacing(a.dp(5),1.2f);content.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   preview=new BrowserPane(a,false);page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
   album=a.button("查看图片",false,()->{
@@ -50,7 +50,7 @@ final class NoteEditor {
   });
   page.addView(album);
   bar=new HorizontalScrollView(a);bar.setHorizontalScrollBarEnabled(false);tools=a.row();bar.addView(tools);page.addView(bar,-1,-2);
-  tools.addView(a.button("语音",false,()->a.dictate(content)));a.hgap(tools,6);
+  tools.addView(a.button("语音",false,()->a.dictate(content)));a.hgap(tools,Design.CONTROL_GAP);
   photo=a.button("图片",false,this::picture);tools.addView(photo);
   insert("标题","## ","");insert("粗体","**","**");insert("斜体","*","*");insert("引用","> ","");insert("列表","- ","");insert("任务","- [ ] ","");insert("链接","[","](https://)");insert("删除线","~~","~~");insert("代码","\n```\n","\n```\n");insert("表格","\n| 列一 | 列二 |\n| --- | --- |\n|  |  |\n","");
   dialog.setContentView(page);dialog.setCancelable(false);
@@ -63,7 +63,7 @@ final class NoteEditor {
   e.setHorizontalScrollBarEnabled(false);e.setVerticalScrollBarEnabled(false);e.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));return e;
  }
  void insert(String name,String before,String after){
-  a.hgap(tools,6);tools.addView(a.button(name,false,()->{
+  a.hgap(tools,Design.CONTROL_GAP);tools.addView(a.button(name,false,()->{
    if(busy)return;int x=Math.max(0,content.getSelectionStart()),y=Math.max(x,content.getSelectionEnd());
    String value=content.getText().subSequence(x,y).toString();content.getText().replace(x,y,before+value+after);content.setSelection(x+before.length()+value.length());content.requestFocus();
   }));

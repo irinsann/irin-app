@@ -31,10 +31,7 @@ final class Intelligence {
   Window w=dialog.getWindow();w.setDecorFitsSystemWindows(false);
   w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   LinearLayout root=a.col();root.setBackground(new Scenery(a,a.paper,0));
-  root.setOnApplyWindowInsetsListener((v,in)->{
-   var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-   v.setPadding(b.left+a.dp(14),b.top+a.dp(6),b.right+a.dp(14),b.bottom+a.dp(8));return in;
-  });
+  a.insetEditor(root);
   log=a.col();intro=a.col();
   LinearLayout head=a.row();root.addView(head);
   head.addView(a.tool(11,"返回",dialog::dismiss));a.weight(head,a.text(chat?"AI 对话":"翻译与查词",21,a.ink,true));
@@ -42,29 +39,29 @@ final class Intelligence {
    if(chat)a.confirm("清空当前对话并重新开始？",()->{generation++;turns.clear();log.removeAllViews();log.addView(intro);ready();});
    else favorites();
   }));
-  a.gap(root,10);LinearLayout bar=a.row();root.addView(bar);
-  selector=spinner(new String[]{"加载模型…"});a.weight(bar,selector);
-  target=spinner(languages);if(!chat){a.hgap(bar,6);a.weight(bar,target);target.setSelection(a.prefs().getInt("translateTarget",0));}
+  a.gap(root,Design.GAP);LinearLayout bar=a.row();root.addView(bar);
+  selector=a.choiceMenu(new String[]{"加载模型…"});a.weight(bar,selector);
+  target=a.choiceMenu(languages);if(!chat){a.hgap(bar,Design.CONTROL_GAP);a.weight(bar,target);target.setSelection(a.prefs().getInt("translateTarget",0));}
   scroll=new ScrollView(a);scroll.addView(log);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   log.setPadding(0,a.dp(14),0,a.dp(10));scroll.setVerticalScrollBarEnabled(false);
   log.addView(intro);intro.setGravity(Gravity.CENTER_HORIZONTAL);
   a.gap(intro,32);
   ImageView icon=new ImageView(a);icon.setImageResource(chat?R.drawable.ir_chat:R.drawable.ir_language);
-  icon.setColorFilter(a.accent);intro.addView(icon,a.dp(36),a.dp(36));a.gap(intro,12);
-  intro.addView(a.text(chat?"想聊点什么？":"翻译文本，或查一个词",20,a.ink,true));a.gap(intro,6);
+  icon.setColorFilter(a.accent);intro.addView(icon,a.dp(36),a.dp(36));a.gap(intro,Design.GAP);
+  intro.addView(a.text(chat?"想聊点什么？":"翻译文本，或查一个词",20,a.ink,true));a.gap(intro,Design.CONTROL_GAP);
   TextView hint=a.text(chat?"对话仅保留在当前窗口":"查词可查看读音、释义和双语例句",14,a.muted,false);
   hint.setGravity(Gravity.CENTER);intro.addView(hint);
   field=a.new Form().field("", "",true);
   ((ViewGroup)field.getParent()).removeView(field);
   field.setHint(chat?"输入消息…":"输入单词、短语或段落…");field.setMinLines(2);field.setMaxLines(5);
-  root.addView(field,-1,-2);a.gap(root,6);
+  root.addView(field,-1,-2);a.gap(root,Design.CONTROL_GAP);
   LinearLayout buttons=a.row();root.addView(buttons);
   FrameLayout logo=a.brandButton();
-  logo.setOnClickListener(v->{dialog.dismiss();a.switcher();});
-  buttons.addView(logo,a.dp(50),a.dp(50));a.hgap(buttons,8);
-  buttons.addView(a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,6);
+  logo.setOnClickListener(v->a.switcher(chat?"chat":"language",dialog));
+  buttons.addView(logo,a.dp(50),a.dp(50));a.hgap(buttons,Design.CONTROL_GAP);
+  buttons.addView(a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,Design.CONTROL_GAP);
   lookup=a.button("查词",false,()->submit("lookup"));lookup.setEnabled(false);
-  if(!chat){a.weight(buttons,lookup);a.hgap(buttons,6);}
+  if(!chat){a.weight(buttons,lookup);a.hgap(buttons,Design.CONTROL_GAP);}
   send=a.button(chat?"发送":"翻译",true,()->submit(chat?"chat":"translate"));a.weight(buttons,send);send.setEnabled(false);
   dialog.setContentView(root);dialog.show();
   w.setLayout(-1,-1);
@@ -78,21 +75,6 @@ final class Intelligence {
   load();
  }
  boolean active(){return dialog.isShowing()&&!a.isDestroyed()&&session==a.api.token;}
- Spinner spinner(String[] values){
-  Spinner v=new Spinner(a,Spinner.MODE_DROPDOWN);v.setDropDownWidth(Math.min(a.dp(265),a.getResources().getDisplayMetrics().widthPixels-a.dp(32)));v.setPopupBackgroundDrawable(a.bg(a.surface,10,true));v.setMinimumHeight(a.dp(48));v.setBackground(a.bg(a.surface,9,true));v.setAdapter(options(values));return v;
- }
- ArrayAdapter<String> options(String[] values){
-  return new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,values){
-   @Override public View getView(int i,View old,ViewGroup parent){
-    TextView t=a.text(getItem(i)+"  ▾",14,a.ink,true);t.setMaxLines(2);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    t.setPadding(a.dp(10),0,a.dp(6),0);return t;
-   }
-   @Override public View getDropDownView(int i,View old,ViewGroup parent){
-    TextView t=a.text(getItem(i),15,a.ink,false);t.setMinHeight(a.dp(48));t.setGravity(Gravity.CENTER_VERTICAL);
-    t.setPadding(a.dp(14),a.dp(6),a.dp(12),a.dp(6));return t;
-   }
-  };
- }
  void load(){
   a.run(()->a.api.get("/assistant"),r->{
    if(!active())return;
@@ -101,7 +83,7 @@ final class Intelligence {
     JSONObject m=models.getJSONObject(i);names[i]=str(m,"name");
     if(str(m,"id").equals(a.prefs().getString("model"+chat,"")))selected=i;
    }
-   selector.setAdapter(options(names));selector.setSelection(selected);ready();
+   selector.setAdapter(a.choiceOptions(names));selector.setSelection(selected);ready();
   },()->{if(active())a.action(log,"重新加载模型",false,()->{log.removeAllViews();log.addView(intro);load();});});
  }
  void ready(){busy=false;selector.setEnabled(true);target.setEnabled(true);send.setText(chat?"发送":"翻译");send.setEnabled(models.length()>0);lookup.setEnabled(models.length()>0);}
@@ -132,18 +114,18 @@ final class Intelligence {
  View render(LinearLayout list,JSONObject turn,boolean saved){
   LinearLayout c=a.card(list);String q=str(turn,"input"),answer=str(turn,"text");
   TextView prompt=a.text(q,16,a.ink,false);prompt.setTextIsSelectable(true);
-  prompt.setBackground(a.bg(a.soft,12,false));prompt.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));
+  prompt.setBackground(a.bg(a.soft,Design.RADIUS,false));prompt.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));
   LinearLayout.LayoutParams bubble=new LinearLayout.LayoutParams(-2,-2);bubble.gravity=Gravity.END;
-  c.addView(prompt,bubble);a.gap(c,14);
+  c.addView(prompt,bubble);a.gap(c,Design.EDGE);
   String kind="lookup".equals(str(turn,"task"))?"查词":"翻译";
   c.addView(a.text(str(turn,"model")+(chat?"":" · "+kind+" · "+str(turn,"target")),13,a.accent,true));
-  a.gap(c,5);new ReplyMarkdown(a).show(c,answer);
+  a.gap(c,Design.TIGHT);new ReplyMarkdown(a).show(c,answer);
   if(turn.optBoolean("truncated"))a.line(c,"已达到单次输出上限",13,false);
-  a.gap(c,12);LinearLayout buttons=a.row();c.addView(buttons);
-  a.weight(buttons,a.button("复制",false,()->a.copy(answer)));a.hgap(buttons,6);
+  a.gap(c,Design.GAP);LinearLayout buttons=a.row();c.addView(buttons);
+  a.weight(buttons,a.button("复制",false,()->a.copy(answer)));a.hgap(buttons,Design.CONTROL_GAP);
   if(!saved)a.weight(buttons,a.button("用量",false,()->usage(turn)));
   if(!chat){
-   a.hgap(buttons,5);
+   a.hgap(buttons,Design.TIGHT);
    TextView star=a.button(saved?"移除":"收藏",false,()->{});
    star.setOnClickListener(v->{
     if(store==null||!active()){a.toast("收藏暂不可用，请重新登录");return;}

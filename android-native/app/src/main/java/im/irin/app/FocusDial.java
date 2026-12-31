@@ -12,7 +12,7 @@ final class FocusDial extends FrameLayout {
  FocusDial(MainActivity activity,TextView time,String label){
   super(activity);a=activity;setWillNotDraw(false);
   LinearLayout stack=a.col();stack.setGravity(Gravity.CENTER);
-  stack.addView(a.text(label,14,a.muted,true));a.gap(stack,4);
+  stack.addView(a.text(label,14,a.muted,true));a.gap(stack,Design.TIGHT);
   time.setSingleLine(true);time.setFontFeatureSettings("tnum");
   time.setAutoSizeTextTypeUniformWithConfiguration(22,46,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   stack.addView(time,-1,a.dp(60));

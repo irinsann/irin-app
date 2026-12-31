@@ -151,10 +151,10 @@ final class Modules {
   LinearLayout header=a.col();
   LinearLayout overview=a.col();header.addView(overview);
   Runnable review=()->menu("回顾",new String[]{"历史上的今天","AI 回顾","导出日迹"},n->{if(n==0)a.run(()->api.get("/diary/on-this-day"),r->diaryResults("历史上的今天",array(r,"entries")));if(n==1)a.run(()->api.get("/diary/ai/summaries"),r->{JSONArray arr=array(r,"summaries");StringBuilder b=new StringBuilder();for(int i=0;i<arr.length();i++){JSONObject j=arr.optJSONObject(i);if(j!=null)b.append(first(j,"title","end_date")).append("\n").append(first(j,"summary","content")).append("\n\n");}textDialog("AI 回顾",b.length()==0?"暂无回顾":b.toString());});if(n==2)export("diary");});
-  LinearLayout tools=a.row();header.addView(tools);a.gap(header,12);
-  a.weight(tools,a.button("写日记",true,()->diaryEdit(null)));a.hgap(tools,6);
-  a.weight(tools,a.button("AI 回忆",false,this::recall));a.hgap(tools,6);
-  a.weight(tools,a.button("日历",false,()->calendar(java.time.YearMonth.now(DiaryTime.ZONE))));a.hgap(tools,6);
+  LinearLayout tools=a.row();header.addView(tools);a.gap(header,Design.GAP);
+  a.weight(tools,a.button("写日记",true,()->diaryEdit(null)));a.hgap(tools,Design.CONTROL_GAP);
+  a.weight(tools,a.button("AI 回忆",false,this::recall));a.hgap(tools,Design.CONTROL_GAP);
+  a.weight(tools,a.button("日历",false,()->calendar(java.time.YearMonth.now(DiaryTime.ZONE))));a.hgap(tools,Design.CONTROL_GAP);
   a.weight(tools,a.button("更多",false,()->menu("日迹",new String[]{"搜索日记","标签与足迹","那年今日与 AI 回顾",diaryTrash?"返回日迹":"回收站"},n->{
    if(n==0)search("搜索日迹",diaryQ,q->{diaryQ=q;refresh();});
    if(n==1)fields("日迹筛选",diaryFilters,new String[]{"日期 YYYY-MM-DD","标签","地点"});
@@ -185,19 +185,19 @@ final class Modules {
   }
   if(!text.isEmpty()){
    TextView prose=a.text(text,full?17:16,a.ink,false);
-   prose.setLineSpacing(a.dp(3),1.08f);prose.setTextIsSelectable(full);card.addView(prose);a.gap(card,8);
+   prose.setLineSpacing(a.dp(3),1.08f);prose.setTextIsSelectable(full);card.addView(prose);a.gap(card,Design.CONTROL_GAP);
   }
   photos(card,array(j,"media"),true);
   if(!tags.isEmpty()){
-   a.gap(card,3);card.addView(new TagRow(a,tags,tag->{
+   a.gap(card,Design.TIGHT);card.addView(new TagRow(a,tags,tag->{
     boolean same=tag.equals(diaryFilters[1]);Arrays.fill(diaryFilters,"");diaryQ="";if(!same)diaryFilters[1]=tag;refresh();
    }),-1,-2);
   }
   String place=s(j,"location").trim();
   if(!place.isEmpty()){
-   a.gap(card,8);LinearLayout footer=a.row();
+   a.gap(card,Design.CONTROL_GAP);LinearLayout footer=a.row();
    ImageView pin=new ImageView(a);pin.setImageResource(R.drawable.ir_location);pin.setColorFilter(a.muted);
-   footer.addView(pin,a.dp(16),a.dp(16));a.hgap(footer,5);a.weight(footer,a.text(place,13,a.muted,false));card.addView(footer,-1,-2);
+   footer.addView(pin,a.dp(16),a.dp(16));a.hgap(footer,Design.TIGHT);a.weight(footer,a.text(place,13,a.muted,false));card.addView(footer,-1,-2);
   }
  }
  void diaryResults(String title,JSONArray entries){a.page(title);list(a.body,entries,j->a.listItem(a.body,stamp(j),brief(s(j,"content")),()->diaryDetail(j)));}
@@ -210,7 +210,7 @@ final class Modules {
   // 记账
  void ledger(){LinearLayout top=a.col();top.setMinimumHeight(a.dp(232));a.body.addView(top);a.actions(a.body,"AI 记账",()->ledgerAi(false),"识图记账",()->ledgerAi(true));a.actions(a.body,"新增流水",()->txEdit(null,null),"账户 / 储值卡",this::ledgerAccounts);a.actions(a.body,ledgerMonth,()->{MainActivity.Form f=a.new Form();EditText m=f.field("月份 YYYY-MM",ledgerMonth,false);f.show("选择月份","确定",()->obj("m",value(m)),b->{ledgerMonth=s(b,"m");refresh();});},ledgerQ.isEmpty()?"搜索":ledgerQ,()->search("搜索流水",ledgerQ,q->{ledgerQ=q;refresh();}));a.actions(a.body,"筛选流水",this::ledgerFilters,"记账工具",this::ledgerTools);reset(ledgerFilter);
   String month=path(ledgerMonth),query="/ledger/transactions?month="+month+"&limit=500"+(ledgerQ.isEmpty()?"":"&q="+path(ledgerQ))+params(ledgerFilter,"tx_type","account_id","prepaid_card_id","category_id");
-  a.loadGet("/ledger/bootstrap?month="+month,r->{ledgerData=r;JSONObject summary=item(r,"summary");LinearLayout c=a.banner(ledgerMonth+"  ·  支出",cash(summary,"expense_cents"));a.gap(c,6);c.addView(a.text("收入  "+cash(summary,"income_cents")+"     结余  "+money(summary.optLong("income_cents")-summary.optLong("expense_cents")),14,Color.WHITE,false));top.addView(c);a.gap(top,10);
+  a.loadGet("/ledger/bootstrap?month="+month,r->{ledgerData=r;JSONObject summary=item(r,"summary");LinearLayout c=a.banner(ledgerMonth+"  ·  支出",cash(summary,"expense_cents"));a.gap(c,Design.CONTROL_GAP);c.addView(a.text("收入  "+cash(summary,"income_cents")+"     结余  "+money(summary.optLong("income_cents")-summary.optLong("expense_cents")),14,Color.WHITE,false));top.addView(c);a.gap(top,Design.GAP);
    metrics(top,"待还分期",cash(summary,"pending_installment_cents"),"总欠款",cash(summary,"total_debt_cents"),"储值余额",cash(summary,"total_prepaid_balance_cents"));});
   a.loadGet(query,r->{a.heading(a.body,"流水");transactions(array(r,"transactions"),0);});}
   void ledgerAi(boolean image){if(image){a.confirm("静态图片会上传至托管。仅用于识别、不保存原图时，请使用智能记录。",()->pickUpload("/ledger/ai/parse-image","image/*",true,50L*1024*1024,r->txEdit(null,r)));return;}new QuickEntry(a).open("");}
@@ -241,10 +241,10 @@ final class Modules {
  void saveTimer(){Signals.timer(a,this);a.getPreferences(0).edit().putString("active_timer:"+api.ORIGIN,timer.toString()).apply();}
  long remaining(){restoreTimer();long planned=timer.optLong("planned_seconds");if(s(timer,"id").isEmpty())return 25*60;long elapsed=timer.optLong("elapsed_before");if(!timer.optBoolean("paused"))elapsed+=Math.max(0,(System.currentTimeMillis()-timer.optLong("running_since"))/1000);return Math.max(0,planned-elapsed);}
  void tick(){if(ticking)return;ticking=true;a.handler.post(new Runnable(){public void run(){restoreTimer();long n=remaining();if(dial!=null&&dial.isAttachedToWindow())dial.progress(n,timer.optLong("planned_seconds",1500));if(timerLabel!=null&&timerLabel.isAttachedToWindow())timerLabel.setText(String.format(Locale.US,"%02d:%02d",n/60,n%60));if(!s(timer,"id").isEmpty()&&n<=0&&!finishingTimer&&api.loggedIn())endTimer(true);if(!a.isDestroyed()&&a.modules==Modules.this&&api.loggedIn()&&(!s(timer,"id").isEmpty()||"pomodoro".equals(a.current))){a.handler.postDelayed(this,500);}else ticking=false;}});}
- void pomodoro(){restoreTimer();LinearLayout timerCard=a.card(a.body);timerLabel=a.text(String.format(Locale.US,"%02d:%02d",remaining()/60,remaining()%60),48,a.accent,true);timerLabel.setGravity(Gravity.CENTER);timerLabel.setTypeface(a.song,Typeface.BOLD);timerCard.setPadding(a.dp(15),a.dp(16),a.dp(15),a.dp(10));
+ void pomodoro(){restoreTimer();LinearLayout timerCard=a.card(a.body);timerLabel=a.text(String.format(Locale.US,"%02d:%02d",remaining()/60,remaining()%60),48,a.accent,true);timerLabel.setGravity(Gravity.CENTER);timerLabel.setTypeface(a.song,Typeface.BOLD);
   String mode=s(timer,"id").isEmpty()?"准备专注":timer.optBoolean("paused")?"已暂停":"focus".equals(s(timer,"type"))?"专注中":"休息中";
   dial=new FocusDial(a,timerLabel,mode);dial.progress(remaining(),timer.optLong("planned_seconds",1500));
-  timerCard.addView(dial,-1,-2);a.gap(timerCard,15);if(s(timer,"id").isEmpty()){a.actions(timerCard,"开始专注",()->startTimerForm("focus"),"休息",()->menu("休息类型",new String[]{"短休息","长休息"},n->startTimerForm(n==0?"short_break":"long_break")));}else{a.actions(timerCard,timer.optBoolean("paused")?"继续":"暂停",()->{if(timer.optBoolean("paused")){try{timer.put("paused",false);timer.put("running_since",System.currentTimeMillis());}catch(Exception ignored){}}else{long elapsed=timer.optLong("planned_seconds")-remaining();try{timer.put("paused",true);timer.put("elapsed_before",elapsed);}catch(Exception ignored){}}saveTimer();refresh();},"结束",()->a.confirm("结束本次计时？",()->endTimer(false)));}tick();
+  timerCard.addView(dial,-1,-2);a.gap(timerCard,Design.EDGE);if(s(timer,"id").isEmpty()){a.actions(timerCard,"开始专注",()->startTimerForm("focus"),"休息",()->menu("休息类型",new String[]{"短休息","长休息"},n->startTimerForm(n==0?"short_break":"long_break")));}else{a.actions(timerCard,timer.optBoolean("paused")?"继续":"暂停",()->{if(timer.optBoolean("paused")){try{timer.put("paused",false);timer.put("running_since",System.currentTimeMillis());}catch(Exception ignored){}}else{long elapsed=timer.optLong("planned_seconds")-remaining();try{timer.put("paused",true);timer.put("elapsed_before",elapsed);}catch(Exception ignored){}}saveTimer();refresh();},"结束",()->a.confirm("结束本次计时？",()->endTimer(false)));}tick();
   a.actions(a.body,"统计",()->a.run(()->api.get("/pomodoro/stats/summary?today="+MainActivity.today()),r->{a.page("专注统计");JSONObject d=item(r,"summary");metrics(a.body,"本周分钟",""+d.optLong("week_seconds")/60,"本月分钟",""+d.optLong("month_seconds")/60,"累计分钟",""+d.optLong("all_seconds")/60);a.line(a.body,"累计完成 "+s(d,"all_count")+" 次专注",16,true);}),"设置",this::pomSettings);
   LinearLayout stats=a.col();a.body.addView(stats);a.loadGet("/pomodoro/stats/summary?today="+MainActivity.today(),r->{JSONObject d=item(r,"summary");metrics(stats,"今日目标",s(d,"today_count")+"/"+s(d,"daily_goal_count"),"专注分钟",""+d.optLong("today_seconds")/60,"连续天数",s(d,"streak"));});
   a.actions(a.body,"筛选记录",()->fields("专注记录",focusFilter,new String[]{"开始日期 YYYY-MM-DD","结束日期 YYYY-MM-DD","标签"}),"导出记录",()->export("pomodoro"));reset(focusFilter);sessions("");
@@ -254,7 +254,7 @@ final class Modules {
  void pomSettings(){a.run(()->api.get("/pomodoro/settings"),r->{JSONObject j=item(r,"settings");MainActivity.Form f=a.new Form();EditText focus=f.field("专注分钟",s(j,"focus_minutes"),false),shortB=f.field("短休息分钟",s(j,"short_break_minutes"),false),longB=f.field("长休息分钟",s(j,"long_break_minutes"),false),goal=f.field("每日目标",s(j,"daily_goal_count"),false),interval=f.field("长休息间隔",s(j,"long_break_interval"),false);CheckBox sound=f.check("声音提醒",j.optInt("sound_enabled")==1),auto=f.check("自动开始休息",j.optInt("auto_start_break")==1);f.show("番茄钟设置","保存",()->obj("focus_minutes",Integer.parseInt(value(focus)),"short_break_minutes",Integer.parseInt(value(shortB)),"long_break_minutes",Integer.parseInt(value(longB)),"daily_goal_count",Integer.parseInt(value(goal)),"long_break_interval",Integer.parseInt(value(interval)),"sound_enabled",sound.isChecked()?1:0,"auto_start_break",auto.isChecked()?1:0),b->mutate(()->api.put("/pomodoro/settings",b)));});}
  void sessionDetail(JSONObject j){a.page("专注记录");LinearLayout c=a.card(a.body);a.line(c,j.optInt("actual_seconds")/60+" 分钟",30,true);a.line(c,s(j,"local_date")+" · "+s(j,"status"),14,false);a.line(c,s(j,"tag")+"  "+s(j,"note"),16,true);a.actions(a.body,"编辑复盘",()->{MainActivity.Form f=a.new Form();EditText tag=f.field("标签",s(j,"tag"),false),note=f.field("复盘",s(j,"note"),true);f.show("编辑复盘","保存",()->obj("tag",value(tag),"note",value(note),"client_updated_at",System.currentTimeMillis()),b->mutate(()->api.patch("/pomodoro/sessions/"+id(j),b)));},"添加图片",()->pickUpload("/pomodoro/sessions/"+id(j)+"/images","image/*",false,20L*1024*1024,r->{a.toast("图片已添加");refresh();}));mediaList(array(j,"images"),null);a.action(a.body,"删除记录",false,()->remove("删除计时记录？","/pomodoro/sessions/"+id(j),null,this::refresh));a.action(a.body,"导出",false,()->export("pomodoro"));}
  // 倒数日
- void countdown(){new Planner(a).smartButton();a.actions(a.body,"添加倒数日",()->eventEdit(null),eventModes[mode],()->menu("筛选",eventModes,i->{mode=i;refresh();}));a.loadGet("/countdown/events",r->list(a.body,filtered(array(r,"events"),j->mode==0||(days(s(j,"target_date"),"yearly".equals(s(j,"repeat")))>=0)==(mode==1)),j->{LinearLayout c=a.card(a.body);a.line(c,(j.optInt("pinned")==1?"置顶  ·  ":"")+s(j,"title")+("yearly".equals(s(j,"repeat"))?"    每年":""),18,true);long days=days(s(j,"target_date"),"yearly".equals(s(j,"repeat")));c.addView(a.text(days==0?"今天":days>0?"还有 "+days+" 天":"已过 "+(-days)+" 天",29,a.accent,true));a.gap(c,6);a.line(c,s(j,"target_date")+"  "+s(j,"note"),13,false);c.setOnClickListener(v->eventDetail(j));}));}
+ void countdown(){new Planner(a).smartButton();a.actions(a.body,"添加倒数日",()->eventEdit(null),eventModes[mode],()->menu("筛选",eventModes,i->{mode=i;refresh();}));a.loadGet("/countdown/events",r->list(a.body,filtered(array(r,"events"),j->mode==0||(days(s(j,"target_date"),"yearly".equals(s(j,"repeat")))>=0)==(mode==1)),j->{LinearLayout c=a.card(a.body);a.line(c,(j.optInt("pinned")==1?"置顶  ·  ":"")+s(j,"title")+("yearly".equals(s(j,"repeat"))?"    每年":""),18,true);long days=days(s(j,"target_date"),"yearly".equals(s(j,"repeat")));c.addView(a.text(days==0?"今天":days>0?"还有 "+days+" 天":"已过 "+(-days)+" 天",29,a.accent,true));a.gap(c,Design.CONTROL_GAP);a.line(c,s(j,"target_date")+"  "+s(j,"note"),13,false);c.setOnClickListener(v->eventDetail(j));}));}
  long days(String date,boolean yearly){try{SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd",Locale.US);fmt.setTimeZone(TimeZone.getTimeZone("UTC"));Calendar now=Calendar.getInstance(TimeZone.getTimeZone("UTC")),target=Calendar.getInstance(TimeZone.getTimeZone("UTC"));now.setTime(fmt.parse(MainActivity.today()));target.setTime(fmt.parse(date));if(yearly){target.set(Calendar.YEAR,now.get(Calendar.YEAR));if(target.before(now))target.add(Calendar.YEAR,1);}return (target.getTimeInMillis()-now.getTimeInMillis())/86400000L;}catch(Exception e){return 0;}}
  void eventEdit(JSONObject old){JSONObject j=old==null?new JSONObject():old;MainActivity.Form f=a.new Form();EditText title=f.field("事件名称",s(j,"title"),false),date=f.field("目标日期 YYYY-MM-DD",first(j,"target_date").isEmpty()?MainActivity.today():s(j,"target_date"),false),note=f.field("备注",s(j,"note"),true);CheckBox yearly=f.check("每年重复","yearly".equals(s(j,"repeat"))),pin=f.check("置顶",j.optInt("pinned")==1);f.show(old==null?"添加倒数日":"编辑倒数日","保存",()->obj("title",value(title),"target_date",value(date),"note",value(note),"repeat",yearly.isChecked()?"yearly":"none","pinned",pin.isChecked()),b->mutate(()->old==null?api.post("/countdown/events",b):api.put("/countdown/events/"+id(j),b)));}
  void eventDetail(JSONObject j){a.page(s(j,"title"));LinearLayout c=a.card(a.body);a.line(c,s(j,"target_date"),18,true);a.line(c,s(j,"note"),16,false);a.actions(a.body,"添加评论",()->commentEdit(j,null,null),"编辑倒数日",()->eventEdit(j));a.action(a.body,"删除倒数日",false,()->remove("删除倒数日及其评论？","/countdown/events/"+id(j),null,this::refresh));a.heading(a.body,"评论");comments(j,0);} void comments(JSONObject j,int off){a.loadGet("/countdown/events/"+id(j)+"/comments?offset="+off,r->{list(a.body,array(r,"comments"),x->{LinearLayout cc=a.card(a.body);a.line(cc,s(x,"content"),15,true);a.line(cc,date(x,"created_at"),12,false);JSONArray images=array(x,"images");photos(cc,images);cc.setOnClickListener(v->menu("评论",new String[]{"编辑","查看图片链接","删除"},n->{if(n==0)commentEdit(j,x,null);if(n==1){StringBuilder b=new StringBuilder();for(int i=0;i<images.length();i++)b.append(s(images.optJSONObject(i),"url")).append("\n");a.copy(b.toString());}if(n==2)remove("删除评论？","/countdown/events/"+id(j)+"/comments/"+id(x),null,()->eventDetail(j));}));});if(!r.isNull("next_offset"))append("更多评论",()->comments(j,r.optInt("next_offset")));});}
@@ -272,7 +272,7 @@ final class Modules {
   a.actions(a.body,driveQuery.isEmpty()?"搜索":driveQuery,()->search("搜索云盘",driveQuery,q->{driveQuery=q;driveView=q.isEmpty()?"files":"search";refresh();}),"其他入口",()->menu("云盘",new String[]{"全部文件","最近文件","收藏","回收站","分享管理","容量"},n->{if(n>=4){if(n==4)shares();else a.run(()->api.get("/drive/stats"),this::driveStats);return;}driveView=new String[]{"files","recent","starred","trash"}[n];driveQuery="";folder=null;folderHistory.clear();refresh();}));
   if(!a.inbox.items().isEmpty())a.action(a.body,"继续上传",true,a::sharePage);if(folder!=null)a.action(a.body,"返回上一级",false,()->{driveBack();});
   a.actions(a.body,sortNames[sort],()->menu("排序",sortNames,n->{sort=n;refresh();}),fileNames[fileType],()->menu("文件类型",fileNames,n->{fileType=n;refresh();}));
-  LinearLayout cap=a.col();cap.setMinimumHeight(a.dp(66));a.body.addView(cap);a.loadGet("/drive/stats",d->{LinearLayout c=a.card(cap);c.setPadding(a.dp(14),a.dp(10),a.dp(14),0);a.line(c,MainActivity.bytes(d.optLong("used"))+"   /   "+MainActivity.bytes(d.optLong("quota"))+"      "+s(d,"files")+" 个文件",13,true);bar(c,d.optLong("used"),d.optLong("quota"));c.setOnClickListener(v->driveStats(d));});drivePage(0);
+  LinearLayout cap=a.col();cap.setMinimumHeight(a.dp(66));a.body.addView(cap);a.loadGet("/drive/stats",d->{LinearLayout c=a.card(cap);a.line(c,MainActivity.bytes(d.optLong("used"))+"   /   "+MainActivity.bytes(d.optLong("quota"))+"      "+s(d,"files")+" 个文件",13,true);bar(c,d.optLong("used"),d.optLong("quota"));c.setOnClickListener(v->driveStats(d));});drivePage(0);
  }
  boolean driveBack(){
   if(folder==null)return false;
@@ -289,7 +289,7 @@ final class Modules {
   }
   if(!urls.isEmpty())new PhotoViewer(a,urls,index,drive?Collections.emptyMap():galleryLinks(rows),!drive);
  }
-  void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.loadGet(p,r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();h.addView(new FileBadge(a,j),new LinearLayout.LayoutParams(a.dp(46),a.dp(46)));a.hgap(h,12);LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);info.addView(title);a.gap(info,4);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));more.setContentDescription("更多操作");more.setMinWidth(a.dp(48));more.setPadding(0,0,0,0);more.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(new FolderState(folder,driveView,driveQuery,a.pages.getScrollY()));a.pulse();folder=s(j,"id");driveView="files";driveQuery="";refresh();}else if(!"trash".equals(driveView)&&FileBadge.photo(j))openGroup(array(r,"items"),j,true);else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
+  void drivePage(int offset){String p="/drive/list?sort="+new String[]{"name","date","size"}[sort]+"&type="+new String[]{"","folder","image","video","audio","text","application"}[fileType]+"&view="+path(driveView)+"&offset="+offset+(folder!=null?"&parent="+path(folder):"")+(driveQuery.isEmpty()?"":"&q="+path(driveQuery));a.loadGet(p,r->{if(offset==0){String bread=join(array(r,"path"));if(!bread.isEmpty())a.line(a.body,"云盘 / "+bread,14,true);}list(a.body,array(r,"items"),j->{boolean isFolder="folder".equals(s(j,"kind"));LinearLayout row=a.card(a.body);LinearLayout h=a.row();h.addView(new FileBadge(a,j),new LinearLayout.LayoutParams(a.dp(46),a.dp(46)));a.hgap(h,Design.CONTROL_GAP);LinearLayout info=a.col();TextView title=a.text(s(j,"name"),16,a.ink,true);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);info.addView(title);a.gap(info,Design.TIGHT);a.line(info,(j.optBoolean("starred")?"★  ":"")+(isFolder?"文件夹":MainActivity.bytes(j.optLong("size")))+" · "+date(j,"updated_at"),12,false);a.line(info,s(j,"note")+"  "+join(array(j,"tags")),13,false);h.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView more=a.button("•••",false,()->driveDetail(j));more.setContentDescription("更多操作");more.setMinWidth(a.dp(48));more.setPadding(0,0,0,0);more.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);h.addView(more);row.addView(h);row.setOnClickListener(v->{if(isFolder&&!"trash".equals(driveView)){folderHistory.add(new FolderState(folder,driveView,driveQuery,a.pages.getScrollY()));a.pulse();folder=s(j,"id");driveView="files";driveQuery="";refresh();}else if(!"trash".equals(driveView)&&FileBadge.photo(j))openGroup(array(r,"items"),j,true);else driveDetail(j);});});if(!r.isNull("next"))append("加载更多",()->drivePage(r.optInt("next")));});}
  void driveDetail(JSONObject j){String name=s(j,"name"),p="/drive/nodes/"+id(j);boolean isFolder="folder".equals(s(j,"kind"));if("trash".equals(driveView)){choose(name,new String[]{"恢复","彻底删除"},n->{if(n==0)mutate(()->api.post(p+"/restore",obj()));else remove("永久删除 "+name+"？此操作不可撤销。",p+"?permanent=1",null,this::refresh);});return;}
   ArrayList<String> labels=new ArrayList<>(Arrays.asList("重命名","编辑备注与标签",j.optBoolean("starred")?"取消收藏":"收藏","移动","复制","创建分享"));if(!isFolder){labels.add("下载文件");labels.add("提取直链");}labels.add("移至回收站");
   choose(name,labels.toArray(new String[0]),n->{switch(n){case 0:MainActivity.Form f=a.new Form();EditText v=f.field("名称",name,false);f.show("重命名","保存",()->obj("name",value(v)),b->mutate(()->api.patch(p,b)));break;case 1:MainActivity.Form g=a.new Form();EditText note=g.field("备注",s(j,"note"),true),tags=g.field("标签",join(array(j,"tags")).replace(" · ",","),false);g.show("详细信息","保存",()->obj("note",value(note),"tags",tags(value(tags))),b->mutate(()->api.patch(p,b)));break;case 2:mutate(()->api.patch(p,obj("starred",!j.optBoolean("starred"))));break;case 3:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("移动到 "+label+"？",()->mutate(()->api.patch(p,obj("parent_id",dest)))));break;case 4:a.chooseFolder(null,"云盘根目录",(dest,label)->a.confirm("复制到 "+label+"？",()->mutate(()->api.post(p+"/copy",obj("parent_id",dest)))));break;case 5:newShare(j);break;default:if(!isFolder&&n==6)DriveDownloads.start(a,new DriveDownloads.Job(j));else if(!isFolder&&n==7)directLink(j);else remove("移至回收站？",p,null,this::refresh);}});
@@ -334,16 +334,16 @@ final class Modules {
    if(page==1&&rows.length()==0)a.empty(a.body,"暂无图片");
    int edge=Math.max(a.dp(104),Math.min(a.dp(280),(a.getResources().getDisplayMetrics().widthPixels-a.dp(40))/2));
    for(int i=0;i<rows.length();i+=2){
-    LinearLayout row=a.row();a.body.addView(row);a.gap(a.body,8);
+    LinearLayout row=a.row();a.body.addView(row);a.gap(a.body,Design.CONTROL_GAP);
     for(int k=i;k<i+2;k++){
-     if(k!=i)a.hgap(row,8);
+     if(k!=i)a.hgap(row,Design.CONTROL_GAP);
      JSONObject j=rows.optJSONObject(k);if(j==null){a.weight(row,new Space(a));continue;}
-     gallery.put(j);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,18,false));iv.setClipToOutline(true);
+     gallery.put(j);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,Design.RADIUS,false));iv.setClipToOutline(true);
      if(video(j)){iv.setImageResource(android.R.drawable.ic_media_play);iv.setScaleType(ImageView.ScaleType.CENTER);}
      else thumbnail(s(j,"url"),iv);
      iv.setContentDescription("查看媒体详情");iv.setOnClickListener(v->picDetail(j));FrameLayout cell=new FrameLayout(a);cell.addView(iv,-1,-1);
      if(j.optJSONObject("live")!=null){
-      TextView label=a.text("◎ LIVE",12,Color.WHITE,true);label.setBackground(a.bg(0xaa10231d,9,false));label.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
+      TextView label=a.text("◎ LIVE",12,Color.WHITE,true);label.setBackground(a.bg(0xaa10231d,Design.RADIUS,false));label.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
       FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);lp.setMargins(a.dp(9),a.dp(9),0,0);cell.addView(label,lp);label.setOnClickListener(v->openGroup(gallery,j,false));
      }
      row.addView(cell,new LinearLayout.LayoutParams(0,edge,1));
@@ -425,9 +425,9 @@ final class Modules {
  final String[] eventModes={"全部事件","即将到来","已过去"},sortNames={"按名称","最近更新","文件大小"},fileNames={"全部类型","文件夹","图片","视频","音频","文本","应用文件"},memberSortNames={"到期时间","会员名称","月均费用","日均费用"};
  double cost(JSONObject j){JSONObject c=item(j,"current");String k=memberSort==2?"monthly_cost":"daily_cost";return c.optDouble(k+"_cny",c.optDouble(k,0));}
  void subscriptionSummary(JSONObject d){
-  JSONObject m=item(d,"monthly");LinearLayout c=a.banner("订阅  ·  月均费用","¥ "+s(m,"total_cny"));a.body.addView(c);a.gap(c,9);
+  JSONObject m=item(d,"monthly");LinearLayout c=a.banner("订阅  ·  月均费用","¥ "+s(m,"total_cny"));a.body.addView(c);a.gap(c,Design.CONTROL_GAP);
   c.addView(a.text("日均 ¥"+s(item(d,"daily"),"total_cny")+"     即将到期 "+array(d,"expiring_soon").length()+"     已过期 "+array(d,"expired").length(),14,Color.WHITE,false));
-  if(m.optDouble("usd_original",0)>0)c.addView(a.text("美元 $"+s(m,"usd_original")+"    "+(m.isNull("rate")?"未折算":"汇率 "+s(m,"rate")),13,Color.WHITE,false));a.gap(a.body,14);
+  if(m.optDouble("usd_original",0)>0)c.addView(a.text("美元 $"+s(m,"usd_original")+"    "+(m.isNull("rate")?"未折算":"汇率 "+s(m,"rate")),13,Color.WHITE,false));a.gap(a.body,Design.EDGE);
  }
  void copyImages(JSONArray rows){
   String[] labels=new String[rows.length()];boolean[] checked=new boolean[rows.length()];
@@ -435,18 +435,18 @@ final class Modules {
   AlertDialog d=new AlertDialog.Builder(a).setTitle("选择图片或视频").setMultiChoiceItems(labels,checked,(x,i,b)->checked[i]=b).setNegativeButton("取消",null).setNeutralButton("全选",null).setPositiveButton("复制",(x,n)->{ArrayList<String> links=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])links.add(s(rows.optJSONObject(i),"url"));if(!links.isEmpty())a.copy(String.join("\n",links));}).show();
   d.getListView().setVerticalScrollBarEnabled(false);d.getButton(-3).setOnClickListener(v->{Arrays.fill(checked,true);for(int i=0;i<checked.length;i++)d.getListView().setItemChecked(i,true);});
  }
- void pair(LinearLayout l,String key,String value){LinearLayout row=a.row();TextView name=a.text(key,15,a.ink,true);a.weight(row,name);a.hgap(row,6);TextView val=a.text(value,16,a.accent,true);val.setMaxWidth(a.dp(164));row.addView(val);l.addView(row);a.gap(l,6);}
+ void pair(LinearLayout l,String key,String value){LinearLayout row=a.row();TextView name=a.text(key,15,a.ink,true);a.weight(row,name);a.hgap(row,Design.CONTROL_GAP);TextView val=a.text(value,16,a.accent,true);val.setMaxWidth(a.dp(164));row.addView(val);l.addView(row);a.gap(l,Design.CONTROL_GAP);}
  TextView[] metrics(LinearLayout parent,String... data){
   TextView[] values=new TextView[data.length/2];
-  LinearLayout c=a.card(parent),r=a.row();c.addView(r);if(a.current.equals("diary")){c.setBackground(a.bg(a.soft,20,false));c.setPadding(a.dp(6),a.dp(10),a.dp(6),a.dp(8));}
+  LinearLayout c=a.card(parent),r=a.row();c.addView(r);
   for(int i=0;i<data.length;i+=2){LinearLayout cell=a.col();cell.setGravity(Gravity.CENTER);a.weight(r,cell);TextView key=a.text(data[i],13,a.muted,false);key.setGravity(Gravity.CENTER);cell.addView(key,-1,-2);a.gap(cell,1);TextView val=a.text(data[i+1],18,a.accent,true);val.setGravity(Gravity.CENTER);val.setSingleLine();val.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);cell.addView(val,-1,a.dp(32));values[i/2]=val;}
   return values;
  }
  void bar(LinearLayout parent,long value,long total){
-  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(0);fill.animate().scaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total)))).setInterpolator(Motion.EASE).setDuration(Motion.ARRIVE).start();a.gap(parent,8);
+  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(0);fill.animate().scaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total)))).setInterpolator(Motion.EASE).setDuration(Motion.ARRIVE).start();a.gap(parent,Design.CONTROL_GAP);
  }
  void ledgerReport(JSONObject data){
-  a.page("本月统计");JSONObject assets=item(data,"assets");LinearLayout c=a.banner("净资产",cash(assets,"net_worth_cents"));a.body.addView(c);a.gap(a.body,12);
+  a.page("本月统计");JSONObject assets=item(data,"assets");LinearLayout c=a.banner("净资产",cash(assets,"net_worth_cents"));a.body.addView(c);a.gap(a.body,Design.GAP);
   metrics(a.body,"可用资金",cash(assets,"liquid_assets_cents"),"储值卡",cash(assets,"prepaid_balance_cents"),"负债",cash(assets,"total_debt_cents"));
   for(String key:new String[]{"expense_by_category","prepaid_spend_by_category"}){
    JSONArray rows=array(data,key);if(rows.length()==0)continue;LinearLayout group=a.card(a.body);a.heading(group,key.startsWith("expense")?"支出分布":"储值卡消费");long sum=0;
@@ -483,10 +483,10 @@ final class Modules {
    JSONObject counts=item(r,"counts");LinearLayout c=a.card(a.body),row=a.row();c.addView(row);
    for(String day:new String[]{"一","二","三","四","五","六","日"}){TextView t=a.text(day,13,a.muted,false);t.setGravity(Gravity.CENTER);a.weight(row,t);}
    int offset=month.atDay(1).getDayOfWeek().getValue()-1;
-   for(int i=0;i<42;i++){if(i%7==0){if(i>=offset+month.lengthOfMonth())break;a.gap(c,4);row=a.row();c.addView(row);}int n=i-offset+1;if(n<1||n>month.lengthOfMonth()){LinearLayout.LayoutParams blank=new LinearLayout.LayoutParams(0,-2,1);blank.setMargins(a.dp(2),0,a.dp(2),0);row.addView(new Space(a),blank);continue;}
+   for(int i=0;i<42;i++){if(i%7==0){if(i>=offset+month.lengthOfMonth())break;a.gap(c,Design.TIGHT);row=a.row();c.addView(row);}int n=i-offset+1;if(n<1||n>month.lengthOfMonth()){LinearLayout.LayoutParams blank=new LinearLayout.LayoutParams(0,-2,1);blank.setMargins(a.dp(2),0,a.dp(2),0);row.addView(new Space(a),blank);continue;}
     String date=month.atDay(n).toString();int count=counts.optInt(date);boolean today=date.equals(DiaryTime.today());
     TextView cell=a.text(String.valueOf(n),15,today?(a.dark?a.paper:Color.WHITE):count>0?a.accent:a.ink,count>0||today);
-    cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(a.dp(44));a.tap(cell,today?a.accent:count>0?a.soft:a.surface,13,false);
+    cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(a.dp(44));a.tap(cell,today?a.accent:count>0?a.soft:a.surface,Design.RADIUS,false);
     if(count>0){android.graphics.drawable.GradientDrawable dot=a.bg(cell.getCurrentTextColor(),3,false);dot.setBounds(0,0,a.dp(4),a.dp(4));cell.setCompoundDrawables(null,null,null,dot);cell.setPadding(0,a.dp(4),0,0);}
     cell.setContentDescription(date+" "+count+" 条");cell.setOnClickListener(v->{Arrays.fill(diaryFilters,"");diaryFilters[0]=date;diaryTrash=false;diaryQ="";refresh();});LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,-2,1);slot.setMargins(a.dp(2),0,a.dp(2),0);row.addView(cell,slot);}
    a.action(a.body,"查看今天",false,()->{Arrays.fill(diaryFilters,"");diaryFilters[0]=DiaryTime.today();diaryTrash=false;diaryQ="";refresh();});
@@ -532,13 +532,13 @@ final class Modules {
    if(linked.containsValue(url))continue;
    if(video(m)){
     TextView tile=a.button("▶  播放视频",false,()->playVideo(url));
-    tile.setBackground(a.bg(0xff152823,18,false));tile.setTextColor(Color.WHITE);
-    parent.addView(tile,-1,a.dp(112));a.gap(parent,6);
+    tile.setBackground(a.bg(0xff152823,Design.RADIUS,false));tile.setTextColor(Color.WHITE);
+    parent.addView(tile,-1,a.dp(112));a.gap(parent,Design.CONTROL_GAP);
    }else urls.add(url);}
   LinearLayout row=null;
   for(int i=0;i<urls.size();i++){
    int index=i;String url=urls.get(i);boolean single=urls.size()==1;
-   if(i%3==0){row=a.row();parent.addView(row);a.gap(parent,6);}else a.hgap(row,5);
+   if(i%3==0){row=a.row();parent.addView(row);a.gap(parent,Design.CONTROL_GAP);}else a.hgap(row,Design.TIGHT);
    ImageView iv=new ImageView(a){
     void crop(){
      if(!single||getDrawable()==null||getWidth()==0)return;
@@ -549,10 +549,10 @@ final class Modules {
     @Override public void setImageBitmap(Bitmap bmp){super.setImageBitmap(bmp);crop();}
     @Override protected void onLayout(boolean change,int l,int t,int r,int b){super.onLayout(change,l,t,r,b);crop();}
    };
-   iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,14,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));
+   iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,Design.RADIUS,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));
    FrameLayout frame=new FrameLayout(a);frame.addView(iv,-1,-1);row.addView(frame,new LinearLayout.LayoutParams(0,a.dp(single?228:104),1));thumbnail(url,iv);
    if(diary){
-    TextView badge=a.text("◎ LIVE",12,Color.WHITE,true);badge.setBackground(a.bg(0xbb17251f,8,false));badge.setPadding(12,5,12,5);
+    TextView badge=a.text("◎ LIVE",12,Color.WHITE,true);badge.setBackground(a.bg(0xbb17251f,Design.RADIUS,false));badge.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
     FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);lp.setMargins(a.dp(6),a.dp(6),0,0);
     frame.addView(badge,lp);
     if(!linked.containsKey(url)){

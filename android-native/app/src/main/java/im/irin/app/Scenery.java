@@ -48,11 +48,11 @@ final class Scenery extends Drawable {
 
  static void dateCard(MainActivity a,LinearLayout host,LocalDate day,Runnable todayAction){
   LinearLayout box=a.row();
-  a.tap(box,Color.TRANSPARENT,8,false);
+  a.tap(box,Color.TRANSPARENT,Design.RADIUS,false);
   box.setPadding(a.dp(4),a.dp(4),a.dp(4),a.dp(8));
   boolean now=day.equals(LocalDate.now(DiaryTime.ZONE));
   TextView number=a.text(String.format(Locale.ROOT,"%02d",day.getDayOfMonth()),38,Design.seal(a.dark),true);
-  number.setFontFeatureSettings("tnum");box.addView(number);a.hgap(box,12);
+  number.setFontFeatureSettings("tnum");box.addView(number);a.hgap(box,Design.CONTROL_GAP);
   LinearLayout copy=a.col();a.weight(box,copy);
   copy.addView(a.text("星期"+"一二三四五六日".charAt(day.getDayOfWeek().getValue()-1),16,a.ink,true));
   copy.addView(a.text(day.getYear()+" 年 "+day.getMonthValue()+" 月",13,a.muted,false));
@@ -64,6 +64,6 @@ final class Scenery extends Drawable {
   box.setOnClickListener(v->todayAction.run());
   host.addView(box,-1,-2);
   android.view.View rule=new android.view.View(a);
-  rule.setBackgroundColor(a.muted);host.addView(rule,-1,1);a.gap(host,10);
+  rule.setBackgroundColor(a.muted);host.addView(rule,-1,1);a.gap(host,Design.GAP);
  }
 }

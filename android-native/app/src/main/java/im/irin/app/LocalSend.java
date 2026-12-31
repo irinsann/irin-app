@@ -67,7 +67,7 @@ final class LocalSend {
  LocalSend(MainActivity host){
   a=host;
   LinearLayout banner=a.banner("LocalSend · 局域网传输","Irin");
-  identity=a.text("正在连接 Wi-Fi…",14,0xffffffff,false);banner.addView(identity);a.body.addView(banner);a.gap(a.body,10);
+  identity=a.text("正在连接 Wi-Fi…",14,0xffffffff,false);banner.addView(identity);a.body.addView(banner);a.gap(a.body,Design.GAP);
   LinearLayout box=a.card(a.body);
   state=a.text("正在准备加密连接…",15,a.ink,true);box.addView(state);
   bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));box.addView(bar,-1,a.dp(12));

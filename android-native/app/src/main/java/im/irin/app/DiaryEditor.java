@@ -76,7 +76,7 @@ final class DiaryEditor {
   label.setText(label.getText()+" · ◎ LIVE");
  }
  ImageView row(int number,Runnable remove){
-  LinearLayout r=a.row();attachments.addView(r);a.gap(attachments,6);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,12,false));iv.setClipToOutline(true);r.addView(iv,a.dp(64),a.dp(64));a.hgap(r,12);a.weight(r,a.text("附件 "+number,14,a.ink,false));r.addView(a.button("移除",false,()->{if(!saving)remove.run();}));return iv;
+  LinearLayout r=a.row();attachments.addView(r);a.gap(attachments,Design.CONTROL_GAP);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,Design.RADIUS,false));iv.setClipToOutline(true);r.addView(iv,a.dp(64),a.dp(64));a.hgap(r,Design.CONTROL_GAP);a.weight(r,a.text("附件 "+number,14,a.ink,false));r.addView(a.button("移除",false,()->{if(!saving)remove.run();}));return iv;
  }
  boolean granted(String key){return a.checkSelfPermission(key)==PackageManager.PERMISSION_GRANTED;}
  void locate(){

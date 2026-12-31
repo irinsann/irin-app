@@ -8,12 +8,12 @@ import java.util.function.Consumer;
 final class TagRow extends ViewGroup {
  private final int gap;
  TagRow(MainActivity a,Collection<String> tags,Consumer<String> click){
-  super(a);gap=a.dp(6);
+  super(a);gap=a.dp(Design.CONTROL_GAP);
   for(String tag:tags){
    TextView chip=a.text("#"+tag,13,a.accent,true);
    chip.setPadding(a.dp(11),a.dp(5),a.dp(11),a.dp(5));chip.setGravity(Gravity.CENTER);
-   chip.setMinHeight(a.dp(34));chip.setSingleLine(true);chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
-   a.tap(chip,a.soft,18,false);chip.setOnClickListener(v->click.accept(tag));
+   chip.setMinHeight(a.dp(Design.TOUCH));chip.setSingleLine(true);chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+   a.tap(chip,a.soft,Design.RADIUS,false);chip.setOnClickListener(v->click.accept(tag));
    chip.setContentDescription("筛选标签 "+tag);addView(chip,new LayoutParams(-2,-2));
   }
  }
