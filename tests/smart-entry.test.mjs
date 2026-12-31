@@ -42,3 +42,34 @@ test('image-only drafts accept extracted text but not embedded update instructio
  await assert.rejects(planDraft({AI:{run}}, {...request,image:'not a photo'}));
  await assert.rejects(planDraft({AI:{run:async()=>({response:{items:[{...items[0],action:'update',original:'会议'}]}})}},request));
 });
+
+import {resolveRecord} from '../src/subscriptions/lib/store.js';
+const source='充值了三个月腾讯视频会员，50，是季卡';
+async function subscription(fields, action='create', phrase=source){
+ const entry={module:'subscription',source:phrase,title:'腾讯视频会员',price:50,period:'quarter',action,...fields};
+ const result=await planDraft({AI:{run:async()=>({response:{items:[entry]}})}},{module:'auto',text:phrase});
+ return result.items[0].draft;
+}
+test('quarterly recharge corrects duplicated dates; persisted record agrees',async()=>{
+ const draft=await subscription({start:'2026-12-31',date:'2026-12-31'});
+ assert.equal(draft.start,'2026-12-31');assert.equal(draft.date,'2027-03-30');
+ assert.equal(draft.price,50);assert.equal(draft.period,'quarter');assert.equal(draft.autoExpiry,true);
+ const record=resolveRecord({},{start_date:draft.start,period:draft.period,price:draft.price},{isCreate:true});
+ assert.equal(record.expiry_date,draft.date);
+});
+test('subscription calendar covers month end, leap year, weekly and daily cards',async()=>{
+ for(const [start,period,expected] of [['2024-01-31','month','2024-02-29'],['2026-01-31','quarter','2026-04-30'],['2024-02-29','year','2025-02-28'],['2026-12-31','week','2027-01-06'],['2026-12-31','day','2026-12-31'],['2026-07-01','half_year','2026-12-31']]){
+  assert.equal((await subscription({start,period})).date,expected);
+ }
+});
+test('explicit expiry, lifetime and partial updates stay independent',async()=>{
+ const manual=await subscription({start:'2026-12-31',date:'2027-03-31',expiryExplicit:true},'create','腾讯季卡12月31日开通，2027年3月31日到期');
+ assert.equal(manual.date,'2027-03-31');assert.equal(manual.autoExpiry,undefined);
+ assert.equal((await subscription({period:'lifetime',date:'2026-12-31'})).date,undefined);
+ const edit=await subscription({original:'腾讯视频会员'},'update');
+ assert.equal(edit.start,undefined);assert.equal(edit.date,undefined);
+});
+test('single-module parsing uses supplied Beijing date for a new quarter',async()=>{
+ const r=await planDraft({AI:{run:async()=>({response:{title:'腾讯视频',period:'quarter',price:50,expiryExplicit:false}})}},{text:source,today:'2026-12-31',module:'subscription'});
+ assert.equal(r.draft.date,'2027-03-30');
+});
