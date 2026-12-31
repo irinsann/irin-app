@@ -107,7 +107,7 @@ final class Api {
        // credential. Store it only after the protected session endpoint succeeds.
        JSONObject session=unwrap(raw(new Request.Builder().url(ORIGIN+"/api/v1/session").header("CF-Access-Token",jwt).header("Accept","application/json").get().build()));
        if(!session.optBoolean("authenticated"))throw new IOException("Access 账号授权未通过");
-       synchronized(this){if(cancelled.get())return false;JSONObject t=obj("access_token",jwt,"expires_at",expires);vault.put(sessionKey(),t);token=t;}
+       synchronized(this){if(cancelled.get())return false;JSONObject t=obj("access_token",jwt,"expires_at",expires);vault.put(sessionKey(),t);invalidate();token=t;}
        return true;
       }finally{java.util.Arrays.fill(decoded,(byte)0);}
      }
@@ -123,6 +123,10 @@ final class Api {
  }
  synchronized String bearer()throws Exception{
   if(!loggedIn())throw new Failure(401,"会话已过期，请重新登录");return str(token,"access_token");
+ }
+ synchronized boolean expire(JSONObject expected){
+  if(expected==null||token!=expected)return false;
+  clear();return true;
  }
  synchronized void logout(){clear();}
  Request request(String method,String path,RequestBody body)throws Exception{

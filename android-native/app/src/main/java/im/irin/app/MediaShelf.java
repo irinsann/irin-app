@@ -32,7 +32,7 @@ final class MediaShelf {
  final LruCache<Uri,Bitmap> cache=new LruCache<>(48);
  record Asset(Uri uri,String name,String folder,boolean video,long size){}
  String folder="";
- int generation;
+ volatile int generation;
  MediaShelf(MainActivity host,boolean videos,boolean multiple,boolean liveMode,Consumer<List<Uri>> consumer){
   a=host;video=videos;multi=multiple;live=liveMode;callback=consumer;
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);dialog.getWindow().setDecorFitsSystemWindows(false);
@@ -70,7 +70,11 @@ final class MediaShelf {
   a.requestPermissions(permissions.toArray(new String[0]),REQUEST);
  }
  void load(){
-  int g=++generation;selected.clear();done.setEnabled(false);done.setText("完成");status.setText("正在加载…");
+  if(!dialog.isShowing())return;
+  int g=++generation;
+  all.clear();visible.clear();links.clear();clips.clear();checked.clear();cache.evictAll();
+  album.setText("全部相册 ▾");adapter.notifyDataSetChanged();
+  selected.clear();done.setEnabled(false);done.setText("完成");status.setText("正在加载…");
   a.run(()->{
    ArrayList<Asset> rows=new ArrayList<>();
    Uri source=MediaStore.Files.getContentUri("external");
@@ -85,12 +89,12 @@ final class MediaShelf {
    Map<Asset,Asset> pairs=live?LivePhoto.pairs(rows,x->x.folder()+x.name()):Collections.emptyMap();
    return new Result(rows,pairs);
   },data->{
-   if(g!=generation)return;
+   if(g!=generation||!dialog.isShowing())return;
    all.clear();links.clear();Set<Asset> hidden=new HashSet<>(data.pairs.values());
    data.pairs.forEach((still,movie)->links.put(still.uri(),movie.uri()));
    for(Asset item:data.rows)if(!hidden.contains(item))all.add(item);
    filter("");
-  },()->status.setText("无法读取媒体，请检查授权"));
+  },()->{if(g==generation&&dialog.isShowing())status.setText("无法读取媒体，请检查授权");});
  }
  record Result(List<Asset> rows,Map<Asset,Asset> pairs){}
  void albums(){
@@ -113,6 +117,7 @@ final class MediaShelf {
   done.setText("完成 · "+selected.size());done.setEnabled(!selected.isEmpty());adapter.notifyDataSetChanged();
  }
  void finish(){
+  if(selected.isEmpty())return;
   ArrayList<Uri> uris=new ArrayList<>();for(Uri u:selected){uris.add(u);if(links.containsKey(u))uris.add(links.get(u));}
   if(uris.size()>50){a.toast("含配套视频超过 50 个文件，请分批选择");return;}
   Runnable use=()->{dialog.dismiss();callback.accept(uris);};
@@ -143,14 +148,15 @@ final class MediaShelf {
    c.setContentDescription(x.name());boolean on=selected.contains(u);c.mark.setText(on?"✓ "+(new ArrayList<>(selected).indexOf(u)+1):"○");
    c.mark.setBackground(a.bg(on?a.accent:0x77000000,Design.RADIUS,false));c.mark.setTextColor(on&&a.dark?a.paper:Color.WHITE);
    label(c,x);Bitmap cached=cache.get(u);c.image.setImageBitmap(cached);c.image.setAlpha(on?.68f:1f);
+   int g=generation;boolean paired=links.containsKey(u);
    if(cached==null&&!executor.isShutdown())executor.execute(()->{
     try{
-     if(!u.equals(c.bound))return;
-     Bitmap b=a.getContentResolver().loadThumbnail(u,new Size(320,320),null);cache.put(u,b);
-     a.handler.post(()->{if(u.equals(c.bound))c.image.setImageBitmap(b);});
-     if(live&&!x.video()&&!links.containsKey(u)&&x.size()<52428800&&checked.add(u)){
+     if(g!=generation||!u.equals(c.bound))return;
+     Bitmap b=a.getContentResolver().loadThumbnail(u,new Size(320,320),null);if(g!=generation)return;
+     a.handler.post(()->{if(g==generation&&dialog.isShowing()){cache.put(u,b);if(u.equals(c.bound))c.image.setImageBitmap(b);}});
+     if(live&&!x.video()&&!paired&&x.size()<52428800&&g==generation&&checked.add(u)){
       try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(a.getContentResolver().openFileDescriptor(u,"r"))){
-       if(LivePhoto.scan(in.getChannel())!=null){clips.add(u);a.handler.post(()->{if(u.equals(c.bound))label(c,x);});}
+       if(LivePhoto.scan(in.getChannel())!=null){a.handler.post(()->{if(g==generation&&dialog.isShowing()){clips.add(u);if(u.equals(c.bound))label(c,x);}});}
       }
      }
     }catch(Exception ignored){}

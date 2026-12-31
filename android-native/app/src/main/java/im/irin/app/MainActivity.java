@@ -103,7 +103,7 @@ public final class MainActivity extends Activity {
   if(previous!=null||detail||"home".equals(current)||"share".equals(current)){swipe.setRefreshing(false);return;}
   if("belongings".equals(current)){swipe.setRefreshing(false);if(belongings!=null)belongings.sync(-1,false);return;}
   if(feed!=null){feed.reload();return;}
-  api.invalidate();epoch++;requests=0;pullFailed=false;
+  api.invalidate();epoch++;restoreY=0;requests=0;pullFailed=false;
   previous=body;body=col();body.setPadding(0,dp(12),0,previous.getPaddingBottom());
   modules.show(current);
   if(requests==0)finishPull();
@@ -170,21 +170,25 @@ public final class MainActivity extends Activity {
  void closeLan(){if(lan!=null){lan.close();lan=null;}}
  @Override protected void onStart(){
   super.onStart();
+  if(api.loggedIn())modules.tick();
   if("localsend".equals(current)&&lan==null&&api.loggedIn())navigate(current);
  }
  String displayed;
- int listY,restoreY;
+ int listY,restoreY,restoreAttempt;
  void restorePosition(int y){
   restoreY=y;
   if(y<=0)return;
-  int generation=epoch;
+  int generation=epoch,attempt=++restoreAttempt;
+  UiState.Restore progress=new UiState.Restore();
   ScrollView scroll=pages;
   scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
    public boolean onPreDraw(){
-    if(epoch==generation&&restoreY>0){
+    if(epoch==generation&&restoreY>0&&attempt==restoreAttempt){
      if(requests>0)return true;
      scroll.scrollTo(0,y);
-     if(scroll.getScrollY()<y)return true;
+     if(progress.waitForMore(y,scroll.getScrollY(),modules.batching)){
+      scroll.postInvalidateOnAnimation();return true;
+     }
      restoreY=0;
     }
     scroll.getViewTreeObserver().removeOnPreDrawListener(this);
@@ -196,7 +200,7 @@ public final class MainActivity extends Activity {
  void page(String title,boolean subpage){
   int oldY=pages.getScrollY();
   boolean same=current.equals(displayed),wasDetail=detail;
-  restoreY=0;
+  restoreY=0;modules.batching=false;modules.pending=null;
   closeLan();
   if(feed!=null){diaryState=feed.snapshot();contentFrame.removeView(feed.list);feed=null;}
   pages.setVisibility(View.VISIBLE);
@@ -381,7 +385,7 @@ public final class MainActivity extends Activity {
    hgap(permissions,Design.CONTROL_GAP);weight(permissions,button("允许准时提醒",false,()->startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())))));
   }
   line(body,api.ORIGIN,14,false);
-  action(body,"退出登录",false,()->confirm("退出当前账号？",()->run(()->{api.logout();return true;},v->loginPage())));
+  action(body,"退出登录",false,()->confirm("退出当前账号？",()->{api.logout();loginPage();}));
  }
  private java.util.concurrent.atomic.AtomicBoolean loginCancel;
  private Dialog loginDialog;
@@ -418,7 +422,13 @@ public final class MainActivity extends Activity {
    else editor.feedback("未授权定位，可手动填写地点");
   }
  }
- void loginPage(){imports.lanFiles=Collections.emptyList();releaseInventory();if(voice!=null)voice.cancel();diaryState=null;DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();current="home";page("Irin");LinearLayout c=card(body);gap(c,Design.EDGE);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,Design.EDGE);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,Design.GAP);EditText server=new EditText(this);server.setText(api.ORIGIN);server.setHint("https://");server.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);server.setTextColor(ink);server.setSelectAllOnFocus(true);c.addView(server,-1,-2);gap(c,Design.GAP);
+ Dialog assistantWindow;
+ void closePrivateWindows(){
+  picker=null;saver=null;
+  if(assistantWindow!=null){assistantWindow.dismiss();assistantWindow=null;}
+  if(shelf!=null)shelf.dialog.dismiss();
+ }
+ void loginPage(){closePrivateWindows();imports.lanFiles=Collections.emptyList();releaseInventory();if(voice!=null)voice.cancel();diaryState=null;DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();current="home";page("Irin");LinearLayout c=card(body);gap(c,Design.EDGE);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,Design.EDGE);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,Design.GAP);EditText server=new EditText(this);server.setText(api.ORIGIN);server.setHint("https://");server.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);server.setTextColor(ink);server.setSelectAllOnFocus(true);c.addView(server,-1,-2);gap(c,Design.GAP);
  action(c,"登录 Irin",true,()->{try{String origin=Api.server(server.getText().toString());if(!origin.equals(api.ORIGIN)){getSharedPreferences("irin",0).edit().putString("origin",origin).apply();modules.images.shutdownNow();api=new Api(this);modules=new Modules(this);}accessLogin();}catch(Exception e){server.setError(message(e));}});action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
  void accessLogin(){
   if(loginStarting||loginDialog!=null)return;loginStarting=true;
@@ -427,12 +437,12 @@ public final class MainActivity extends Activity {
    Dialog dialog=browserWindow(d.browserUrl);loginDialog=dialog;
    pool.execute(()->{try{
     boolean ok=api.pollAccess(d,cancel);
-    handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();if(ok){toast("登录成功");if(!inbox.items().isEmpty())sharePage();else navigate("home");}});
+    handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();if(ok){modules.tick();toast("登录成功");if(!inbox.items().isEmpty())sharePage();else navigate("home");}});
    }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
   },()->loginStarting=false);
  }
  @Override protected void onStop(){closeLan();if(voice!=null&&voice.recording)voice.cancel();if(modules.playing!=null)modules.playing.pause();super.onStop();}
- @Override protected void onDestroy(){if(shelf!=null)shelf.dialog.dismiss();closeLan();releaseInventory();if(voice!=null)voice.cancel();if(modules.playing!=null)modules.playing.release();if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){closePrivateWindows();closeLan();releaseInventory();if(voice!=null)voice.cancel();if(modules.playing!=null)modules.playing.release();if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
  final ImportQueue imports=new ImportQueue(this);
  void handle(Intent intent){imports.handle(intent);}
  void stage(List<Uri> uris,String txt){imports.stage(uris,txt);}
@@ -452,9 +462,52 @@ public final class MainActivity extends Activity {
  }
  void document(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){picker=on;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);startActivityForResult(i,41);}
  void saveFile(String name,String mime,String apiPath){saver=u->run(()->{try(OutputStream out=getContentResolver().openOutputStream(u,"w")){if(out==null)throw new IOException("无法写入文件");api.download(apiPath,out);}return true;},x->toast("已保存文件"));Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);i.putExtra(Intent.EXTRA_TITLE,Inbox.safeName(name));startActivityForResult(i,42);}
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null)return;if(request==SiteLibrary.TREE&&data.getData()!=null&&"pics".equals(current)){new SiteLibrary(this).inspect(data.getData(),true);return;}if(request==41&&picker!=null){ArrayList<Uri> list=new ArrayList<>();if(data.getData()!=null)list.add(data.getData());if(data.getClipData()!=null)for(int j=0;j<data.getClipData().getItemCount();j++){Uri u=data.getClipData().getItemAt(j).getUri();if(!list.contains(u))list.add(u);}java.util.function.Consumer<List<Uri>> c=picker;picker=null;c.accept(list);}if(request==42&&saver!=null&&data.getData()!=null){java.util.function.Consumer<Uri> c=saver;saver=null;c.accept(data.getData());}}
+ @Override protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  boolean ok=result==RESULT_OK&&data!=null;
+  if(request==41){
+   var callback=picker;picker=null;
+   if(!ok||callback==null)return;
+   LinkedHashSet<Uri> uris=new LinkedHashSet<>();
+   if(data.getData()!=null)uris.add(data.getData());
+   ClipData clips=data.getClipData();
+   if(clips!=null)for(int i=0;i<clips.getItemCount();i++){
+    Uri uri=clips.getItemAt(i).getUri();if(uri!=null)uris.add(uri);
+   }
+   if(!uris.isEmpty())callback.accept(new ArrayList<>(uris));
+  }else if(request==42){
+   var callback=saver;saver=null;
+   if(ok&&callback!=null&&data.getData()!=null)callback.accept(data.getData());
+  }else if(request==SiteLibrary.TREE&&ok&&data.getData()!=null&&"pics".equals(current)){
+   new SiteLibrary(this).inspect(data.getData(),true);
+  }
+ }
+ <T>void pageRead(Work<T> work,Success<T> success){
+  int page=epoch;
+  runTask(work,success,()->{},page);
+ }
  <T>void run(Work<T> w,Success<T> s){run(w,s,()->{});}
- <T>void run(Work<T> w,Success<T> s,Runnable failed){pool.execute(()->{try{T v=w.run();handler.post(()->{if(isFinishing()||isDestroyed())return;try{s.accept(v);}catch(Exception e){failed.run();alert("操作失败",message(e));}});}catch(Exception e){handler.post(()->{if(isFinishing()||isDestroyed())return;failed.run();if(e instanceof Api.Failure&&((Api.Failure)e).status==401){api.clear();alert("需要重新登录","会话已过期，请重新登录");loginPage();}else alert("操作失败",message(e));});}});}
+ <T>void run(Work<T> w,Success<T> s,Runnable failed){runTask(w,s,failed,null);}
+ <T>void runTask(Work<T> w,Success<T> s,Runnable failed,Integer page){
+  Api owner=api;JSONObject session=owner.token;
+  pool.execute(()->{
+   try{
+    T result=w.run();
+    handler.post(()->{
+     if(isFinishing()||isDestroyed()||!UiState.current(owner,session,api,api.token))return;
+     if(page!=null&&page!=epoch)return;
+     try{s.accept(result);}catch(Exception e){failed.run();alert("操作失败",message(e));}
+    });
+   }catch(Exception e){handler.post(()->{
+    if(isFinishing()||isDestroyed()||!UiState.current(owner,session,api,api.token))return;
+    if(page!=null&&page!=epoch)return;
+    failed.run();
+    if(e instanceof Api.Failure error&&error.status==401&&owner.expire(session)){
+     loginPage();alert("需要重新登录","会话已过期，请重新登录");
+    }else alert("操作失败",message(e));
+   });}
+  });
+ }
  void loadGet(String path,Success<JSONObject> render){
   JSONObject hit=api.cached(path);
   if(hit!=null){try{render.accept(hit);return;}catch(Exception e){alert("加载失败",message(e));return;}}
@@ -470,22 +523,23 @@ public final class MainActivity extends Activity {
  }
  <T>void load(Work<T> w,Success<T> s){load(w,s,null);}
  <T>void load(Work<T> w,Success<T> s,View placeholder){
-  int gen=epoch;requests++;
+  int gen=epoch;JSONObject session=api.token;requests++;
   if(requests==1&&previous==null)handler.postDelayed(()->{
    if(gen==epoch&&!isDestroyed()&&requests>0&&swipe.isEnabled()&&!swipe.isRefreshing())swipe.setRefreshing(true);
   },320);
   pool.execute(()->{
-   try{T value=w.run();handler.post(()->complete(gen,s,value,null));}
-   catch(Exception failure){handler.post(()->{if(gen==epoch&&placeholder!=null)body.removeView(placeholder);complete(gen,s,null,failure);});}
+   try{T value=w.run();handler.post(()->complete(gen,session,s,value,null));}
+   catch(Exception failure){handler.post(()->{if(gen==epoch&&placeholder!=null)body.removeView(placeholder);complete(gen,session,s,null,failure);});}
   });
  }
- <T>void complete(int gen,Success<T> success,T value,Exception failure){
+ <T>void complete(int gen,JSONObject session,Success<T> success,T value,Exception failure){
   if(isDestroyed()||gen!=epoch)return;
   try{
+   if(session!=api.token)return;
    if(failure!=null)throw failure;
    success.accept(value);
   }catch(Exception e){
-   if(e instanceof Api.Failure&&((Api.Failure)e).status==401){api.clear();loginPage();}
+   if(e instanceof Api.Failure&&((Api.Failure)e).status==401&&api.expire(session)){loginPage();}
    else if(previous!=null)pullFailed=true;
    else{line(body,message(e),14,false);action(body,"重试",false,()->navigate(current));}
   }finally{if(gen==epoch&&--requests==0)finishPull();}
@@ -505,6 +559,6 @@ public final class MainActivity extends Activity {
   EditText field(String label,String value,boolean multi){line(content,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(Design.size(16,prefs().getInt("scale",0)));e.setMinHeight(dp(Design.TOUCH));e.setLineSpacing(dp(3),1.12f);e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setBackground(bg(surface,Design.RADIUS,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,Design.RADIUS,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){e.setMinLines(4);e.setGravity(Gravity.TOP);}else e.setSingleLine(true);e.setTypeface(song);content.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(content,Design.GAP);return e;}
   Spinner select(String label,String[] choices,int index){line(content,label,13,true);Spinner s=choiceMenu(choices);s.setSelection(Math.max(0,Math.min(index,choices.length-1)));content.addView(s);gap(content,Design.GAP);return s;}
   CheckBox check(String label,boolean v){CheckBox c=new CheckBox(MainActivity.this);c.setText(label);c.setTypeface(song);c.setTextColor(ink);c.setChecked(v);content.addView(c);gap(content,Design.CONTROL_GAP);return c;}
-  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setTitle(title).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.getWindow().setWindowAnimations(R.style.IrinSheetMotion);d.getWindow().setGravity(Gravity.BOTTOM);d.setOnShowListener(x->{styleSheet(d);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();d.dismiss();on.accept(b);}catch(Exception e){toast(message(e));}});});d.show();}
+  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setTitle(title).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.getWindow().setWindowAnimations(R.style.IrinSheetMotion);d.getWindow().setGravity(Gravity.BOTTOM);d.setOnShowListener(x->{styleSheet(d);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();on.accept(b);d.dismiss();}catch(Exception e){toast(message(e));}});});d.show();}
  }
 }

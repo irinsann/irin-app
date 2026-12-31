@@ -55,7 +55,7 @@ final class Intelligence {
   selector.setContentDescription("选择模型");
   target=a.choiceMenu(languages);target.setContentDescription("翻译方向");
   if(!chat){
-   target.setSelection(a.prefs().getInt("translateTarget",0));
+   target.setSelection(UiState.index(a.prefs().getInt("translateTarget",0),languages.length));
    a.weight(bar,target);a.hgap(bar,Design.CONTROL_GAP);
   }
   a.weight(bar,selector);
@@ -78,6 +78,8 @@ final class Intelligence {
   resume.setVisibility(View.GONE);dock.addView(resume);
   scroll.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->
    resume.setVisibility(y>=field.getBottom()?View.VISIBLE:View.GONE));
+  a.assistantWindow=dialog;
+  dialog.setOnDismissListener(d->{if(a.assistantWindow==dialog)a.assistantWindow=null;});
   dialog.setContentView(root);dialog.show();
   w.setLayout(-1,-1);
   int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -105,15 +107,20 @@ final class Intelligence {
     JSONObject m=models.getJSONObject(i);names[i]=str(m,"name");
     if(str(m,"id").equals(a.prefs().getString("model"+chat,"")))selected=i;
    }
+   if(names.length==0){retry();return;}
    selector.setAdapter(a.choiceOptions(names));selector.setSelection(selected);ready();
-  },()->{if(active())a.action(log,"重新加载模型",false,()->{log.removeAllViews();load();});});
+  },()->{if(active())retry();});
+ }
+ void retry(){
+  selector.setAdapter(a.choiceOptions(new String[]{"暂无可用模型"}));
+  a.action(log,"重新加载模型",false,()->{log.removeAllViews();load();});
  }
  void ready(){busy=false;lookup.setText("查词");selector.setEnabled(true);target.setEnabled(true);send.setText(chat?"发送":"翻译");send.setEnabled(models.length()>0);lookup.setEnabled(models.length()>0);}
  void submit(String task){
   String input=a.modules.value(field);
   if(busy||!active()||models.length()==0)return;
   if(input.isEmpty()||input.length()>8000){a.toast("请输入 1–8000 字");return;}
-  String model=str(models.optJSONObject(selector.getSelectedItemPosition()),"id"),lang=languages[target.getSelectedItemPosition()];
+  String model=str(models.optJSONObject(UiState.index(selector.getSelectedItemPosition(),models.length())),"id"),lang=languages[UiState.index(target.getSelectedItemPosition(),languages.length)];
   a.prefs().edit().putString("model"+chat,model).putInt("translateTarget",chat?a.prefs().getInt("translateTarget",0):target.getSelectedItemPosition()).apply();
   JSONArray messages=new JSONArray();int start=turns.size(),length=input.length();
   if(chat)while(start>0&&turns.size()-start<12){

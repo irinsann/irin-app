@@ -17,7 +17,7 @@ final class DiaryFeed extends BaseAdapter {
  final HashSet<String> seen=new HashSet<>();
  final String filters;
  final int epoch;
- int next=0,request;
+ int next=0,request,statsRequest;
  boolean loading,failed;
  DiaryFeed(Modules modules,LinearLayout header,LinearLayout overview){
   m=modules;a=m.a;epoch=a.epoch;
@@ -70,16 +70,16 @@ final class DiaryFeed extends BaseAdapter {
  }
  void initial(){fetch(true);statsOnly();}
  void statsOnly(){
-  int serial=request;
+  int serial=++statsRequest;
   a.pool.execute(()->{
    try{JSONObject d=item(a.api.get("/diary/me"),"stats");
-    a.handler.post(()->{if(active())summary(d);});
+    a.handler.post(()->{if(active()&&serial==statsRequest)summary(d);});
    }catch(Exception ignored){}
   });
  }
  void fetch(boolean first){
   if(!active()||(!first&&(loading||next<0)))return;
-  long version=a.api.generation;int off=first?0:next;int serial=++request;loading=true;failed=false;footer.removeAllViews();
+  JSONObject session=a.api.token;long version=a.api.generation;int off=first?0:next;int serial=++request;loading=true;failed=false;footer.removeAllViews();
   if(first)a.handler.postDelayed(()->{if(active()&&serial==request&&loading&&!a.swipe.isRefreshing())a.swipe.setRefreshing(true);},320);
   else{ProgressBar spinner=new ProgressBar(a);spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(a.accent));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(a.dp(24),a.dp(24));lp.gravity=Gravity.CENTER;footer.addView(spinner,lp);}
   a.pool.execute(()->{
@@ -98,7 +98,7 @@ final class DiaryFeed extends BaseAdapter {
    }catch(Exception e){a.handler.post(()->{
     if(!active()||serial!=request)return;
     loading=false;failed=true;footer.removeAllViews();a.swipe.setRefreshing(false);
-    if(e instanceof Api.Failure&&((Api.Failure)e).status==401){a.api.clear();a.loginPage();return;}
+    if(e instanceof Api.Failure&&((Api.Failure)e).status==401&&a.api.expire(session)){a.loginPage();return;}
     if(first&&!rows.isEmpty())a.toast("刷新失败，已保留原内容");
     a.action(footer,"重试",false,()->fetch(first));
    });}
