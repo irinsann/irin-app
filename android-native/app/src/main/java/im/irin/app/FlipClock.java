@@ -40,7 +40,7 @@ final class FlipClock extends View {
   dialog.setContentView(this);
   Window w=dialog.getWindow();w.setDecorFitsSystemWindows(false);
   w.getAttributes().layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-  setOnClickListener(v->settings());p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif",700,false));
+  setOnClickListener(v->settings());p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(Typeface.SANS_SERIF,700,false));
   load();dialog.show();immersive();a.toast("轻触时钟可自定义，返回退出");
  }
  void immersive(){

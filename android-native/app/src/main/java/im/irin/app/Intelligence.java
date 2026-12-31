@@ -34,6 +34,7 @@ final class Intelligence {
    var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
    v.setPadding(b.left+a.dp(14),b.top+a.dp(6),b.right+a.dp(14),b.bottom+a.dp(8));return in;
   });
+  log=a.col();
   LinearLayout head=a.row();root.addView(head);
   head.addView(a.tool(11,"返回",dialog::dismiss));a.weight(head,a.text(chat?"AI 对话":"翻译与查词",21,a.ink,true));
   head.addView(a.button(chat?"新对话":"收藏夹",false,()->{
@@ -43,7 +44,7 @@ final class Intelligence {
   a.gap(root,10);LinearLayout bar=a.row();root.addView(bar);
   selector=spinner(new String[]{"加载模型…"});a.weight(bar,selector);
   target=spinner(languages);if(!chat){a.hgap(bar,6);a.weight(bar,target);target.setSelection(a.prefs().getInt("translateTarget",0));}
-  scroll=new ScrollView(a);log=a.col();scroll.addView(log);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  scroll=new ScrollView(a);scroll.addView(log);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   log.setPadding(0,a.dp(14),0,a.dp(10));scroll.setVerticalScrollBarEnabled(false);
   if(chat)a.line(log,"对话仅保留在当前窗口。每条回复可查看用量。",14,false);
   field=a.new Form().field("", "",true);
