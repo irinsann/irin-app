@@ -34,6 +34,8 @@ internal val sections = listOf(
 
 internal fun destination(key: String) = sections.firstOrNull { key in it.routes || key == it.title }
 
+private const val MAX_HISTORY = 24
+
 class RinvoShell(private val a: MainActivity) {
     private var screen by mutableStateOf("home")
     private var caption by mutableStateOf("")
@@ -41,6 +43,11 @@ class RinvoShell(private val a: MainActivity) {
     private var signed by mutableStateOf(false)
     private var revision by mutableIntStateOf(0)
     private var panel by mutableStateOf<View?>(null)
+    private val positions = linkedMapOf<String, androidx.compose.foundation.lazy.LazyListState>()
+    internal fun list(key: String) = positions.getOrPut(key) {
+        if (positions.size >= MAX_HISTORY) positions.remove(positions.keys.first())
+        androidx.compose.foundation.lazy.LazyListState()
+    }
     private val saved = mutableMapOf<String, Int>()
     fun palette() {
         val fixed = if (a.dark) darkPaper else lightPaper
@@ -59,7 +66,7 @@ class RinvoShell(private val a: MainActivity) {
         screen = a.current
         caption = title
         signed = a.api.loggedIn()
-        if (!signed) saved.clear()
+        if (!signed) { saved.clear(); positions.clear() }
         detail = a.detail
         panel = a.root
         revision++
@@ -84,6 +91,10 @@ class RinvoShell(private val a: MainActivity) {
         a.setContent {
             val current = panel ?: return@setContent
             RinvoTheme(a.dark, a.prefs().getBoolean("dynamicInk", true)) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val scale = userScale(a.prefs().getInt("scale",0))
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density.density, density.fontScale * scale)) {
                 Surface(Modifier.fillMaxSize()) {
                     val section = destination(screen)
                     val atIndex = screen == section?.title
@@ -124,10 +135,16 @@ class RinvoShell(private val a: MainActivity) {
                                         when {
                                             login -> Login(a)
                                             atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
-                                            !detail && screen == "settings" -> Preferences(a)
+                                            !detail && screen == "settings" -> key(revision) { Preferences(a) }
                                             !detail && screen == "home" -> key(revision) { Today(a) }
                                             !detail && screen == "countdown" -> key(revision) { Dates(a) }
                                             !detail && screen == "notes" -> key(revision) { Notes(a) }
+                                            !detail && screen == "ledger" -> key(revision) { Ledger(a) }
+                                            !detail && screen == "drive" -> key(revision) { FilesPage(a) }
+                                            !detail && screen == "subscriptions" -> key(revision) { Members(a) }
+                                            !detail && screen == "pics" -> key(revision) { Hosting(a) }
+                                            !detail && screen == "diary" -> key(revision) { Journal(a) }
+                                            !detail && screen == "pomodoro" -> key(revision) { Focus(a) }
                                             else -> key(current) { AndroidView(factory = { current }, modifier = Modifier.fillMaxSize()) }
                                         }
                                     }
@@ -144,6 +161,8 @@ class RinvoShell(private val a: MainActivity) {
                 }
             }
         }
+    }
+
     }
 
     @Composable private fun Tab(item: Section, active: Section?, modifier: Modifier) {

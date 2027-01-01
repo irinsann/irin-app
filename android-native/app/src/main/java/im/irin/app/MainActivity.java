@@ -41,10 +41,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);}
  @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
- void returnToList(){
-  modules.replayPics="pics".equals(current);
-  try{navigate(current);}finally{modules.replayPics=false;}
- }
+ void returnToList(){navigate(current);}
  Typeface song;
  NoteEditor notebook;
  static final int RADIUS=Design.RADIUS;
@@ -121,10 +118,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   if(!api.loggedIn()){swipe.setRefreshing(false);loginPage();return;}
   if(previous!=null||detail||"home".equals(current)||"share".equals(current)){swipe.setRefreshing(false);return;}
   if("belongings".equals(current)){swipe.setRefreshing(false);if(belongings!=null)belongings.sync(-1,false);return;}
-  if(feed!=null){feed.reload();return;}
   api.invalidate();epoch++;restoreY=0;requests=0;pullFailed=false;
   previous=body;body=col();body.setPadding(0,dp(Design.INSET),0,previous.getPaddingBottom());
-  modules.show(current);
+  navigate(current);
   if(requests==0)finishPull();
  }
  void finishPull(){
@@ -135,7 +131,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
   if(swipe.isRefreshing())swipe.setRefreshing(false);
  }
- FrameLayout contentFrame;DiaryFeed feed;DiaryFeed.Snapshot diaryState;boolean returningDiary;
+ FrameLayout contentFrame;
  VoiceInput voice;
  void dictate(EditText target){
   if(voice!=null||isFinishing()||isDestroyed())return;
@@ -143,7 +139,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   voice=new VoiceInput(this,target);voice.open();
  }
  ScrollView pages;
- void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackgroundColor(paper);
+ void build(){previous=null;requests=0;theme();root=col();root.setBackgroundColor(paper);
   root.setPadding(dp(Design.EDGE),0,dp(Design.EDGE),0);
   toolbar=row();toolbar.setVisibility(View.GONE);root.addView(toolbar,-1,-2);
   ScrollView scroll=new ScrollView(this);pages=scroll;
@@ -153,7 +149,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   swipe.setColorSchemeColors(accent);swipe.setProgressBackgroundColorSchemeColor(surface);
   swipe.setDistanceToTriggerSync(dp(66));swipe.setOnRefreshListener(this::pull);
   scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);contentFrame=new FrameLayout(this);contentFrame.addView(scroll,-1,-1);swipe.addView(contentFrame,-1,-1);
-  swipe.setOnChildScrollUpCallback((outer,child)->feed!=null?feed.list.canScrollVertically(-1):pages.canScrollVertically(-1));
+  swipe.setOnChildScrollUpCallback((outer,child)->pages.canScrollVertically(-1));
   root.addView(swipe,new LinearLayout.LayoutParams(-1,0,1));
  }
  LocalSend lan;
@@ -192,7 +188,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   boolean same=current.equals(displayed),wasDetail=detail;
   restoreY=0;modules.batching=false;modules.pending=null;
   closeLan();
-  if(feed!=null){diaryState=feed.snapshot();contentFrame.removeView(feed.list);feed=null;}
   pages.setVisibility(View.VISIBLE);
   if(previous!=null){body=previous;previous=null;}
   requests=0;if(swipe.isRefreshing())swipe.setRefreshing(false);
@@ -265,12 +260,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   if("share".equals(key)){sharePage();return;}
   if(!key.equals(current))shell.rememberPosition();
   if("settings".equals(key)&&!key.equals(current))beforeSettings=current;
-  returningDiary=detail&&current.equals("diary")&&key.equals("diary");
   boolean switched=!current.equals(key);
   current=key;
   int index=Arrays.asList(KEYS).indexOf(key);
   page(index<0?("settings".equals(key)?"设置":key):TITLES[index],false);
-  if(index<0||"notes".equals(key)||"countdown".equals(key))return;
+  if(!key.equals("localsend")&&!key.equals("belongings")){swipe.setEnabled(false);return;}
   if(switched&&!"diary".equals(key))restorePosition(shell.position(key));
   if(!"localsend".equals(key))imports.lanFiles=Collections.emptyList();
   if("localsend".equals(key)){
@@ -283,7 +277,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
    }catch(Exception e){alert("无法打开归物",message(e));}
    return;
   }
-  modules.show(key);
+
  }
  final Updates updates=new Updates(this);
  java.time.LocalDate selectedDay=java.time.LocalDate.now(DiaryTime.ZONE);
@@ -306,7 +300,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void clearLocalCache(){
   confirm("清理图片和页面缓存？登录、服务器设置与下载文件将保留。",()->run(()->{
    modules.originals.clear();return true;
-  },ok->{BrowserPane.clearResources(this);api.invalidate();diaryState=null;modules.thumbs.evictAll();navigate("settings");}));
+  },ok->{BrowserPane.clearResources(this);api.invalidate();modules.thumbs.evictAll();navigate("settings");}));
  }
  private java.util.concurrent.atomic.AtomicBoolean loginCancel;
  private Dialog loginDialog;
@@ -349,7 +343,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   if(assistantWindow!=null){assistantWindow.dismiss();assistantWindow=null;}
   if(shelf!=null)shelf.dialog.dismiss();
  }
- void loginPage(){closePrivateWindows();imports.lanFiles=Collections.emptyList();releaseInventory();if(voice!=null)voice.cancel();diaryState=null;DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();current="home";page("Rinvo",false);}
+ void loginPage(){closePrivateWindows();imports.lanFiles=Collections.emptyList();releaseInventory();if(voice!=null)voice.cancel();DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();current="home";page("Rinvo",false);}
  String connect(String address){
   try{
    String origin=Api.server(address);

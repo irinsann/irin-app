@@ -143,8 +143,8 @@ final class Belongings {
   }
   if(tab==0){
    LinearLayout banner=a.banner("总资产 · 累计购入及附加费用",yuan(gross));
-   a.gap(banner,Design.CONTROL_GAP);banner.addView(a.text("在用 "+count+" 件  ·  "+yuan(active),15,0xffffffff,true));
-   banner.addView(a.text("在用日均成本  "+yuan(daily),14,0xffffffff,false));a.body.addView(banner);a.gap(a.body,Design.GAP);
+   a.gap(banner,Design.CONTROL_GAP);banner.addView(a.text("在用 "+count+" 件  ·  "+yuan(active),15,a.ink,true));
+   banner.addView(a.text("在用日均成本  "+yuan(daily),14,a.ink,false));a.body.addView(banner);a.gap(a.body,Design.GAP);
   }
   LinearLayout nav=a.row();a.body.addView(nav);
   for(int i=0;i<tabs.length;i++){

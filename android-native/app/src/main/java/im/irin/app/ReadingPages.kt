@@ -65,11 +65,12 @@ private fun Preference(a: MainActivity, title: String, key: String, labels: Arra
 }
 
 internal class Reader(private val a: MainActivity) {
+    var response by mutableStateOf<JSONObject?>(null)
     var rows by mutableStateOf(listOf<JSONObject>())
     var loading by mutableStateOf(false)
     var failed by mutableStateOf(false)
     var next by mutableIntStateOf(-1)
-    fun fetch(path: String, key: String, offset: Int = 0) {
+    fun fetch(path: String, key: String, offset: Int = 0, onPage: (JSONObject) -> Unit = {}) {
         if (loading) return
         loading = true
         failed = false
@@ -78,14 +79,16 @@ internal class Reader(private val a: MainActivity) {
             val data = Api.array(response,key)
             val added = List(data.length()) { data.getJSONObject(it) }
             rows = if (offset == 0) added else rows + added
-            next = response.optInt("next_offset",-1).takeIf { it > offset } ?: -1
+            this.response = response
+            next = response.optInt("next_offset",response.optInt("next",-1)).takeIf { it > offset && added.isNotEmpty() } ?: -1
+            onPage(response)
             loading = false
         }, { loading = false; failed = true },a.epoch)
     }
 }
 
 @Composable
-private fun Reader.Feedback(retry: () -> Unit) {
+internal fun Reader.Feedback(retry: () -> Unit) {
     when {
         loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         failed -> Entry("读取失败，点此重试",onClick = retry)
@@ -155,7 +158,7 @@ internal fun Dates(a: MainActivity) {
     val events = reader.rows.map { it to m.days(it.optString("target_date"),it.optString("repeat")=="yearly") }
         .filter { mode == 0 || (it.second >= 0) == (mode == 1) }
         .sortedByDescending { it.first.optInt("pinned") }
-    LazyColumn(contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
+    LazyColumn(state = a.shell.list(a.current),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { a.sheet("显示事件",m.eventModes) { mode = it; m.mode = it } }) { Text(m.eventModes[mode]) }
@@ -181,7 +184,7 @@ internal fun Notes(a: MainActivity) {
         m.params(m.noteFilter,"tag")+(if (m.notesTrash) "&trashed=1" else "")+
         (if (m.notesQ.isEmpty()) "" else "&q="+Api.path(m.notesQ)),"notes",offset)
     LaunchedEffect(reader) { load(0) }
-    LazyColumn(contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
+    LazyColumn(state = a.shell.list(a.current),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { m.noteEdit(null) }) { Text("新建") }

@@ -25,7 +25,7 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "ndk;28.2.13676358"
           if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"; fi
-          gradle --no-daemon --continue :app:detektDesign :app:lint :app:testWebviewDebugUnitTest :app:assembleGeckoviewDebug -PirinSmokeEmulator=true -PirinOrigin=https://app.example.invalid -PirinAccessIssuer=https://test.cloudflareaccess.com -PirinAccessAudience=$(printf '0%.0s' {1..64})
+          gradle --no-daemon --continue :app:detektDesign :app:lint :app:testWebviewDebugUnitTest :app:compileGeckoviewDebugJavaWithJavac -PirinSmokeEmulator=true -PirinOrigin=https://app.example.invalid -PirinAccessIssuer=https://test.cloudflareaccess.com -PirinAccessAudience=$(printf '0%.0s' {1..64})
       - name: Show all lint errors
         if: failure()
         run: |

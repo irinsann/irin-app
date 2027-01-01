@@ -32,3 +32,5 @@ internal val editorialType = Typography(
     labelMedium = face(15, 20, body, FontWeight.Medium),
     labelSmall = face(13, 20, body, FontWeight.Medium),
 )
+
+internal fun userScale(index: Int) = when (index) { 1 -> 1.09f; 2 -> 1.18f; else -> 1f }
