@@ -7,6 +7,12 @@ public class DesignTest {
   assertTrue(Design.GAP<Design.INSET && Design.INSET<=Design.EDGE);
   assertTrue(Design.TIGHT<Design.CONTROL_GAP && Design.CONTROL_GAP<=Design.GAP);
  }
+ @Test public void settingsAdaptToSpace(){
+  assertTrue(Design.paired(360,1f));
+  assertFalse(Design.paired(280,1f));
+  assertFalse(Design.paired(360,1.4f));
+  assertTrue(Design.paired(600,1.4f));
+ }
  @Test public void menuFitsCompactScreensAndLargeText(){
   assertEquals(4,Design.menuColumns(392,1f));
   assertEquals(3,Design.menuColumns(312,1f));
