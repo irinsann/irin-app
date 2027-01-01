@@ -121,7 +121,7 @@ internal fun Assistant(a:MainActivity,page:String) {
             hint=when(page) { "chat" -> "输入问题"; "lookup" -> "输入单词或短语";else -> "输入原文" }
             contentDescription=hint;minLines=1;maxLines=INPUT_LINES
             setTextColor(a.ink);setHintTextColor(a.muted);setSelectAllOnFocus(false)
-            minimumHeight=a.dp(Design.TOUCH)
+            minimumHeight=a.dp(Design.TOUCH.toFloat())
         }
     }
     val focus=LocalFocusManager.current

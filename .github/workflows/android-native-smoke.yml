@@ -25,7 +25,7 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "ndk;28.2.13676358"
           if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"; fi
-          gradle --no-daemon :app:assembleWebviewDebug :app:assembleGeckoviewDebug -PirinSmokeEmulator=true -PirinOrigin=https://app.example.invalid -PirinAccessIssuer=https://test.cloudflareaccess.com -PirinAccessAudience=$(printf '0%.0s' {1..64})
+          gradle --no-daemon :app:assembleWebviewDebug :app:assembleGeckoviewDebug :app:assembleWebviewDebugAndroidTest -PirinSmokeEmulator=true -PirinOrigin=https://app.example.invalid -PirinAccessIssuer=https://test.cloudflareaccess.com -PirinAccessAudience=$(printf '0%.0s' {1..64})
       - name: Enable KVM group permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -41,4 +41,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             bash tests/android-native-share-smoke.sh android-native/app/build/outputs/apk/webview/debug/app-webview-x86_64-debug.apk
+            adb install -r "$(find android-native/app/build/outputs/apk/androidTest -name '*.apk' | head -1)"
+            adb shell am instrument -w im.irin.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/rinvo-result
+            grep -F 'OK (2 tests)' /tmp/rinvo-result
+            adb uninstall im.irin.app.test
             bash tests/android-native-share-smoke.sh android-native/app/build/outputs/apk/geckoview/debug/app-geckoview-x86_64-debug.apk
