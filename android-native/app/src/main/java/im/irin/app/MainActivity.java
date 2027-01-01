@@ -143,7 +143,7 @@ public final class MainActivity extends Activity {
   return switchButton;
  }
  FrameLayout switchButton;
- TextView diaryShortcut;
+
  ScrollView pages;
  void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackground(new Scenery(this,paper,0));root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
@@ -166,17 +166,6 @@ public final class MainActivity extends Activity {
   switchButton.setOnClickListener(v->switcher());
   FrameLayout.LayoutParams anchor=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.LEFT);
   anchor.setMargins(dp(6),0,0,dp(14));viewport.addView(switchButton,anchor);
-  diaryShortcut=text("+",28,dark?paper:Color.WHITE,true);
-  diaryShortcut.setTypeface(Typeface.DEFAULT);diaryShortcut.setGravity(Gravity.CENTER);
-  diaryShortcut.setContentDescription("写日迹");diaryShortcut.setTooltipText("写日迹");
-  tap(diaryShortcut,accent,24,false);diaryShortcut.setElevation(dp(4));diaryShortcut.setFocusable(true);
-  diaryShortcut.setVisibility(View.GONE);
-  diaryShortcut.setOnClickListener(v->{
-   if(!api.loggedIn()){loginPage();return;}
-   if(editor==null&&"home".equals(current)){pulse();modules.diaryEdit(null);}
-  });
-  FrameLayout.LayoutParams plus=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.BOTTOM|Gravity.LEFT);
-  plus.setMargins(dp(10),0,0,dp(82));viewport.addView(diaryShortcut,plus);
   setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(Design.EDGE)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(Design.EDGE)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  LocalSend lan;
  void closeLan(){if(lan!=null){lan.close();lan=null;}}
@@ -223,7 +212,7 @@ public final class MainActivity extends Activity {
   pages.setOnScrollChangeListener((View.OnScrollChangeListener)null);
   boolean settings="settings".equals(current);
 
-  diaryShortcut.setVisibility(home&&api.loggedIn()?View.VISIBLE:View.GONE);
+
   switchButton.setVisibility(api.loggedIn()?View.VISIBLE:View.GONE);
   if(api.loggedIn()){
    if(detail||"share".equals(current))toolbar.addView(tool(11,"返回",this::onBackPressed));
@@ -231,7 +220,7 @@ public final class MainActivity extends Activity {
   }
   boolean hasTop=toolbar.getChildCount()>0;
   toolbar.setVisibility(hasTop?View.VISIBLE:View.GONE);
-  pages.setPadding(0,hasTop?dp(70):0,0,api.loggedIn()?dp(home?130:70):0);
+  pages.setPadding(0,hasTop?dp(70):0,0,api.loggedIn()?dp(70):0);
   swipe.setEnabled(api.loggedIn()&&!home&&!detail&&!settings);
   if(same&&!wasDetail&&detail)listY=oldY;
   if(same&&wasDetail&&!detail&&!"diary".equals(current))restorePosition(listY);

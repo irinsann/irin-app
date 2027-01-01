@@ -34,6 +34,12 @@ final class PhotoViewer extends View {
  private final boolean allowLive;
  private final TextView live;
  private Runnable play;
+ private final FrameLayout stage;
+ private TextureView motion;
+ private android.media.MediaPlayer player;
+ private FileInputStream video;
+ private boolean requested;
+ private long videoStart,videoLength;
  PhotoViewer(MainActivity a,List<String> items,int start){
   this(a,items,start,Collections.emptyMap(),false);
  }
@@ -55,7 +61,7 @@ final class PhotoViewer extends View {
   setClickable(true);setContentDescription("图片，轻触关闭，双击缩放");
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
   LinearLayout root=a.col();scene=root;root.setBackgroundColor(Color.BLACK);
-  FrameLayout stage=new FrameLayout(a);root.addView(stage,-1,-1);stage.addView(this,-1,-1);
+  stage=new FrameLayout(a);root.addView(stage,-1,-1);stage.addView(this,-1,-1);
   live=control("◎ LIVE  ▶",()->{if(play!=null)play.run();});
   live.setBackground(a.bg(0xbb17251f,24,false));live.setContentDescription("播放动态照片");
   live.setPadding(a.dp(16),0,a.dp(16),0);
@@ -68,6 +74,7 @@ final class PhotoViewer extends View {
    public boolean onDoubleTap(MotionEvent e){if(scale>fit*1.1f)fitWidth();else zoom(2.5f,e.getX(),e.getY());return true;}
    public boolean onScroll(MotionEvent down,MotionEvent now,float dx,float dy){
     if(down==null||multi||pinchActive())return true;
+    stopMotion();
     float tx=now.getX()-down.getX(),ty=now.getY()-down.getY();
     if(axis==0){
      boolean normal=decoder==null||scale<=fit*1.01f;
@@ -105,19 +112,94 @@ final class PhotoViewer extends View {
  }
  boolean pinchActive(){return pinch.isInProgress();}
  TextView control(String s,Runnable action){TextView t=host.text(s,15,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setMinWidth(host.dp(76));t.setMinHeight(host.dp(48));t.setOnClickListener(v->action.run());return t;}
- void offer(int g,Runnable action){
+ boolean current(int g){return g==generation&&!closing&&dialog.isShowing()&&!host.isDestroyed();}
+ void buffering(int g){
   host.handler.post(()->{
-   if(g!=generation||closing||!dialog.isShowing())return;
-   play=action;live.setEnabled(true);live.setVisibility(VISIBLE);
+   if(!current(g))return;
+   live.setVisibility(VISIBLE);live.setEnabled(true);live.setText("◎ LIVE  缓存中");
+   play=()->{requested=!requested;live.setText(requested?"◎ LIVE  等待播放":"◎ LIVE  缓存中");};
   });
+ }
+ void videoReady(int g,FileInputStream stream,LivePhoto.Clip range)throws IOException{
+  long length=range==null?stream.getChannel().size():range.length();
+  if(length<=0)throw new IOException("视频为空");
+  host.handler.post(()->{
+   if(!current(g)){try{stream.close();}catch(IOException ignored){}return;}
+   video=stream;videoStart=range==null?0:range.start();videoLength=length;
+   play=()->{if(player==null)startMotion(g);else stopMotion();};
+   live.setVisibility(VISIBLE);live.setEnabled(true);live.setText("◎ LIVE  ▶");
+   if(requested)startMotion(g);
+  });
+ }
+ void cacheMovie(int g,String url,LivePhoto.Clip range){
+  if(g!=generation)return;
+  buffering(g);
+  FileInputStream stream=null;
+  try{
+   stream=host.modules.original(url);
+   videoReady(g,stream,range);
+  }catch(Exception e){
+   if(stream!=null)try{stream.close();}catch(IOException ignored){}
+   host.handler.post(()->{
+    if(!current(g))return;
+    requested=false;live.setText("◎ LIVE  重试");
+    play=()->{requested=true;play=null;host.modules.images.execute(()->cacheMovie(g,url,range));};
+   });
+  }
+ }
+ void placeMotion(){
+  if(motion==null||scale<=0||width<=0||height<=0)return;
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale)));
+  lp.leftMargin=Math.round(x);lp.topMargin=Math.round(y);motion.setLayoutParams(lp);
+ }
+ void startMotion(int g){
+  requested=false;
+  if(!current(g)||video==null||player!=null)return;
+  if(decoder==null||scale<=0){requested=true;return;}
+  fitWidth();
+  TextureView layer=new TextureView(host);motion=layer;
+  layer.setAlpha(0f);layer.setOpaque(false);layer.setClickable(false);
+  stage.addView(layer,1);placeMotion();
+  android.media.MediaPlayer p=new android.media.MediaPlayer();player=p;
+  live.setText("◎ LIVE  ■");
+  p.setOnPreparedListener(mp->{if(current(g)&&player==mp)mp.start();});
+  p.setOnInfoListener((mp,what,extra)->{
+   if(player==mp&&what==android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START)layer.animate().alpha(1f).setDuration(100).start();
+   return false;
+  });
+  p.setOnCompletionListener(mp->{if(player==mp)stopMotion();});
+  p.setOnErrorListener((mp,what,extra)->{if(player==mp){stopMotion();host.toast("无法播放动态视频，仍可查看照片");}return true;});
+  layer.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
+   public void onSurfaceTextureAvailable(SurfaceTexture texture,int w,int h){
+    if(!current(g)||player!=p)return;
+    Surface surface=new Surface(texture);
+    try{
+     p.setSurface(surface);p.setDataSource(video.getFD(),videoStart,videoLength);p.prepareAsync();
+    }catch(Exception e){stopMotion();host.toast("动态视频读取失败");}
+    finally{surface.release();}
+   }
+   public void onSurfaceTextureUpdated(SurfaceTexture t){}
+   public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){}
+   public boolean onSurfaceTextureDestroyed(SurfaceTexture t){host.handler.post(()->{if(player==p)stopMotion();});return true;}
+  });
+ }
+ void stopMotion(){
+  requested=false;
+  if(player==null)return;
+  android.media.MediaPlayer old=player;player=null;old.release();
+  TextureView layer=motion;motion=null;layer.setSurfaceTextureListener(null);layer.animate().cancel();stage.removeView(layer);
+  live.setText("◎ LIVE  ▶");
+ }
+ @Override public void onWindowFocusChanged(boolean focus){
+  super.onWindowFocusChanged(focus);if(!focus)stopMotion();
  }
  void discover(int g,int i,String url){
   if(g!=generation)return;
   String paired=links.get(url);
-  if(paired!=null){offer(g,()->host.modules.playVideo(paired,null,true));return;}
+  if(paired!=null){cacheMovie(g,paired,null);return;}
   if(local!=null){
    android.net.Uri movie=LivePhoto.pairs(draftFiles,host.modules::fileName).get(local.get(i));
-   if(movie!=null){offer(g,()->extract(g,i,movie,null));return;}
+   if(movie!=null){extract(g,i,movie,null);return;}
   }
   try{
    LivePhoto.Clip range;
@@ -132,7 +214,7 @@ final class PhotoViewer extends View {
    }else{
     try(FileInputStream source=host.modules.original(url)){range=LivePhoto.scan(source.getChannel());}
    }
-   if(range!=null){offer(g,()->extract(g,i,null,range));return;}
+   if(range!=null){if(local==null)cacheMovie(g,url,range);else extract(g,i,null,range);return;}
    // Notes and inventory links may only contain the CDN URL, without gallery metadata.
    if(g!=generation||local!=null||!url.matches("https://[^/]+/[0-9a-f]{32}[.](jpg|heic|avif|webp)"))return;
    host.modules.URIcheck(url);
@@ -142,14 +224,13 @@ final class PhotoViewer extends View {
    if(image==null||!url.equals(image.optString("url")))return;
    org.json.JSONObject metadata=image.optJSONObject("live");
    if(metadata!=null&&!metadata.optString("url").isEmpty()){
-    String movie=metadata.optString("url");offer(g,()->host.modules.playVideo(movie,null,true));
+    String movie=metadata.optString("url");cacheMovie(g,movie,null);
    }
   }catch(Exception ignored){/* A still remains usable offline or with unsupported metadata. */}
  }
  void extract(int g,int i,android.net.Uri movie,LivePhoto.Clip clip){
-  if(g!=generation||worker.isShutdown()||!live.isEnabled())return;
-  live.setEnabled(false);
-  worker.execute(()->{
+  if(g!=generation)return;
+  buffering(g);
    File temp=null;
    try{
     temp=File.createTempFile("motion-video-",".mp4",host.getCacheDir());
@@ -169,18 +250,16 @@ final class PhotoViewer extends View {
       }
      }
     }
-    File ready=temp;
-    host.handler.post(()->{
-     if(g!=generation||closing||!dialog.isShowing()||host.isDestroyed()){ready.delete();return;}
-     live.setEnabled(true);host.modules.playVideo(null,ready,true);
-    });
+    FileInputStream ready=new FileInputStream(temp);
+    try{videoReady(g,ready,null);}catch(Exception e){ready.close();throw e;}
    }catch(Exception error){
-    if(temp!=null)temp.delete();
-    host.handler.post(()->{if(g==generation){live.setEnabled(true);host.toast("动态视频读取失败，原图仍可查看");}});
-   }
-  });
+    host.handler.post(()->{if(current(g)){requested=false;live.setText("◎ LIVE  重试");
+     play=()->{requested=true;play=null;host.modules.images.execute(()->extract(g,i,movie,clip));};
+    }});
+   }finally{if(temp!=null)temp.delete();}
  }
  void clear(){
+  stopMotion();if(video!=null){try{video.close();}catch(IOException ignored){}video=null;}
   play=null;live.setVisibility(GONE);
   generation++;removeCallbacks(redraw);
   BitmapRegionDecoder old=decoder;decoder=null;if(old!=null)worker.execute(old::recycle);
@@ -192,8 +271,8 @@ final class PhotoViewer extends View {
   scale=fit=x=y=0;
   Bitmap cached=preview(i);if(cached!=null){base=cached;width=cached.getWidth();height=cached.getHeight();invalidate();}
   int g=generation;String url=urls.get(i);busy=true;
-  warm(i-1);warm(i+1);
   if(allowLive)host.modules.images.execute(()->discover(g,i,url));
+  warm(i-1);warm(i+1);
   worker.execute(()->{
    BitmapRegionDecoder dec=null;
    try{
@@ -214,12 +293,12 @@ final class PhotoViewer extends View {
     int w=dec.getWidth(),h=dec.getHeight();while(Math.max(w,h)/opts.inSampleSize>2048)opts.inSampleSize*=2;
     Bitmap small=dec.decodeRegion(new Rect(0,0,w,h),opts);
     BitmapRegionDecoder ready=dec;dec=null;
-    host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;fitWidth();});
+    host.handler.post(()->{if(g!=generation){ready.recycle();return;}decoder=ready;busy=false;base=small;width=w;height=h;fitWidth();if(requested&&video!=null)startMotion(g);});
    }catch(Exception e){host.handler.post(()->{if(g==generation){busy=false;host.toast("读取失败，轻触重试");}});}
    finally{if(dec!=null)dec.recycle();}
   });
  }
- @Override protected void onSizeChanged(int w,int h,int ow,int oh){fitWidth();}
+ @Override protected void onSizeChanged(int w,int h,int ow,int oh){stopMotion();fitWidth();}
  void fitWidth(){
   if(decoder==null||getWidth()==0||getHeight()==0)return;
   fit=(float)getWidth()/width;scale=fit;x=y=0;move();
@@ -313,7 +392,7 @@ final class PhotoViewer extends View {
   if(closing||settling)return true;
   int action=e.getActionMasked();
   if(action==MotionEvent.ACTION_DOWN){multi=false;resetDrag();}
-  if(e.getPointerCount()>1){multi=true;resetDrag();}
+  if(e.getPointerCount()>1){stopMotion();multi=true;resetDrag();}
   pinch.onTouchEvent(e);gestures.onTouchEvent(e);
   if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)settle(!multi&&action==MotionEvent.ACTION_UP);
   return true;

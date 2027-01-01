@@ -14,8 +14,8 @@ android {
         externalNativeBuild { ndkBuild { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64' } }
 
         targetSdk 35
-        versionCode 41100000
-        versionName '4.11.0'
+        versionCode 41200000
+        versionName '4.12.0'
         if(project.hasProperty('releaseCode')) versionCode project.releaseCode.toInteger()
         if(project.hasProperty('releaseName')) versionName project.releaseName
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()

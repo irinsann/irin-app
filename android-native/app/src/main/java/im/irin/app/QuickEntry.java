@@ -25,20 +25,24 @@ final class QuickEntry {
   }
   preview();
  }
- private boolean busy;
+ private boolean busy,inventoryOnly;
  private JSONArray items;
  private int index;
  QuickEntry(MainActivity a){this.a=a;m=a.modules;}
 
+ void inventory(){inventoryOnly=true;open("");}
  void open(String text){
   MainActivity.Form form=a.new Form();
   input=form.field("输入想记录的内容",text,true);
-  input.setHint("明天下午三点半开会，今天午饭花了二十五块五");
+  input.setHint(inventoryOnly?"昨天买了耳机 399 元，放在书桌左抽屉":"明天下午三点半开会，今天午饭花了二十五块五");
   input.setSelection(text.length());input.setMaxLines(7);
   a.actions(form.content,"添加图片",()->{if(!busy)m.pickPhoto(this::attach);},"语音输入",()->{if(!busy)a.dictate(input);});
+  if(!inventoryOnly)a.action(form.content,"添加安排 · "+a.selectedDay,false,()->{
+   if(!busy){if(m.value(input).isEmpty()&&photo==null)dialog.dismiss();new Planner(a).choose(a.selectedDay);}
+  });
   attachment=a.col();form.content.addView(attachment);
   hint=a.text("",14,a.muted,false);form.content.addView(hint);
-  dialog=new AlertDialog.Builder(a).setTitle("智能记录").setView(form.scroll)
+  dialog=new AlertDialog.Builder(a).setTitle(inventoryOnly?"归物 · 智能记录":"智能记录").setView(form.scroll)
    .setNegativeButton("关闭",null).setPositiveButton("生成草稿",null).create();
   input.addTextChangedListener(new android.text.TextWatcher(){
    public void afterTextChanged(android.text.Editable e){items=null;index=0;preview();}
@@ -91,7 +95,7 @@ final class QuickEntry {
   busy=true;next.setEnabled(false);input.setEnabled(false);hint.setText("正在整理记录…");
   JSONArray cached=items;int position=index;
   a.run(()->{
-   JSONObject request=obj("module","auto","text",source);
+   JSONObject request=obj("module","auto","text",source,"inventory",true,"scope",inventoryOnly?"belongings":"auto");
    if(cached==null&&photo!=null)request.put("image",android.util.Base64.encodeToString(ImagePreview.jpeg(a,photo),android.util.Base64.NO_WRAP));
    JSONArray batch=cached!=null?cached:array(a.api.post("/planner/draft",request),"items");
    if(batch.length()==0)throw new java.io.IOException("未生成草稿，请补充内容后重试");
@@ -102,6 +106,11 @@ final class QuickEntry {
    items=batch;
    JSONObject entry=batch.getJSONObject(position);
    String key=entry.getString("module"),action=entry.getString("action");
+   if(key.equals("belongings")){
+    if(a.belongings==null||a.belongings.store.session!=a.api.token)a.belongings=new Belongings(a);
+    a.belongings.draft(this,entry);return;
+   }
+   if(inventoryOnly)throw new java.io.IOException("未识别出物品，请补充物品名称或用途");
    boolean sub=key.equals("subscription"),ledger=key.equals("ledger");
    if(!ledger&&!sub&&!key.equals("calendar")&&!key.equals("countdown"))throw new java.io.IOException("不支持的记录类型");
    if(!action.equals("create")&&!action.equals("update"))throw new java.io.IOException("不支持的操作");
@@ -135,5 +144,6 @@ final class QuickEntry {
    },this::failed);
   },this::failed);
  }
+ boolean active(){return dialog.isShowing()&&!a.isDestroyed()&&a.api.loggedIn();}
  void failed(){if(dialog.isShowing())reset();}
 }

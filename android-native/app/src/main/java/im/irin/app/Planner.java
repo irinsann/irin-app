@@ -46,7 +46,7 @@ final class Planner {
     cells.put(date,t);a.weight(row,t);
    }
   }
-  a.actions(agenda,"添加安排",()->choose(a.selectedDay),"智能记录",this::smart);
+  a.actions(agenda,"写日迹",()->{if(a.editor==null)m.diaryEdit(null);},"智能记录",this::smart);
   events=a.col();agenda.addView(events);
   paintDay();
   a.loadGet("/countdown/events",r->{rows=array(r,"events");paintDay();});

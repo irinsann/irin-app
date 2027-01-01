@@ -75,16 +75,18 @@ final class Belongings {
    else a.confirm(n==1?"以本地完整数据替换云端？":"用云端完整数据替换本地未同步记录？",()->sync(rev,n==2));
   });
  }
- void save(JSONArray items,String show){
-  if(saving||!live())return;
+ void save(JSONArray items,String show){save(items,show,null);}
+ void save(JSONArray items,String show,QuickEntry queue){
+  if(saving||!live()){a.toast("请稍后再保存");return;}
+  if(queue!=null)queue.saving();
   saving=true;Snapshot from=snap;
   InventoryStore.queue.execute(()->{
    try{
     Snapshot base=store.read();
     require(base.data().equals(from.data()),"数据有变化，请重新打开后再保存");
     Snapshot result=store.local(base,items);
-    a.handler.post(()->{saving=false;if(!live())return;detail=show;limit=30;apply(result);sync(-1,false);});
-   }catch(Exception e){a.handler.post(()->{saving=false;if(live())a.alert("未保存",MainActivity.message(e));});}
+    a.handler.post(()->{saving=false;if(!live())return;detail=show;limit=30;apply(result);sync(-1,false);if(queue!=null){a.toast("已保存到归物");queue.saved();}});
+   }catch(Exception e){a.handler.post(()->{saving=false;if(live()){if(queue!=null)queue.reset();a.alert("未保存",MainActivity.message(e));}});}
   });
  }
  JSONObject find(String id){
@@ -94,13 +96,14 @@ final class Belongings {
  JSONObject copy(JSONObject x){
   try{return new JSONObject(x.toString());}catch(Exception e){throw new IllegalArgumentException(e);}
  }
- void put(JSONObject old,JSONObject change,boolean show){
+ void put(JSONObject old,JSONObject change,boolean show){put(old,change,show,null);}
+ void put(JSONObject old,JSONObject change,boolean show,QuickEntry queue){
   String id=change.optString("id");
   if(old!=null&&find(id)!=old){a.toast("数据已更新，请重新编辑");return;}
   JSONArray next=new JSONArray();
   for(int i=0;i<rows.length();i++){JSONObject x=rows.optJSONObject(i);next.put(x==old?change:x);}
   if(old==null)next.put(change);
-  save(next,show?id:"");
+  save(next,show?id:"",queue);
  }
  void change(JSONObject x,String key,Object value,boolean show){
   try{put(x,copy(x).put(key,value),show);}catch(Exception e){a.toast(MainActivity.message(e));}
@@ -149,6 +152,7 @@ final class Belongings {
    a.weight(nav,a.button(tabs[i],i==tab,()->{tab=k;reset();render();}));
   }
   a.gap(a.body,Design.GAP);
+  if(tab!=2)a.action(a.body,"智能记录",false,()->new QuickEntry(a).inventory());
   if(tab==0){
    a.actions(a.body,"物品建档",()->edit(null,false),"成本分布",()->chart(all));
   }else if(tab==1){
@@ -261,11 +265,45 @@ final class Belongings {
  }
  JSONObject checked(JSONObject x)throws Exception{validate(new JSONArray().put(x),DiaryTime.today());return x;}
  String value(EditText v){return v.getText().toString().trim();}
- void edit(JSONObject old,boolean wish){
+ void draft(QuickEntry queue,JSONObject entry){
+  a.run(()->{
+   Snapshot local=InventoryStore.queue.submit(store::read).get();
+   return local.generation()==0?store.sync(local,-1,false):local;
+  },data->{
+   if(!live()||!queue.active())return;
+   if(snap==null||snap.generation()<data.generation())apply(data);
+   JSONObject draft=entry.getJSONObject("draft"),old=null;
+   if("update".equals(entry.getString("action"))){
+    String name=draft.getString("original");
+    for(int i=0;i<rows.length();i++){
+     JSONObject row=rows.getJSONObject(i);
+     if(!row.optBoolean("deleted")&&name.equalsIgnoreCase(row.optString("name"))){
+      require(old==null,"存在同名物品，请打开归物详情手动编辑");old=row;
+     }
+    }
+    require(old!=null,"未找到对应物品，请核对原名");
+    require(!retired(old.optString("state")),"已退役物品请在归物详情编辑");
+   }
+   boolean wish=old==null?"心愿".equals(draft.optString("state")):"心愿".equals(old.optString("state"));
+   if(old!=null&&draft.has("state"))require(wish=="心愿".equals(draft.optString("state")),"请在归物详情转换心愿状态");
+   queue.reset();edit(old,wish,draft,queue,entry.optString("source"));
+  },queue::failed);
+ }
+ void edit(JSONObject old,boolean wish){edit(old,wish,null,null,"");}
+ void edit(JSONObject old,boolean wish,JSONObject draft,QuickEntry queue,String source){
   JSONObject x=old==null?obj("id",UUID.randomUUID().toString(),"category","其他","icon","📦","state",wish?"心愿":"使用中","bought",wish?"":DiaryTime.today(),"retired","","recovery",0,"uses",0,"fees",new JSONArray(),"deleted",false):copy(old);
   MainActivity.Form f=a.new Form();
+  if(draft!=null){
+   a.line(f.content,"原文 · "+source,14,false);
+   if(old!=null)a.line(f.content,"更新 · "+old.optString("name"),15,true);
+   for(String k:new String[]{"title","category","state","tags","note","date"}){
+    if(draft.has(k)&&!(wish&&k.equals("date")))try{
+     x.put(k.equals("title")?"name":k.equals("date")?"bought":k,draft.getString(k));
+    }catch(JSONException e){throw new IllegalArgumentException(e);}
+   }
+  }
   EditText name=f.field("名称",x.optString("name"),false);
-  EditText price=f.field(wish?"预估价格（元）":"购买价格（元）",old==null?"":money(x.optLong("price")),false);
+  EditText price=f.field(wish?"预估价格（元）":"购买价格（元）",draft!=null&&draft.has("price")?java.math.BigDecimal.valueOf(draft.optDouble("price")).stripTrailingZeros().toPlainString():old==null?"":money(x.optLong("price")),false);
   EditText cat=f.field("分类",x.optString("category"),false);
   EditText date=wish?null:f.field("购买日期",x.optString("bought"),false);
   Spinner st=wish||retired(x.optString("state"))?null:f.select("状态",new String[]{"使用中","闲置"},x.optString("state").equals("闲置")?1:0);
@@ -282,7 +320,7 @@ final class Belongings {
    String url=value(image);if(!url.isEmpty())a.modules.URIcheck(url);
    if(date!=null)x.put("bought",value(date));if(st!=null)x.put("state",st.getSelectedItem().toString());
    return checked(x.put("name",value(name)).put("price",cents(value(price))).put("category",value(cat)).put("tags",value(tags)).put("icon",value(icon).isEmpty()?"📦":value(icon)).put("image",url).put("link",value(link)).put("note",value(note)));
-  },b->put(old,b,true));
+  },b->put(old,b,true,queue));
  }
  void settle(JSONObject x){
   MainActivity.Form f=a.new Form();boolean sold=retired(x.optString("state"));

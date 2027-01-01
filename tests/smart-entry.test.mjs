@@ -73,3 +73,23 @@ test('single-module parsing uses supplied Beijing date for a new quarter',async(
  const r=await planDraft({AI:{run:async()=>({response:{title:'腾讯视频',period:'quarter',price:50,expiryExplicit:false}})}},{text:source,today:'2026-12-31',module:'subscription'});
  assert.equal(r.draft.date,'2027-03-30');
 });
+
+test('inventory draft is opt-in and strips untrusted storage fields',async()=>{
+ const source='归物：昨天买的耳机399.90元放在书桌左抽屉';
+ const item={module:'belongings',action:'create',source,title:'耳机',date:'2026-12-31',state:'使用中',price:399.90,category:'数码',note:'书桌左抽屉',id:'bad',deleted:true,image:'https://example.org'};
+ const parse=(change={},options={inventory:true})=>planDraft({AI:{run:async()=>({response:{items:[{...item,...change}]}})}},{module:'auto',text:source,...options});
+ assert.deepEqual((await parse()).items[0].draft,{title:'耳机',date:item.date,state:'使用中',price:399.9,category:'数码',note:'书桌左抽屉'});
+ await assert.rejects(parse({},{}));
+ for(const bad of [{price:-1},{price:0.123},{state:'报废'},{date:'2026-02-29'},{action:'update'},{action:'delete'}])await assert.rejects(parse(bad));
+ await assert.rejects(parse({module:'ledger',ledgerText:'耳机399.9元'},{inventory:true,scope:'belongings'}));
+});
+test('mixed wish, item update and schedule remain separate',async()=>{
+ const batch=[{module:'belongings',action:'create',source:'想买相机',title:'相机',state:'心愿'},{module:'belongings',action:'update',original:'耳机',source:'耳机改为闲置',state:'闲置'},items[0]];
+ const r=await planDraft({AI:{run:async()=>({response:{items:batch}})}},{module:'auto',inventory:true,text:batch.map(x=>x.source).join('，')});
+ assert.equal(r.items[0].draft.state,'心愿');assert.equal(r.items[1].draft.title,'耳机');assert.equal(r.items[2].draft.kind,'schedule');
+});
+test('ledger keeps the original classified span when a model omits its rewrite',async()=>{
+ const source='午饭吃了25元';
+ const r=await planDraft({AI:{run:async()=>({response:{items:[{source,module:'ledger',action:'create'}]}})}},{module:'auto',text:source,inventory:true});
+ assert.equal(r.items[0].ledgerText,source);
+});
