@@ -24,7 +24,9 @@ final class Belongings {
  int tab,sort,limit=30;
  boolean reverse,byTag,syncing,saving,pending;
  long conflict=-1;
- TextView status;
+ final SyncText syncText=new SyncText();
+ record Overview(List<JSONObject> all,List<JSONObject> filtered,Set<String> categories,long gross,long active,double daily,int count,long budget){}
+ Overview summary;
  String info="读取本地数据…";
  Belongings(MainActivity host)throws Exception{a=host;store=new InventoryStore(a,a.api);}
  boolean live(){return !a.isDestroyed()&&a.api.token==store.session&&a.belongings==this;}
@@ -43,7 +45,7 @@ final class Belongings {
   try{rows=new JSONArray(data.data());snap=data;if(visible())render();}
   catch(Exception e){a.alert("读取失败",MainActivity.message(e));}
  }
- void setInfo(String s){info=s;if(status!=null)status.setText(s);}
+ void setInfo(String s){info=s;syncText.setValue(s);}
  void sync(long overwrite,boolean download){
   if(snap==null||!live())return;
   if(syncing){pending=true;return;}
@@ -114,11 +116,6 @@ final class Belongings {
   JSONObject item=find(detail);
   if(item!=null){a.page("物品详情");show(item,today);return;}
   detail="";a.page("归物",false);
-  LinearLayout header=a.row();a.body.addView(header);
-  a.weight(header,a.text("归物",27,a.ink,true));
-  header.addView(a.button("备份与同步",false,this::backup));
-  status=a.text(info,13,a.muted,false);status.setPadding(0,a.dp(8),0,a.dp(12));
-  status.setOnClickListener(v->syncMenu());a.body.addView(status,-1,-2);
   List<JSONObject> all=new ArrayList<>(),filtered=new ArrayList<>();
   Set<String> cats=new TreeSet<>();long gross=0,active=0,budget=0;double daily=0;int count=0,trash=0;
   for(int i=0;i<rows.length();i++){
@@ -141,29 +138,6 @@ final class Belongings {
    if(!group.isEmpty()&&!groups(x).contains(group))continue;
    filtered.add(x);
   }
-  if(tab==0){
-   LinearLayout banner=a.banner("总资产 · 累计购入及附加费用",yuan(gross));
-   a.gap(banner,Design.CONTROL_GAP);banner.addView(a.text("在用 "+count+" 件  ·  "+yuan(active),15,a.ink,true));
-   banner.addView(a.text("在用日均成本  "+yuan(daily),14,a.ink,false));a.body.addView(banner);a.gap(a.body,Design.GAP);
-  }
-  LinearLayout nav=a.row();a.body.addView(nav);
-  for(int i=0;i<tabs.length;i++){
-   final int k=i;if(i>0)a.hgap(nav,Design.CONTROL_GAP);
-   a.weight(nav,a.button(tabs[i],i==tab,()->{tab=k;reset();render();}));
-  }
-  a.gap(a.body,Design.GAP);
-  if(tab!=2)a.action(a.body,"智能记录",false,()->new QuickEntry(a).inventory());
-  if(tab==0){
-   a.actions(a.body,"物品建档",()->edit(null,false),"成本分布",()->chart(all));
-  }else if(tab==1){
-   a.line(a.body,"心愿预算  "+yuan(budget),17,true);
-   a.action(a.body,"添加心愿",true,()->edit(null,true));
-  }else if(trash>0){
-   a.actions(a.body,"全部恢复",()->batch(false),"清空回收站",()->batch(true));
-  }
-  a.actions(a.body,"全局搜索",this::search,"筛选与排序",()->filter(cats));
-  if(!query.isEmpty()||!category.isEmpty()||!state.isEmpty()||!group.isEmpty())
-   a.action(a.body,"清除筛选  "+String.join(" ",query,category,state,group).trim(),false,()->{reset();render();});
   Comparator<JSONObject> order=switch(sort){
    case 1->Comparator.comparingLong(x->x.optLong("price"));
    case 2->Comparator.comparingDouble(x->x.optString("bought").isEmpty()?Double.NEGATIVE_INFINITY:daily(x,today));
@@ -171,20 +145,7 @@ final class Belongings {
    default->Comparator.comparing(x->x.optString("bought"));
   };
   filtered.sort(reverse?order:order.reversed());
-  a.line(a.body,(query.isEmpty()?tabs[tab]:"全局结果")+" · "+filtered.size()+" 条    "+sortNames[sort]+(reverse?" ↑":" ↓"),14,false);
-  if(filtered.isEmpty())a.empty(a.body,"暂无记录");
-  for(int i=0;i<Math.min(limit,filtered.size());i++)tile(filtered.get(i),today);
-  if(limit<filtered.size())a.action(a.body,"显示更多",false,()->{int y=a.pages.getScrollY();limit+=30;render();a.pages.post(()->a.pages.scrollTo(0,y));});
- }
- void tile(JSONObject x,String today){
-  LinearLayout card=a.card(a.body),r=a.row(),copy=a.col();card.addView(r);
-  TextView icon=a.text(x.optString("icon"),24,a.accent,false);icon.setGravity(Gravity.CENTER);icon.setBackground(a.bg(a.soft,Design.RADIUS,false));
-  r.addView(icon,a.dp(48),a.dp(48));a.hgap(r,Design.CONTROL_GAP);a.weight(r,copy);
-  a.line(copy,x.optString("name"),17,true);
-  String s=x.optString("state");
-  a.line(copy,(x.optBoolean("deleted")?"回收站 · ":"")+s+" · "+x.optString("category"),13,false);
-  a.line(copy,s.equals("心愿")?"预算 "+yuan(x.optLong("price")):yuan(net(x))+"   "+yuan(daily(x,today))+"/天",15,true);
-  card.setOnClickListener(v->{detail=x.optString("id");render();});
+  summary=new Overview(all,filtered,cats,gross,active,daily,count,budget);
  }
  void search(){
   MainActivity.Form f=a.new Form();EditText input=f.field("搜索资产、心愿及回收站",query,false);

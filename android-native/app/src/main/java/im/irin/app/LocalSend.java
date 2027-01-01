@@ -51,9 +51,7 @@ final class LocalSend {
  int prefix;
  String alias;
  AlertDialog prompt;
- final LinearLayout list;
- final TextView state,selection,identity;
- final ProgressBar bar;
+ final TransferState presentation=new TransferState();
  record Peer(String alias,String host,int port,String pin){}
  record Part(String name,long size,String hash,String token){}
  record Source(Uri uri,String name,long size,String type,Inbox.Item staged){}
@@ -66,25 +64,11 @@ final class LocalSend {
  }
  LocalSend(MainActivity host){
   a=host;
-  LinearLayout banner=a.banner("LocalSend · 局域网传输","Rinvo");
-  identity=a.text("正在连接 Wi-Fi…",14,a.ink,false);banner.addView(identity);a.body.addView(banner);a.gap(a.body,Design.GAP);
-  LinearLayout box=a.card(a.body);
-  state=a.text("正在准备加密连接…",15,a.ink,true);box.addView(state);
-  bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));box.addView(bar,-1,a.dp(12));
-  selection=a.text("等待接收，或选择文件发送",14,a.muted,false);box.addView(selection);
-  if(!a.imports.lanFiles.isEmpty()){
-   selection.setText("已导入 "+a.imports.lanFiles.size()+" 个文件 · 点选接收设备");
-   a.action(a.body,"返回导入队列",false,a::sharePage);
-  }
-  a.actions(a.body,"选择文件",this::pick,"刷新设备",this::refresh);
-  a.action(a.body,"取消传输",false,this::cancel);
-  a.heading(a.body,"附近设备");list=a.col();a.body.addView(list);
-  a.line(a.body,"两端连接同一 Wi-Fi，开启 LocalSend 加密传输。接收前请核对设备与文件。请保持本页在前台。",14,false);
-  a.line(a.body,"接收目录 · 下载 / Rinvo",13,false);
+  if(!a.imports.lanFiles.isEmpty())presentation.setSelection("已导入 "+a.imports.lanFiles.size()+" 个文件 · 点选接收设备");
   a.handler.post(()->{if(!closed)work.execute(this::start);});
  }
  void ui(Runnable r){a.handler.post(()->{if(!closed&&a.lan==this&&!a.isDestroyed())r.run();});}
- void message(String text){ui(()->state.setText(text));}
+ void message(String text){ui(()->presentation.setStatus(text));}
  void pick(){
   if(sending.get()||receiving.get()!=null){a.toast("请先完成当前传输");return;}
   a.pick("*/*",true,uris->{
@@ -92,7 +76,7 @@ final class LocalSend {
    if(a.lan==null)a.navigate("localsend");if(a.lan==null)return;
    LocalSend page=a.lan;
    if(uris.size()>50){a.toast("单次最多选择 50 个文件");return;}
-   a.imports.lanFiles=Collections.emptyList();page.selected.clear();page.selected.addAll(uris);page.selection.setText("已选 "+uris.size()+" 个文件 · 点选接收设备");
+   a.imports.lanFiles=Collections.emptyList();page.selected.clear();page.selected.addAll(uris);page.presentation.setSelection("已选 "+uris.size()+" 个文件 · 点选接收设备");
   });
  }
  void start(){
@@ -120,7 +104,7 @@ final class LocalSend {
     udp.setTimeToLive(1);udp.joinGroup(new InetSocketAddress(group,PORT),nic);
     ready=true;
    }
-   ui(()->{identity.setText(alias+"  ·  "+address.getHostAddress()+"\n指纹 "+tls.id.substring(0,16));state.setText("可接收文件");});
+   ui(()->{presentation.setIdentity(alias+"  ·  "+address.getHostAddress()+"\n指纹 "+tls.id.substring(0,16));presentation.setStatus("可接收文件");});
    work.execute(this::accept);work.execute(this::listen);announce(true);
   }catch(Exception e){
    cleanup();message(e instanceof BindException?"53317 端口被占用，请关闭其他互传应用后刷新":e instanceof IOException?MainActivity.message(e):"启动失败，请检查局域网权限后刷新");
@@ -141,7 +125,7 @@ final class LocalSend {
  }
  void refresh(){
   if(!ready){a.navigate("localsend");return;}
-  peers.clear();list.removeAllViews();
+  peers.clear();presentation.getDevices().clear();
   work.execute(()->{try{announce(true);message("已刷新，等待设备响应");}catch(Exception e){message("刷新失败，请检查 Wi-Fi");}});
  }
  void remember(InetAddress addr,JSONObject data){
@@ -156,7 +140,7 @@ final class LocalSend {
    if(peer.equals(peers.get(key))||peers.size()>=64)return;
    if(peers.containsKey(key)){message("附近设备信息变化，请刷新后核对指纹");return;}
    peers.put(key,peer);
-   a.listItem(list,name,peer.host()+"  ·  "+pin.substring(0,12),()->choose(peer));
+   presentation.getDevices().add(peer);
   });
  }
  void listen(){
@@ -238,7 +222,7 @@ final class LocalSend {
   }
  }
  void progress(String verb,String file,long bytes,long total){
-  ui(()->{state.setText(verb+" · "+file+"\n"+MainActivity.bytes(bytes)+" / "+MainActivity.bytes(total));bar.setProgress(total==0?1000:(int)(bytes*1000/total));});
+  ui(()->{presentation.setStatus(verb+" · "+file+"\n"+MainActivity.bytes(bytes)+" / "+MainActivity.bytes(total));presentation.setProgress(total==0?1f:(float)bytes/total);});
  }
  void receive(String host,LanWire req,OutputStream out)throws Exception{
   Batch b=receiving.get();String key=req.params.getOrDefault("fileId","");

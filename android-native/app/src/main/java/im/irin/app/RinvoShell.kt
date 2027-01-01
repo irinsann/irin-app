@@ -37,6 +37,7 @@ internal fun destination(key: String) = sections.firstOrNull { key in it.routes 
 private const val MAX_HISTORY = 24
 
 class RinvoShell(private val a: MainActivity) {
+    var progress by mutableStateOf("")
     private var screen by mutableStateOf("home")
     private var caption by mutableStateOf("")
     private var detail by mutableStateOf(false)
@@ -145,6 +146,9 @@ class RinvoShell(private val a: MainActivity) {
                                             !detail && screen == "pics" -> key(revision) { Hosting(a) }
                                             !detail && screen == "diary" -> key(revision) { Journal(a) }
                                             !detail && screen == "pomodoro" -> key(revision) { Focus(a) }
+                                            !detail && screen == "share" -> key(revision) { Imports(a) }
+                                            !detail && screen == "localsend" -> key(revision) { Transfers(a) }
+                                            !detail && screen == "belongings" -> key(revision) { Assets(a) }
                                             else -> key(current) { AndroidView(factory = { current }, modifier = Modifier.fillMaxSize()) }
                                         }
                                     }

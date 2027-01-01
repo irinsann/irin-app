@@ -76,65 +76,28 @@ final class ImportQueue {
  static boolean media(Inbox.Item i){return ImportMedia.eligible(i.size,i.media);}
  void show(){
   a.current="share";a.page("文件导入");a.swipe.setEnabled(false);lanFiles=Collections.emptyList();
-  LinearLayout head=a.row();a.body.addView(head);a.weight(head,a.text("导入文件",24,a.ink,true));
-  if(!a.staging&&!a.uploading)head.addView(a.button("添加文件",false,()->a.pick("*/*",true,u->stage(u,null,true))));
-  a.gap(a.body,Design.GAP);
-  a.status=a.text(a.staging?"正在读取文件…":a.uploading?"正在上传…":"",15,a.accent,true);
-  a.body.addView(a.status);a.gap(a.body,Design.GAP);
-  if(a.staging||a.uploading)return;
-  List<Inbox.Item> items=a.inbox.items();
-  if(items.isEmpty()){a.empty(a.body,"从文件管理器打开，或从其他应用分享至 Rinvo");return;}
-  if(!classified){
+  a.shell.setProgress(a.staging?"正在读取文件…":a.uploading?"正在上传…":"");
+  if(!a.staging&&!a.uploading&&!classified&&!a.inbox.items().isEmpty()){
    classified=true;
    a.run(()->{a.inbox.classifyLegacy();return true;},ok->{if(a.current.equals("share")&&!a.staging&&!a.uploading)show();});
   }
-  LinearLayout destinations=a.col();a.body.addView(destinations);
-  if(!a.api.loggedIn())a.action(a.body,"登录后继续",true,a::loginPage);
-  LinearLayout tools=a.row();a.body.addView(tools);
-  TextView select=a.button("全选",false,()->{}),remove=a.button("移除所选",false,()->{});
-  a.weight(tools,select);a.hgap(tools,Design.CONTROL_GAP);a.weight(tools,remove);a.gap(a.body,Design.GAP);
-  List<CheckBox> checks=new ArrayList<>();
-  Runnable refresh=()->{
-   List<Inbox.Item> chosen=new ArrayList<>(),pics=new ArrayList<>();long bytes=0;
-   for(Inbox.Item i:items)if(!excluded.contains(i.file)){chosen.add(i);bytes+=i.size;if(media(i))pics.add(i);}
-   a.status.setText("已选 "+chosen.size()+" / "+items.size()+" 个  ·  "+MainActivity.bytes(bytes));
-   select.setText(chosen.size()==items.size()?"取消全选":"全选");
-   remove.setEnabled(!chosen.isEmpty());remove.setAlpha(chosen.isEmpty()?.45f:1f);
-   remove.setOnClickListener(v->a.confirm("移除所选的 "+chosen.size()+" 个本机副本？原文件不受影响。",()->{
-    for(Inbox.Item i:chosen){a.inbox.remove(i);excluded.remove(i.file);}show();
-   }));
-   destinations.removeAllViews();
-   if(!a.api.loggedIn()||chosen.isEmpty())return;
-   LinearLayout box=a.card(destinations);
-   a.line(box,"选择去向",16,true);
-   a.action(box,"云盘 · "+chosen.size()+" 个文件",true,()->a.chooseFolder(null,"云盘根目录",(parent,name)->
-    a.confirm("上传所选 "+chosen.size()+" 个文件到 "+name+"？",()->upload(chosen,parent,false))));
-   a.action(box,"LocalSend · 发送给附近设备",false,()->{
-    long total=0;for(Inbox.Item i:chosen)total+=i.size;
-    if(total>LanWire.MAX){a.toast("一次最多发送 32 GiB，请分批选择");return;}
-    lanFiles=new ArrayList<>(chosen);a.navigate("localsend");
-   });
-   if(!pics.isEmpty())a.action(box,"托管 · "+pics.size()+" 个图片或视频",false,()->
-    a.confirm("将 "+pics.size()+" 个媒体上传到托管？同名照片和 MOV / MP4 将关联为 Live 图，视频含声音。获得链接的人可查看。其他文件留在导入队列。",()->upload(pics,null,true)));
-   int skipped=chosen.size()-pics.size();
-   if(skipped>0)a.line(box,skipped+" 个文件不适用于托管。仅支持可识别的图片和视频，单个不超过 50 MiB。",13,false);
-  };
-  for(Inbox.Item i:items){
-   LinearLayout card=a.card(a.body),row=a.row(),copy=a.col();card.addView(row);
-   CheckBox check=new CheckBox(a);checks.add(check);check.setChecked(!excluded.contains(i.file));
-   check.setContentDescription(i.name);check.setButtonTintList(android.content.res.ColorStateList.valueOf(a.accent));
-   row.addView(check);a.hgap(row,Design.CONTROL_GAP);a.weight(row,copy);
-   a.line(copy,i.name,16,true);
-   String kind=media(i)?(i.media.startsWith("image/")?"图片":"视频")+" · 可上传托管":i.size>ImportMedia.LIMIT?"超出托管限制":i.mime;
-   a.line(copy,MainActivity.bytes(i.size)+" · "+kind,13,false);
-   check.setOnCheckedChangeListener((btn,on)->{if(on)excluded.remove(i.file);else excluded.add(i.file);refresh.run();});
-   card.setOnClickListener(v->check.toggle());
-  }
-  select.setOnClickListener(v->{
-   boolean all=true;for(CheckBox c:checks)all&=c.isChecked();
-   excluded.clear();if(all)for(Inbox.Item i:items)excluded.add(i.file);show();
+ }
+ void appendFiles(){a.pick("*/*",true,u->stage(u,null,true));}
+ void removeCopies(List<Inbox.Item> chosen){
+  a.confirm("移除所选的 "+chosen.size()+" 个本机副本？原文件不受影响。",()->{
+   for(Inbox.Item i:chosen){a.inbox.remove(i);excluded.remove(i.file);}show();
   });
-  refresh.run();
+ }
+ void sendDrive(List<Inbox.Item> chosen){
+  a.chooseFolder(null,"云盘根目录",(parent,name)->a.confirm("上传所选 "+chosen.size()+" 个文件到 "+name+"？",()->upload(chosen,parent,false)));
+ }
+ void sendLan(List<Inbox.Item> chosen){
+  long total=0;for(Inbox.Item i:chosen)total+=i.size;
+  if(total>LanWire.MAX){a.toast("一次最多发送 32 GiB，请分批选择");return;}
+  lanFiles=new ArrayList<>(chosen);a.navigate("localsend");
+ }
+ void sendMedia(List<Inbox.Item> pics){
+  a.confirm("将 "+pics.size()+" 个媒体上传到托管？同名照片和 MOV / MP4 将关联为 Live 图，视频含声音。获得链接的人可查看。其他文件留在导入队列。",()->upload(pics,null,true));
  }
  void upload(List<Inbox.Item> batch,String parent,boolean pics){
   if(a.uploading||a.staging||!a.api.loggedIn())return;
