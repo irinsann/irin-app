@@ -113,6 +113,7 @@ final class VoiceInput {
     if(!res.isSuccessful()||text.isEmpty())throw new Exception(data.optString("error","没有听清，请重录"));
     update(()->result(text));
    }
+  }catch(SecurityException denied){update(()->error("麦克风权限已关闭，请允许录音后重试"));
   }catch(Exception e){update(()->error(MainActivity.message(e)));}
  }
  static byte[] wav(short[] samples,int n){

@@ -47,7 +47,7 @@ final class BrowserPane extends FrameLayout {
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
     String url=req.getUrl().toString();
     try{
-     if(url.equals("https://notes.invalid/song.ttf"))return new WebResourceResponse("font/ttf",null,a.getResources().openRawResource(R.font.irin_song));
+     if(url.equals("https://notes.invalid/song.ttf"))return new WebResourceResponse("font/ttf",null,a.getResources().openRawResource(R.raw.editor_font));
      if("assets.irin.im".equals(req.getUrl().getHost())){
       m.URIcheck(url);String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(MimeTypeMap.getFileExtensionFromUrl(url).toLowerCase(Locale.ROOT));
       if(mime!=null&&mime.startsWith("image/")&&!mime.contains("svg"))return new WebResourceResponse(mime,null,m.original(url));

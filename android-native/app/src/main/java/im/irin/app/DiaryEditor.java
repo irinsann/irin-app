@@ -108,6 +108,7 @@ final class DiaryEditor {
      public void onError(String reason){a.handler.post(()->apply(signal,location,before,coords));}
     });
    });
+  }catch(SecurityException denied){signal.cancel();feedback("定位权限已关闭，请手动填写地点");
   }catch(RuntimeException e){signal.cancel();feedback("定位不可用，请手动填写地点");}
  }
  void apply(CancellationSignal signal,Location location,String before,String name){
