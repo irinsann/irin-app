@@ -309,7 +309,7 @@ public final class MainActivity extends Activity {
  }
  void styleSheet(Dialog dialog){
   Window w=dialog.getWindow();w.setWindowAnimations(android.animation.ValueAnimator.areAnimatorsEnabled()?R.style.IrinSheetMotion:0);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(new Scenery(this,paper,Design.RADIUS));
-  w.setLayout(Math.min(dp(560),getResources().getDisplayMetrics().widthPixels-dp(16)),-2);
+  w.setLayout(Math.min(dp(560),getResources().getDisplayMetrics().widthPixels-2*dp(Design.EDGE)),-2);
   WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(8);lp.dimAmount=.32f;w.setAttributes(lp);
  }
  void sheet(String title,String[] names,java.util.function.IntConsumer onPick){
@@ -364,13 +364,8 @@ public final class MainActivity extends Activity {
     getResources().getConfiguration().fontScale*Design.size(14,prefs().getInt("scale",0))/15f);
  }
  void settingsPair(View first,View second){
-  if(paired()){
-   LinearLayout r=row();body.addView(r,-1,-2);
-   r.addView(first,new LinearLayout.LayoutParams(0,-1,1));hgap(r,Design.CONTROL_GAP);
-   r.addView(second,new LinearLayout.LayoutParams(0,-1,1));
-  }else{
-   body.addView(first,-1,-2);gap(body,Design.GAP);body.addView(second,-1,-2);
-  }
+  LinearLayout r=row();r.setGravity(Gravity.TOP);body.addView(r,-1,-2);
+  weight(r,first);hgap(r,Design.CONTROL_GAP);weight(r,second);
   gap(body,Design.GAP);
  }
  void settings(){
@@ -400,14 +395,13 @@ public final class MainActivity extends Activity {
    run(()->{modules.originals.resize(cap);return true;},ok->{prefs().edit().putLong("limit",cap).apply();navigate("settings");});
   })));
   hgap(controls,Design.CONTROL_GAP);weight(controls,button("清理缓存",false,()->confirm("清理图片和页面缓存？登录、服务器设置与下载文件将保留。",()->run(()->{modules.originals.clear();return true;},ok->{BrowserPane.clearResources(this);api.invalidate();diaryState=null;modules.thumbs.evictAll();navigate("settings");}))));
-  action(body,"检查更新 · "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,true,updates::check);
-  LinearLayout permissions=row();body.addView(permissions,-1,-2);gap(body,Design.CONTROL_GAP);
-  weight(permissions,button("通知权限",false,()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()))));
-  if(!getSystemService(AlarmManager.class).canScheduleExactAlarms()){
-   hgap(permissions,Design.CONTROL_GAP);weight(permissions,button("允许准时提醒",false,()->startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())))));
-  }
-  line(body,api.ORIGIN,14,false);
-  action(body,"退出登录",false,()->confirm("退出当前账号？",()->{api.logout();loginPage();}));
+  boolean exact=getSystemService(AlarmManager.class).canScheduleExactAlarms();
+  settingsPair(button("通知权限",false,()->startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()))),
+    button(exact?"准时提醒 · 已开":"允许准时提醒",false,()->startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())))));
+  settingsPair(button("检查更新",true,updates::check),
+    button("退出登录",false,()->confirm("退出当前账号？",()->{api.logout();loginPage();})));
+  line(body,"Irin "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,13,false);
+  line(body,api.ORIGIN,13,false);
  }
  private java.util.concurrent.atomic.AtomicBoolean loginCancel;
  private Dialog loginDialog;
@@ -576,7 +570,7 @@ public final class MainActivity extends Activity {
  static String bytes(long n){if(n<1024)return n+" B";if(n<1024*1024)return String.format(Locale.US,"%.1f KB",n/1024.0);if(n<1024L*1024*1024)return String.format(Locale.US,"%.1f MB",n/(1024.0*1024));return String.format(Locale.US,"%.2f GB",n/(1024.0*1024*1024));}
  static String date(long n){return n<=0?"":new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date(n));}
  class Form{
-  final LinearLayout content=col();int heightLimit;
+  final LinearLayout content=col();int heightLimit=dp(getResources().getConfiguration().screenHeightDp*.55f);
   final ScrollView scroll=new ScrollView(MainActivity.this){
    @Override protected void onMeasure(int width,int height){
     if(heightLimit>0){
@@ -587,11 +581,15 @@ public final class MainActivity extends Activity {
     super.onMeasure(width,height);
    }
   };
-  Form(){scroll.setVerticalScrollBarEnabled(false);scroll.setBackground(new Scenery(MainActivity.this,paper,0));content.setPadding(dp(Design.EDGE),dp(8),dp(Design.EDGE),dp(8));scroll.addView(content);}
+  TextView title(String label){
+   TextView t=text(label,18,ink,true);
+   t.setPadding(dp(Design.EDGE),dp(Design.EDGE),dp(Design.EDGE),0);return t;
+  }
+  Form(){scroll.setVerticalScrollBarEnabled(false);scroll.setBackground(new Scenery(MainActivity.this,paper,0));content.setPadding(dp(Design.EDGE),dp(Design.CONTROL_GAP),dp(Design.EDGE),dp(Design.CONTROL_GAP));scroll.addView(content);}
   EditText field(String label,String value,boolean multi){return field(content,label,value,multi);}
-  EditText field(LinearLayout parent,String label,String value,boolean multi){line(parent,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(Design.size(16,prefs().getInt("scale",0)));e.setMinHeight(dp(Design.TOUCH));e.setLineSpacing(dp(3),1.12f);e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(12),dp(12),dp(12),dp(12));e.setBackground(bg(surface,Design.RADIUS,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,Design.RADIUS,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){e.setMinLines(4);e.setGravity(Gravity.TOP);}else e.setSingleLine(true);e.setTypeface(song);parent.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(parent,Design.GAP);return e;}
+  EditText field(LinearLayout parent,String label,String value,boolean multi){line(parent,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(Design.size(16,prefs().getInt("scale",0)));e.setMinHeight(dp(Design.TOUCH));e.setLineSpacing(dp(2),1.06f);e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(Design.INSET),dp(Design.CONTROL_GAP),dp(Design.INSET),dp(Design.CONTROL_GAP));e.setBackground(bg(surface,Design.RADIUS,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,Design.RADIUS,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){e.setMinLines(3);e.setGravity(Gravity.TOP);}else e.setSingleLine(true);e.setTypeface(song);parent.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(parent,Design.GAP);return e;}
   Spinner select(String label,String[] choices,int index){line(content,label,13,true);Spinner s=choiceMenu(choices);s.setSelection(Math.max(0,Math.min(index,choices.length-1)));content.addView(s);gap(content,Design.GAP);return s;}
   CheckBox check(String label,boolean v){CheckBox c=new CheckBox(MainActivity.this);c.setText(label);c.setTypeface(song);c.setTextColor(ink);c.setChecked(v);content.addView(c);gap(content,Design.CONTROL_GAP);return c;}
-  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setTitle(title).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.getWindow().setWindowAnimations(R.style.IrinSheetMotion);d.getWindow().setGravity(Gravity.BOTTOM);d.setOnShowListener(x->{styleSheet(d);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();on.accept(b);d.dismiss();}catch(Exception e){toast(message(e));}});});d.show();}
+  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setCustomTitle(title(title)).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.getWindow().setWindowAnimations(R.style.IrinSheetMotion);d.getWindow().setGravity(Gravity.BOTTOM);d.setOnShowListener(x->{styleSheet(d);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();on.accept(b);d.dismiss();}catch(Exception e){toast(message(e));}});});d.show();}
  }
 }

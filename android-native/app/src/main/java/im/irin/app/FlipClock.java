@@ -56,7 +56,7 @@ final class FlipClock extends View {
   MainActivity.Form f=a.new Form();
   Spinner style=f.select("配色",new String[]{"夜幕","暖纸","松绿","琥珀"},theme);
   CheckBox sec=f.check("显示秒钟",seconds),hours=f.check("24 小时制",hour24),day=f.check("显示日期",date),motion=f.check("翻页动画",animate),awake=f.check("保持屏幕常亮",keep);
-  AlertDialog d=new AlertDialog.Builder(a).setTitle("翻页时钟").setView(f.scroll).setNegativeButton("退出时钟",(x,i)->dialog.dismiss()).setPositiveButton("应用",(x,i)->{
+  AlertDialog d=new AlertDialog.Builder(a).setCustomTitle(f.title("翻页时钟")).setView(f.scroll).setNegativeButton("退出时钟",(x,i)->dialog.dismiss()).setPositiveButton("应用",(x,i)->{
    a.prefs().edit().putInt("flipTheme",style.getSelectedItemPosition()).putBoolean("flipSeconds",sec.isChecked()).putBoolean("flip24",hours.isChecked()).putBoolean("flipDate",day.isChecked()).putBoolean("flipAnimate",motion.isChecked()).putBoolean("flipKeep",awake.isChecked()).apply();load();
   }).show();a.styleSheet(d);d.setOnDismissListener(x->{if(dialog.isShowing())immersive();});
  }

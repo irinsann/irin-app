@@ -68,7 +68,7 @@ final class Intelligence {
   form.content.removeView(field);
   field.setHint(chat?"输入问题或粘贴文本…":dictionary?"输入单词或短语…":"输入要翻译的文本…");
   field.setContentDescription(chat?"对话消息":"翻译或查词原文");
-  field.setMinLines(dictionary?2:chat?3:4);field.setMaxLines(8);
+  field.setMinLines(dictionary?2:3);field.setMaxLines(8);
   page.addView(field,-1,-2);a.gap(page,Design.CONTROL_GAP);
 
   LinearLayout bar=a.row();page.addView(bar);
@@ -219,7 +219,7 @@ final class Intelligence {
   if(stars.length()==0){a.toast("暂无收藏");return;}
   MainActivity.Form f=a.new Form();
   for(int i=stars.length()-1;i>=0;i--)render(f.content,stars.optJSONObject(i),true);
-  AlertDialog d=new AlertDialog.Builder(a).setTitle("本机收藏").setView(f.scroll).setPositiveButton("关闭",null).show();a.styleSheet(d);
+  AlertDialog d=new AlertDialog.Builder(a).setCustomTitle(f.title("本机收藏")).setView(f.scroll).setPositiveButton("关闭",null).show();a.styleSheet(d);
  }
  void usage(JSONObject turn){
   JSONObject u=turn.optJSONObject("usage");if(u==null){a.alert("本次用量","模型未返回用量，无法估算费用");return;}

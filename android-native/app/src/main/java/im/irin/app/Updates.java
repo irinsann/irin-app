@@ -28,6 +28,16 @@ final class Updates {
   for(int i=0;i<3;i++){int diff=Integer.compare(Integer.parseInt(next[i]),Integer.parseInt(old[i]));if(diff!=0)return diff>0;}
   return false;
  }
+ private void notes(String title,String summary,String source,Runnable download){
+  MainActivity.Form form=a.new Form();
+  a.line(form.content,summary,13,false);
+  if(!source.isBlank())new ReplyMarkdown(a).show(form.content,source);
+  AlertDialog.Builder builder=new AlertDialog.Builder(a).setCustomTitle(form.title(title)).setView(form.scroll);
+  if(download==null)builder.setPositiveButton("关闭",null);
+  else builder.setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->download.run());
+  AlertDialog dialog=builder.create();
+  a.styleSheet(dialog);dialog.show();a.styleSheet(dialog);
+ }
  void check(){
   if(busy)return;busy=true;a.toast("正在检查更新…");
   a.run(()->{
@@ -40,7 +50,10 @@ final class Updates {
    busy=false;String tag=release.getString("tag_name");
    if(!tag.matches("v[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}"))throw new IOException("无法识别版本号");
    String version=tag.substring(1);
-   if(!newer(version,BuildConfig.VERSION_NAME)){a.alert("已是最新版本","Irin "+BuildConfig.VERSION_NAME);return;}
+   String body=release.optString("body","");
+   if(!newer(version,BuildConfig.VERSION_NAME)){
+    notes("已是最新版本","Irin "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,version.equals(BuildConfig.VERSION_NAME)?body:"",null);return;
+   }
    JSONArray assets=release.getJSONArray("assets");
    String abi=NativeRuntime.architecture();
    String name="Irin-"+version+"-"+BuildConfig.ENGINE+"-"+abi+".apk";
@@ -52,7 +65,8 @@ final class Updates {
     String url="https://github.com/"+REPO+"/releases/download/"+tag+"/"+name;
     String digest=asset.optString("digest","");
     if(!digest.matches("sha256:[a-fA-F0-9]{64}"))throw new IOException("更新包缺少 SHA-256 校验值");
-    new AlertDialog.Builder(a).setTitle("更新至 Irin "+version).setMessage(abi+"  ·  "+MainActivity.bytes(size)+"\n\n"+release.optString("body","")).setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->DriveDownloads.upgrade(a,url,size,version,name,digest.substring(7))).show();return;
+    notes("更新至 Irin "+version,abi+" · "+MainActivity.bytes(size),body,
+      ()->DriveDownloads.upgrade(a,url,size,version,name,digest.substring(7)));return;
    }
    throw new IOException("未找到适配此设备的安装包");
   },()->busy=false);

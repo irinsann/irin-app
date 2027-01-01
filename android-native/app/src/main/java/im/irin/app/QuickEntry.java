@@ -42,7 +42,7 @@ final class QuickEntry {
   });
   attachment=a.col();form.content.addView(attachment);
   hint=a.text("",14,a.muted,false);form.content.addView(hint);
-  dialog=new AlertDialog.Builder(a).setTitle(inventoryOnly?"归物 · 智能记录":"智能记录").setView(form.scroll)
+  dialog=new AlertDialog.Builder(a).setCustomTitle(form.title(inventoryOnly?"归物 · 智能记录":"智能记录")).setView(form.scroll)
    .setNegativeButton("关闭",null).setPositiveButton("生成草稿",null).create();
   input.addTextChangedListener(new android.text.TextWatcher(){
    public void afterTextChanged(android.text.Editable e){items=null;index=0;preview();}

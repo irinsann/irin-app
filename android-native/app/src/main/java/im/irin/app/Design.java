@@ -1,7 +1,7 @@
 package im.irin.app;
 final class Design {
  // All dimensions are dp. Keep circular controls and progress tracks independent.
- static final int EDGE=16, INSET=12, RADIUS=12, GAP=8, CONTROL_GAP=8, TIGHT=4, TOUCH=48;
+ static final int EDGE=12, INSET=9, RADIUS=12, GAP=6, CONTROL_GAP=6, TIGHT=3, TOUCH=48;
  static boolean paired(int widthDp,float scale){
   return widthDp-2*EDGE-CONTROL_GAP>=Math.round(264*Math.max(1f,scale));
  }

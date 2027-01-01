@@ -41,7 +41,7 @@ final class VoiceInput {
   end=Math.max(start,Math.max(left,right));
   dialog=new Dialog(a);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
   ScrollView scroll=new ScrollView(a);panel=a.col();scroll.addView(panel);
-  int pad=a.dp(18);panel.setPadding(pad,pad,pad,pad);
+  int pad=a.dp(Design.EDGE);panel.setPadding(pad,pad,pad,pad);
   status=a.text("",17,a.ink,true);
   dialog.setContentView(scroll);
   dialog.setOnDismissListener(d->cancel());
@@ -129,7 +129,7 @@ final class VoiceInput {
  void result(String text){
   recording=false;panel.removeAllViews();a.heading(panel,"识别结果");
   EditText out=new EditText(a);out.setTextColor(a.ink);out.setTypeface(a.song);
-  out.setBackground(a.bg(a.surface,Design.RADIUS,true));out.setPadding(a.dp(14),a.dp(14),a.dp(14),a.dp(14));out.setLineSpacing(a.dp(4),1.12f);out.setMinLines(3);out.setMaxLines(7);out.setText(text);out.setSelection(text.length());
+  out.setBackground(a.bg(a.surface,Design.RADIUS,true));out.setPadding(a.dp(Design.INSET),a.dp(6),a.dp(Design.INSET),a.dp(6));out.setLineSpacing(a.dp(4),1.12f);out.setMinLines(3);out.setMaxLines(7);out.setText(text);out.setSelection(text.length());
   panel.addView(out,-1,-2);a.gap(panel,Design.GAP);
   if(target!=null)a.action(panel,"插入文字",true,()->{
    if(!target.isAttachedToWindow()||!before.equals(target.getText().toString())){

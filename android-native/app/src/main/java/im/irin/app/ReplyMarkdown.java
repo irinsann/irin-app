@@ -23,9 +23,9 @@ final class ReplyMarkdown {
   TextView t=a.text("",size,a.ink,bold);
   t.setTextIsSelectable(true);
   t.setLinkTextColor(a.accent);
-  t.setLineSpacing(a.dp(3),1.1f);
+  t.setLineSpacing(a.dp(2),1.06f);
   t.setText(text);
-  t.setPadding(0,a.dp(4),0,a.dp(4));
+  t.setPadding(0,a.dp(Design.TIGHT),0,a.dp(Design.TIGHT));
   return t;
  }
  private void block(LinearLayout parent,Node n,int depth){

@@ -42,7 +42,7 @@ final class NoteEditor {
   LinearLayout meta=a.row();page.addView(meta);tags=field("标签，用逗号分隔",m.join(array(j,"tags")).replace(" · ",","),14,false);a.weight(meta,tags);
   pin=new CheckBox(a);pin.setText("置顶");pin.setTypeface(a.song);pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);meta.addView(pin);
   content=field("开始写 Markdown…",str(j,"content"),17,true);content.setGravity(Gravity.TOP|Gravity.START);content.setBackground(a.bg(a.surface,Design.RADIUS,false));
-  content.setLineSpacing(a.dp(5),1.2f);content.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+  content.setLineSpacing(a.dp(3),1.12f);content.setPadding(a.dp(Design.EDGE),a.dp(Design.INSET),a.dp(Design.EDGE),a.dp(Design.INSET));page.addView(content,new LinearLayout.LayoutParams(-1,0,1));
   preview=new BrowserPane(a,false);page.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
   album=a.button("查看图片",false,()->{
    ArrayList<String> pictures=notePictures();
