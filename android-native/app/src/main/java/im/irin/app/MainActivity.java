@@ -143,6 +143,7 @@ public final class MainActivity extends Activity {
   return switchButton;
  }
  FrameLayout switchButton;
+ TextView diaryShortcut;
  ScrollView pages;
  void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackground(new Scenery(this,paper,0));root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
@@ -165,6 +166,17 @@ public final class MainActivity extends Activity {
   switchButton.setOnClickListener(v->switcher());
   FrameLayout.LayoutParams anchor=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.BOTTOM|Gravity.LEFT);
   anchor.setMargins(dp(6),0,0,dp(14));viewport.addView(switchButton,anchor);
+  diaryShortcut=text("+",28,dark?paper:Color.WHITE,true);
+  diaryShortcut.setTypeface(Typeface.DEFAULT);diaryShortcut.setGravity(Gravity.CENTER);
+  diaryShortcut.setContentDescription("写日迹");diaryShortcut.setTooltipText("写日迹");
+  tap(diaryShortcut,accent,24,false);diaryShortcut.setElevation(dp(4));diaryShortcut.setFocusable(true);
+  diaryShortcut.setVisibility(View.GONE);
+  diaryShortcut.setOnClickListener(v->{
+   if(!api.loggedIn()){loginPage();return;}
+   if(editor==null&&"home".equals(current)){pulse();modules.diaryEdit(null);}
+  });
+  FrameLayout.LayoutParams plus=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.BOTTOM|Gravity.LEFT);
+  plus.setMargins(dp(10),0,0,dp(82));viewport.addView(diaryShortcut,plus);
   setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(Design.EDGE)+i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),dp(Design.EDGE)+i.getSystemWindowInsetRight(),Math.max(0,i.getSystemWindowInsetBottom()));return i;});getWindow().setStatusBarColor(paper);getWindow().setNavigationBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));}
  LocalSend lan;
  void closeLan(){if(lan!=null){lan.close();lan=null;}}
@@ -211,6 +223,7 @@ public final class MainActivity extends Activity {
   pages.setOnScrollChangeListener((View.OnScrollChangeListener)null);
   boolean settings="settings".equals(current);
 
+  diaryShortcut.setVisibility(home&&api.loggedIn()?View.VISIBLE:View.GONE);
   switchButton.setVisibility(api.loggedIn()?View.VISIBLE:View.GONE);
   if(api.loggedIn()){
    if(detail||"share".equals(current))toolbar.addView(tool(11,"返回",this::onBackPressed));
@@ -218,7 +231,7 @@ public final class MainActivity extends Activity {
   }
   boolean hasTop=toolbar.getChildCount()>0;
   toolbar.setVisibility(hasTop?View.VISIBLE:View.GONE);
-  pages.setPadding(0,hasTop?dp(70):0,0,api.loggedIn()?dp(70):0);
+  pages.setPadding(0,hasTop?dp(70):0,0,api.loggedIn()?dp(home?130:70):0);
   swipe.setEnabled(api.loggedIn()&&!home&&!detail&&!settings);
   if(same&&!wasDetail&&detail)listY=oldY;
   if(same&&wasDetail&&!detail&&!"diary".equals(current))restorePosition(listY);
@@ -237,12 +250,12 @@ public final class MainActivity extends Activity {
   int width=Math.min(440,getResources().getConfiguration().screenWidthDp-2*Design.CONTROL_GAP);
   float scale=getResources().getConfiguration().fontScale*Design.size(13,prefs().getInt("scale",0))/13f;
   int columns=Design.menuColumns(width-2*Design.EDGE,scale);
-  String[] keys={"home","diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend","clock","language","chat","import","settings"};
+  String[] keys={"home","diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend","clock","language","lookup","chat","import","settings"};
   for(int i=0;i<keys.length;i+=columns){
    LinearLayout r=row();grid.addView(r);
    for(int k=i;k<Math.min(keys.length,i+columns);k++){
     String key=keys[k],title=switch(key){
-     case "home"->"主页";case "settings"->"设置";case "clock"->"翻页时钟";case "language"->"翻译与查词";case "chat"->"AI 对话";case "import"->"导入文件";default->TITLES[k-1];};
+     case "home"->"主页";case "settings"->"设置";case "clock"->"翻页时钟";case "language"->"翻译";case "lookup"->"查词";case "chat"->"AI 对话";case "import"->"导入文件";default->TITLES[k-1];};
     LinearLayout tile=col();boolean selected=key.equals(activeKey);
     tile.setSelected(selected);tile.setClickable(true);tile.setMinimumHeight(dp(76));tile.setPadding(dp(4),dp(8),dp(4),dp(8));tile.setGravity(Gravity.CENTER);tile.setContentDescription(title);tile.setTooltipText(title);
     tap(tile,selected?accent:surface,Design.RADIUS,!selected);
@@ -252,6 +265,8 @@ public final class MainActivity extends Activity {
     if(key.equals("belongings"))ic.setImageResource(R.drawable.ir_belongings);
     if(key.equals("clock"))ic.setImageResource(R.drawable.ir_clock);
     if(key.equals("language"))ic.setImageResource(R.drawable.ir_language);
+    if(key.equals("lookup"))ic.setImageResource(R.drawable.ir_lookup);
+    if(key.equals("import"))ic.setImageResource(R.drawable.ir_13);
     if(key.equals("chat"))ic.setImageResource(R.drawable.ir_chat);
     tile.addView(ic);gap(tile,Design.TIGHT);
     TextView caption=text(title,13,fg,true);caption.setGravity(Gravity.CENTER);
@@ -262,7 +277,7 @@ public final class MainActivity extends Activity {
       source.dismiss();
      }
      if(key.equals("clock")){pulse();new FlipClock(this);return;}
-     if(key.equals("language")||key.equals("chat")){pulse();new Intelligence(this,key.equals("chat"));return;}
+     if(key.equals("language")||key.equals("lookup")||key.equals("chat")){pulse();new Intelligence(this,key);return;}
      if(key.equals("import")){sharePage();return;}
      if(detail&&key.equals(current))onBackPressed();else if(!key.equals(current))navigate(key);});
     if(k>i)hgap(r,Design.CONTROL_GAP);weight(r,tile);

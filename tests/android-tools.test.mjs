@@ -74,3 +74,17 @@ test('new models calculate cached input separately',async()=>{
   assert.ok(Math.abs(data.usage.usd-usd)<1e-12);
  }
 });
+test('language directions, custom language names and legacy detection',async()=>{
+ const api=async(task,source,target)=>{
+  const body={task,source,target,model:'@cf/zai-org/glm-4.7-flash',messages:[{role:'user',content:'hello'}]};
+  return toolsAPI(new Request(base+'assistant',{method:'POST',body:JSON.stringify(body)}),
+   {AI:{run:async(_,params)=>({response:params.messages[0].content})}});
+ };
+ for(const [task,source,target] of [['translate','简体中文','英语'],['lookup','pt-BR','ქართული'],['translate','自动检测','毛利语']]){
+  const {data}=await (await api(task,source,target)).json();
+  assert.ok(data.text.includes(target));if(source!=='自动检测')assert.ok(data.text.includes(source));
+  if(task==='lookup')assert.match(data.text,/词典/);
+ }
+ assert.match((await (await api('translate',undefined,'中英互译')).json()).data.text,/中文译成英文/);
+ for(const invalid of ['','bad\nname','自动检测','1','x'.repeat(65),{}])assert.equal((await api('lookup','英语',invalid)).status,400);
+});

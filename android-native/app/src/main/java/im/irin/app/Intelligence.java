@@ -10,23 +10,32 @@ import static im.irin.app.Api.*;
 final class Intelligence {
  final MainActivity a;
  final Dialog dialog;
- final boolean chat;
+ final boolean chat,dictionary;
+ final String pageKey;
  final JSONObject session;
  final LinearLayout log;
  final ScrollView scroll;
  final EditText field;
- final Spinner selector,target;
- final TextView send,lookup;
+ final Spinner selector;
+ final TextView send,from,to,swap;
 
  final ArrayList<JSONObject> turns=new ArrayList<>();
- final String[] languages={"中英互译","简体中文","英语","日语","韩语","法语","德语","西班牙语"};
+ String source,language;
+ String actionLabel(){return chat?"发送":dictionary?"查词":"翻译";}
+ void direction(String src,String dst){
+  source=src;language=dst;
+  from.setText(src+" ▾");to.setText(dst+" ▾");
+  from.setContentDescription("源语言 "+src);to.setContentDescription("目标语言 "+dst);
+  swap.setEnabled(!busy&&!src.equals(LanguagePicker.AUTO));
+  a.prefs().edit().putString(pageKey+"From",src).putString(pageKey+"To",dst).apply();
+ }
  JSONArray models=new JSONArray(),stars=new JSONArray();
  String store;
  int generation;
  boolean busy;
 
- Intelligence(MainActivity host,boolean conversation){
-  a=host;chat=conversation;session=a.api.token;
+ Intelligence(MainActivity host,String keyName){
+  a=host;pageKey=keyName;chat="chat".equals(pageKey);dictionary="lookup".equals(pageKey);session=a.api.token;
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
   Window w=dialog.getWindow();w.setDecorFitsSystemWindows(false);
   w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -37,38 +46,43 @@ final class Intelligence {
   LinearLayout page=a.col();scroll.addView(page);
   log=a.col();
   LinearLayout head=a.row();page.addView(head);
-  a.weight(head,a.text(chat?"AI 对话":"翻译与查词",21,a.ink,true));
+  a.weight(head,a.text(chat?"AI 对话":dictionary?"查词":"翻译",21,a.ink,true));
   head.addView(a.button(chat?"新对话":"收藏夹",false,()->{
    if(chat)resetChat();else favorites();
   }));
   a.gap(page,Design.GAP);
+  from=a.button("",false,()->LanguagePicker.open(a,true,name->direction(name,language)));
+  to=a.button("",false,()->LanguagePicker.open(a,false,name->direction(source,name)));
+  swap=a.button("⇄",false,()->direction(language,source));swap.setTypeface(android.graphics.Typeface.DEFAULT);
+  swap.setContentDescription("交换源语言和目标语言");
+  if(!chat){
+   LinearLayout pair=a.row();page.addView(pair);a.weight(pair,from);a.hgap(pair,Design.CONTROL_GAP);
+   pair.addView(swap,a.dp(Design.TOUCH),-2);a.hgap(pair,Design.CONTROL_GAP);a.weight(pair,to);
+   direction(a.prefs().getString(pageKey+"From","简体中文"),a.prefs().getString(pageKey+"To","英语"));
+   a.gap(page,Design.CONTROL_GAP);
+  }else{
+   a.line(page,"最近 12 轮对话加密保存在本机，可继续追问。",13,false);
+  }
   MainActivity.Form form=a.new Form();
   field=form.field("","",true);
   form.content.removeView(field);
-  field.setHint(chat?"输入问题或粘贴文本…":"输入单词、短语或段落…");
+  field.setHint(chat?"输入问题或粘贴文本…":dictionary?"输入单词或短语…":"输入要翻译的文本…");
   field.setContentDescription(chat?"对话消息":"翻译或查词原文");
-  field.setMinLines(chat?3:4);field.setMaxLines(8);
+  field.setMinLines(dictionary?2:chat?3:4);field.setMaxLines(8);
   page.addView(field,-1,-2);a.gap(page,Design.CONTROL_GAP);
 
   LinearLayout bar=a.row();page.addView(bar);
   selector=a.choiceMenu(new String[]{"加载模型…"});selector.setEnabled(false);
   selector.setContentDescription("选择模型");
-  target=a.choiceMenu(languages);target.setContentDescription("翻译方向");
-  if(!chat){
-   target.setSelection(UiState.index(a.prefs().getInt("translateTarget",0),languages.length));
-   a.weight(bar,target);a.hgap(bar,Design.CONTROL_GAP);
-  }
   a.weight(bar,selector);
   a.gap(page,Design.CONTROL_GAP);
   LinearLayout buttons=a.row();page.addView(buttons);
   a.weight(buttons,a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,Design.CONTROL_GAP);
-  lookup=a.button("查词",false,()->submit("lookup"));lookup.setEnabled(false);
-  if(!chat){a.weight(buttons,lookup);a.hgap(buttons,Design.CONTROL_GAP);}
-  send=a.button(chat?"发送":"翻译",true,()->submit(chat?"chat":"translate"));a.weight(buttons,send);send.setEnabled(false);
+  send=a.button(actionLabel(),true,()->submit(chat?"chat":dictionary?"lookup":"translate"));a.weight(buttons,send);send.setEnabled(false);
   a.gap(page,Design.GAP);page.addView(log);
   LinearLayout dock=a.row();dock.setPadding(a.dp(6),a.dp(8),a.dp(6),a.dp(6));root.addView(dock);
   FrameLayout logo=a.brandButton();
-  logo.setOnClickListener(v->a.switcher(chat?"chat":"language",dialog));
+  logo.setOnClickListener(v->a.switcher(pageKey,dialog));
   dock.addView(logo,a.dp(56),a.dp(56));a.weight(dock,new Space(a));
   TextView resume=a.button(chat?"继续提问":"编辑原文",false,()->{
    field.requestFocus();field.setSelection(field.length());
@@ -86,16 +100,35 @@ final class Intelligence {
   w.getInsetsController().setSystemBarsAppearance(a.dark?0:light,light);
   a.run(()->{
    try(InventoryStore scope=new InventoryStore(a,a.api)){
-    return "phrases:"+scope.owner;
+    String key=(chat?"chat:":"phrases:")+scope.owner;
+    return new Object[]{key,a.api.vault.get(key)};
    }
-  },key->{if(active()){store=key;JSONObject saved=a.api.vault.get(key);if(saved!=null)stars=array(saved,"items");}});
-  load();
+  },data->{
+   if(!active())return;
+   store=(String)data[0];JSONObject saved=(JSONObject)data[1];
+   if(saved!=null){
+    JSONArray items=array(saved,"items");
+    if(chat){
+     for(int i=Math.max(0,items.length()-ChatHistory.LIMIT);i<items.length();i++){
+      JSONObject t=items.optJSONObject(i);
+      if(t==null||str(t,"text").isEmpty()||str(t,"input").isEmpty())continue;
+      turns.add(t);LinearLayout row=a.col();log.addView(row,0);render(row,t,false);
+     }
+    }else stars=items;
+   }
+   load();
+  },()->{if(active())load();});
+ }
+ void persist(){
+  if(store==null){a.toast("本轮对话仅保留在当前窗口");return;}
+  try{a.api.vault.put(store,obj("items",new JSONArray(turns)));}
+  catch(Exception e){a.toast("对话未能保存到本机");}
  }
  void resetChat(){
   if(turns.isEmpty()&&!busy&&field.length()==0)return;
   a.confirm("清空当前对话和输入，重新开始？",()->{
-   generation++;turns.clear();field.setText("");scroll.scrollTo(0,0);
-   if(models.length()>0){log.removeAllViews();ready();}
+   generation++;turns.clear();if(store!=null)a.api.vault.delete(store);field.setText("");scroll.scrollTo(0,0);
+   log.removeAllViews();if(models.length()>0)ready();else retry();
   });
  }
  boolean active(){return dialog.isShowing()&&!a.isDestroyed()&&session==a.api.token;}
@@ -113,31 +146,33 @@ final class Intelligence {
  }
  void retry(){
   selector.setAdapter(a.choiceOptions(new String[]{"暂无可用模型"}));
-  a.action(log,"重新加载模型",false,()->{log.removeAllViews();load();});
+  TextView retry=a.button("重新加载模型",false,()->{});retry.setOnClickListener(v->{log.removeView(v);load();});log.addView(retry,0);
  }
- void ready(){busy=false;lookup.setText("查词");selector.setEnabled(true);target.setEnabled(true);send.setText(chat?"发送":"翻译");send.setEnabled(models.length()>0);lookup.setEnabled(models.length()>0);}
+ void controls(boolean enabled){
+  selector.setEnabled(enabled);from.setEnabled(enabled);to.setEnabled(enabled);
+  swap.setEnabled(enabled&&!LanguagePicker.AUTO.equals(source));send.setEnabled(enabled);
+ }
+ void ready(){busy=false;send.setText(actionLabel());controls(models.length()>0);}
  void submit(String task){
   String input=a.modules.value(field);
   if(busy||!active()||models.length()==0)return;
   if(input.isEmpty()||input.length()>8000){a.toast("请输入 1–8000 字");return;}
-  String model=str(models.optJSONObject(UiState.index(selector.getSelectedItemPosition(),models.length())),"id"),lang=languages[UiState.index(target.getSelectedItemPosition(),languages.length)];
-  a.prefs().edit().putString("model"+chat,model).putInt("translateTarget",chat?a.prefs().getInt("translateTarget",0):target.getSelectedItemPosition()).apply();
-  JSONArray messages=new JSONArray();int start=turns.size(),length=input.length();
-  if(chat)while(start>0&&turns.size()-start<12){
-   JSONObject t=turns.get(start-1);length+=str(t,"input").length()+str(t,"text").length();if(length>42000)break;start--;
-  }
-  for(int i=start;i<turns.size();i++){
-   JSONObject t=turns.get(i);messages.put(obj("role","user","content",str(t,"input")));messages.put(obj("role","assistant","content",str(t,"text")));
-  }
-  messages.put(obj("role","user","content",input));
+  String model=str(models.optJSONObject(UiState.index(selector.getSelectedItemPosition(),models.length())),"id");
+  String lang=chat?"":language,src=chat?"":source;
+  a.prefs().edit().putString("model"+chat,model).apply();
+  JSONArray messages=ChatHistory.messages(chat?turns:Collections.emptyList(),input);
   field.clearFocus();dialog.getWindow().getInsetsController().hide(WindowInsets.Type.ime());
   int id=++generation;busy=true;
-  if(task.equals("lookup"))lookup.setText("查询中…");else send.setText(chat?"回复中…":"翻译中…");send.setEnabled(false);lookup.setEnabled(false);selector.setEnabled(false);target.setEnabled(false);
-  a.run(()->a.api.post("/assistant",obj("task",task,"model",model,"messages",messages,"target",lang)),r->{
+  send.setText(dictionary?"查询中…":chat?"回复中…":"翻译中…");controls(false);
+  a.run(()->a.api.post("/assistant",obj("task",task,"model",model,"messages",messages,"source",src,"target",lang)),r->{
    if(!active()||id!=generation)return;
-   ready();r.put("input",input);r.put("target",lang);r.put("task",task);turns.add(r);
+   ready();r.put("input",input);r.put("target",lang);r.put("source",src);r.put("task",task);turns.add(r);
    if(chat&&input.equals(a.modules.value(field)))field.setText("");
    if(!chat)log.removeAllViews();
+   else{
+    if(turns.size()>ChatHistory.LIMIT){turns.remove(0);log.removeViewAt(log.getChildCount()-1);}
+    persist();
+   }
    // Keep the latest answer next to the composer without reversing API history.
    LinearLayout latest=a.col();log.addView(latest,0);render(latest,r,false);
    scroll.post(()->{
@@ -156,7 +191,7 @@ final class Intelligence {
    c.addView(prompt,bubble);a.gap(c,Design.GAP);
   }
   String kind="lookup".equals(str(turn,"task"))?"查词":"翻译";
-  c.addView(a.text(str(turn,"model")+(chat?"":" · "+kind+" · "+str(turn,"target")),13,a.accent,true));
+  c.addView(a.text(str(turn,"model")+(chat?"":" · "+kind+" · "+(str(turn,"source").isEmpty()?"":str(turn,"source")+" → ")+str(turn,"target")),13,a.accent,true));
   a.gap(c,Design.TIGHT);new ReplyMarkdown(a).show(c,answer);
   if(turn.optBoolean("truncated"))a.line(c,"已达到单次输出上限",13,false);
   a.gap(c,Design.GAP);LinearLayout buttons=a.row();c.addView(buttons);
@@ -170,7 +205,7 @@ final class Intelligence {
     JSONArray updated=new JSONArray();
     for(int i=0;i<stars.length();i++){
      JSONObject other=stars.optJSONObject(i);
-     if(q.equals(str(other,"input"))&&str(turn,"target").equals(str(other,"target"))&&str(turn,"task").equals(str(other,"task")))continue;
+     if(q.equals(str(other,"input"))&&str(turn,"source").equals(str(other,"source"))&&str(turn,"target").equals(str(other,"target"))&&str(turn,"task").equals(str(other,"task")))continue;
      updated.put(other);
     }
     if(!saved)updated.put(turn);
@@ -190,6 +225,6 @@ final class Intelligence {
   JSONObject u=turn.optJSONObject("usage");if(u==null){a.alert("本次用量","模型未返回用量，无法估算费用");return;}
   long tokens=0;double cost=0;int missing=0;
   for(JSONObject t:turns){JSONObject v=t.optJSONObject("usage");if(v==null){missing++;continue;}tokens+=v.optLong("total");cost+=v.optDouble("usd");}
-  a.alert("Token · "+str(turn,"model"),String.format(Locale.US,"输入 %,d（缓存 %,d）\n输出 %,d\n本次 %,d · $%.8f\n\n当前窗口累计 %,d · $%.8f\n按模型公开单价估算，未抵扣免费额度。",u.optLong("input"),u.optLong("cached"),u.optLong("output"),u.optLong("total"),u.optDouble("usd"),tokens,cost)+(missing>0?"\n有 "+missing+" 次未返回用量。":""));
+  a.alert("Token · "+str(turn,"model"),String.format(Locale.US,"输入 %,d（缓存 %,d）\n输出 %,d\n本次 %,d · $%.8f\n\n保留记录累计 %,d · $%.8f\n按模型公开单价估算，未抵扣免费额度。",u.optLong("input"),u.optLong("cached"),u.optLong("output"),u.optLong("total"),u.optDouble("usd"),tokens,cost)+(missing>0?"\n有 "+missing+" 次未返回用量。":""));
  }
 }
