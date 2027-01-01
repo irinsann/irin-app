@@ -11,12 +11,12 @@ final class Motion {
  static void press(View view){
   if(view.getStateListAnimator()!=null || !ValueAnimator.areAnimatorsEnabled())return;
   android.animation.StateListAnimator states=new android.animation.StateListAnimator();
-  states.addState(new int[]{android.R.attr.state_enabled,android.R.attr.state_pressed},scale(.968f,75));
-  states.addState(new int[0],scale(1f,145));
+  states.addState(new int[]{android.R.attr.state_enabled,android.R.attr.state_pressed},scale(view,.968f,75));
+  states.addState(new int[0],scale(view,1f,145));
   view.setStateListAnimator(states);
  }
- private static android.animation.ObjectAnimator scale(float to,int duration){
-  android.animation.ObjectAnimator anim=android.animation.ObjectAnimator.ofPropertyValuesHolder(null,
+ private static android.animation.ObjectAnimator scale(View view,float to,int duration){
+  android.animation.ObjectAnimator anim=android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,to),
    android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,to));
   anim.setDuration(duration);anim.setInterpolator(EASE);return anim;
