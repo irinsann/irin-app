@@ -21,7 +21,7 @@ final class DiaryEditor {
  final CheckBox pin;
  final LinearLayout attachments;
  final TextView status;
- final AlertDialog dialog;
+ final EditorialDialog dialog;
  final ArrayList<Uri> local=new ArrayList<>();
  final ArrayList<JSONObject> kept=new ArrayList<>();
  final HashMap<Uri,String> uploaded=new HashMap<>();
@@ -48,10 +48,19 @@ final class DiaryEditor {
   status=a.text("",13,a.accent,false);status.setVisibility(View.GONE);form.content.addView(status);
   attachments=a.col();form.content.addView(attachments);
   JSONArray media=array(j,"media");for(int i=0;i<media.length();i++)if(media.optJSONObject(i)!=null)kept.add(media.optJSONObject(i));
-  dialog=new AlertDialog.Builder(a).setCustomTitle(form.title(old==null?"写日记":"编辑日记")).setView(form.scroll).setPositiveButton("保存",null).setNegativeButton("取消",null).create();
+  dialog=new EditorialDialog(a);
+  form.heightLimit=0;
+  dialog.editor(old==null?"写日迹":"编辑日迹",form.scroll,"保存",this::save);
+  dialog.setOnExit(()->{
+   if(saving)return;
+   if(!body.getText().toString().equals(str(j,"content"))||!local.isEmpty()||kept.size()!=media.length()
+       ||!place.getText().toString().equals(str(j,"location"))||pin.isChecked()!=(j.optInt("pinned")==1||j.optBoolean("pinned"))
+       ||!day.getText().toString().equals(old==null?DiaryTime.today():str(j,"entry_date")))
+    a.confirm("放弃未保存的日迹修改？",dialog::dismiss);
+   else dialog.dismiss();
+  });
   dialog.setOnDismissListener(d->{for(Uri u:local)StillProvider.discard(a,u);if(cancel!=null)cancel.cancel();if(a.editor==this)a.editor=null;});
-  dialog.getWindow().setWindowAnimations(0);dialog.getWindow().setGravity(Gravity.BOTTOM);dialog.show();a.styleSheet(dialog);dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-  dialog.getButton(-1).setOnClickListener(v->save());render();
+  dialog.show();render();
  }
  void feedback(String msg){status.setVisibility(View.VISIBLE);status.setText(msg);}
  void pick(){if(saving)return;a.pick("irin/media",true,uris->{if(!dialog.isShowing())return;for(Uri u:uris)if("content".equals(u.getScheme())&&!local.contains(u))local.add(u);render();});}
@@ -116,7 +125,7 @@ final class DiaryEditor {
   if(saving||!m.value(place).equals(before)){status.setVisibility(View.GONE);return;}
   fix=location;located=name.trim();place.setText(located);feedback("保存时包含坐标，修改地点可移除坐标");
  }
- void lock(boolean value){saving=value;dialog.setCancelable(!value);dialog.getButton(-1).setEnabled(!value);dialog.getButton(-2).setEnabled(!value);for(View v:new View[]{day,body,place,pin})v.setEnabled(!value);}
+ void lock(boolean value){saving=value;dialog.setCancelable(!value);dialog.setEnabled(!value);for(View v:new View[]{day,body,place,pin})v.setEnabled(!value);}
  void save(){
   if(saving)return;
   String date=m.value(day),text=body.getText().toString(),loc=m.value(place);

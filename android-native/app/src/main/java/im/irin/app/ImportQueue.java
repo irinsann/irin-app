@@ -71,7 +71,7 @@ final class ImportQueue {
  void sent(Inbox.Item item,LocalSend page){
   List<Inbox.Item> rest=new ArrayList<>(lanFiles);
   rest.remove(item);lanFiles=rest;
-  page.selection.setText(rest.isEmpty()?"发送完成 · 可继续选择文件":"待发送 "+rest.size()+" 个文件");
+  page.presentation.setSelection(rest.isEmpty()?"发送完成 · 可继续选择文件":"待发送 "+rest.size()+" 个文件");
  }
  static boolean media(Inbox.Item i){return ImportMedia.eligible(i.size,i.media);}
  void show(){

@@ -14,7 +14,7 @@ final class FlipClock extends View {
  final Camera camera=new Camera();
  final Matrix transform=new Matrix();
  final RectF rect=new RectF();
- final int[][] colors={{0xff090a0b,0xff212326,0xfff1eee8},{0xffe6dfce,0xfffaf4e5,0xff2b302a},{0xff10211e,0xff203a34,0xffbee5c2},{0xff160f0c,0xff30211c,0xffffb06b}};
+ final int[][] colors;
  int theme;
  boolean seconds,date,hour24,keep,animate;
  String before="",value="",caption="",ampm="";
@@ -36,11 +36,13 @@ final class FlipClock extends View {
   }
  };
  FlipClock(MainActivity activity){
-  super(activity);a=activity;dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
+  super(activity);a=activity;
+  colors=new int[][]{{a.paper,a.paper,a.ink},{a.ink,a.ink,a.paper},{a.paper,a.paper,a.accent},{a.accent,a.accent,a.onAccent}};
+  dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
   dialog.setContentView(this);
   Window w=dialog.getWindow();w.setDecorFitsSystemWindows(false);
   w.getAttributes().layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-  setOnClickListener(v->settings());p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(Typeface.SANS_SERIF,700,false));
+  setOnClickListener(v->settings());p.setTextAlign(Paint.Align.CENTER);p.setTypeface(a.getResources().getFont(R.font.jetbrains_mono));
   load();dialog.show();immersive();a.toast("轻触时钟可自定义，返回退出");
  }
  void immersive(){
@@ -54,7 +56,7 @@ final class FlipClock extends View {
  }
  void settings(){
   MainActivity.Form f=a.new Form();
-  Spinner style=f.select("配色",new String[]{"夜幕","暖纸","松绿","琥珀"},theme);
+  Spinner style=f.select("配色",new String[]{"纸面","反白","强调数字","强调底色"},theme);
   CheckBox sec=f.check("显示秒钟",seconds),hours=f.check("24 小时制",hour24),day=f.check("显示日期",date),motion=f.check("翻页动画",animate),awake=f.check("保持屏幕常亮",keep);
   AlertDialog d=new AlertDialog.Builder(a).setCustomTitle(f.title("翻页时钟")).setView(f.scroll).setNegativeButton("退出时钟",(x,i)->dialog.dismiss()).setPositiveButton("应用",(x,i)->{
    a.prefs().edit().putInt("flipTheme",style.getSelectedItemPosition()).putBoolean("flipSeconds",sec.isChecked()).putBoolean("flip24",hours.isChecked()).putBoolean("flipDate",day.isChecked()).putBoolean("flipAnimate",motion.isChecked()).putBoolean("flipKeep",awake.isChecked()).apply();load();
@@ -69,9 +71,9 @@ final class FlipClock extends View {
    camera.save();camera.setLocation(0,0,-Math.max(8,h/34));camera.rotateX(angle);camera.getMatrix(transform);camera.restore();c.concat(transform);
   }
   c.clipRect(-w/2,top?-h/2:0,w/2,top?0:h/2);rect.set(-w/2,-h/2,w/2,h/2);
-  p.setColor(colors[theme][1]);c.drawRoundRect(rect,w*.11f,w*.11f,p);
+  p.setColor(colors[theme][1]);c.drawRect(rect,p);
   p.setColor(colors[theme][2]);p.setTextSize(h*.86f);c.drawText(s,0,h*.31f,p);
-  p.setColor(Color.argb((top?15:0)+(int)(Math.abs(angle)*1.45f),0,0,0));c.drawRoundRect(rect,w*.11f,w*.11f,p);
+  p.setColor(Color.argb((top?15:0)+(int)(Math.abs(angle)*1.45f),0,0,0));c.drawRect(rect,p);
   c.restore();
  }
  void digit(Canvas c,int i,float w,float h,float t){

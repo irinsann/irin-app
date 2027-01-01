@@ -149,6 +149,7 @@ class RinvoShell(private val a: MainActivity) {
                                             !detail && screen == "share" -> key(revision) { Imports(a) }
                                             !detail && screen == "localsend" -> key(revision) { Transfers(a) }
                                             !detail && screen == "belongings" -> key(revision) { Assets(a) }
+                                            !detail && screen in setOf("language","chat","lookup") -> key(revision) { Assistant(a,screen) }
                                             else -> key(current) { AndroidView(factory = { current }, modifier = Modifier.fillMaxSize()) }
                                         }
                                     }
@@ -212,7 +213,6 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
             Entry(name,selected = current == id) {
                 when (id) {
                     "clock" -> FlipClock(a)
-                    "language","chat","lookup" -> Intelligence(a,id)
                     else -> a.navigate(id)
                 }
             }

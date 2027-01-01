@@ -243,9 +243,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(8);lp.dimAmount=.32f;w.setAttributes(lp);
  }
  void sheet(String title,String[] names,java.util.function.IntConsumer onPick){
-  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);ScrollView sc=new ScrollView(this);sc.setVerticalScrollBarEnabled(false);LinearLayout l=col();sc.addView(l);l.setPadding(dp(Design.EDGE),dp(Design.EDGE),dp(Design.EDGE),dp(Design.EDGE));heading(l,title);
-  for(int i=0;i<names.length;i++){int n=i;TextView v=button(names[i],false,()->{dialog.dismiss();onPick.accept(n);});v.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);tap(v,surface,Design.RADIUS,false);v.setTextSize(Design.size(16,prefs().getInt("scale",0)));v.setMinHeight(dp(Design.TOUCH));if(names[i].contains("删除")||names[i].contains("退出"))v.setTextColor(dark?0xffffa899:0xffa63426);l.addView(v,-1,-2);gap(l,Design.TIGHT);}
-  dialog.setContentView(sc);dialog.setCanceledOnTouchOutside(true);dialog.show();styleSheet(dialog);
+  new EditorialDialog(this).choices(title,names,onPick);
  }
  LinearLayout banner(String title,String sub){
   LinearLayout group=col();line(group,title,13,false);heading(group,sub);return group;
@@ -263,7 +261,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   boolean switched=!current.equals(key);
   current=key;
   int index=Arrays.asList(KEYS).indexOf(key);
-  page(index<0?("settings".equals(key)?"设置":key):TITLES[index],false);
+  page(index<0?switch(key){case "settings"->"设置";case "language"->"翻译";case "lookup"->"查词";case "chat"->"AI 对话";default->key;}:TITLES[index],false);
   if(!key.equals("localsend")&&!key.equals("belongings")){swipe.setEnabled(false);return;}
   if(switched&&!"diary".equals(key))restorePosition(shell.position(key));
   if(!"localsend".equals(key))imports.lanFiles=Collections.emptyList();
@@ -337,10 +335,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
    else editor.feedback("未授权定位，可手动填写地点");
   }
  }
- Dialog assistantWindow;
+
  void closePrivateWindows(){
   picker=null;saver=null;
-  if(assistantWindow!=null){assistantWindow.dismiss();assistantWindow=null;}
+
   if(shelf!=null)shelf.dialog.dismiss();
  }
  void loginPage(){closePrivateWindows();imports.lanFiles=Collections.emptyList();releaseInventory();if(voice!=null)voice.cancel();DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();current="home";page("Rinvo",false);}
@@ -514,6 +512,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }else e.setSingleLine(true);e.setTypeface(song);parent.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(parent,Design.GAP);return e;}
   Spinner select(String label,String[] choices,int index){line(content,label,13,true);Spinner s=choiceMenu(choices);s.setSelection(Math.max(0,Math.min(index,choices.length-1)));content.addView(s);gap(content,Design.GAP);return s;}
   CheckBox check(String label,boolean v){CheckBox c=new CheckBox(MainActivity.this);c.setText(label);c.setTypeface(song);c.setTextColor(ink);c.setChecked(v);content.addView(c);gap(content,Design.CONTROL_GAP);return c;}
-  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setCustomTitle(title(title)).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.getWindow().setWindowAnimations(0);d.getWindow().setGravity(Gravity.BOTTOM);d.setOnShowListener(x->{styleSheet(d);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();on.accept(b);d.dismiss();}catch(Exception e){toast(message(e));}});});d.show();}
+  void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){
+   EditorialDialog dialog=new EditorialDialog(MainActivity.this);
+   heightLimit=0;
+   dialog.editor(title,scroll,positive,()->{
+    try{JSONObject body=payload.run();on.accept(body);dialog.dismiss();}
+    catch(Exception e){dialog.setError(message(e));}
+   });
+   dialog.show();
+  }
  }
 }
