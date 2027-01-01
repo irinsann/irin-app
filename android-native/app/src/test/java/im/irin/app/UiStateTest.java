@@ -2,13 +2,6 @@ package im.irin.app;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class UiStateTest {
- @Test public void dockDoesNotCoverReadingOrKeyboard(){
-  assertFalse(UiState.showDock(40,20,true,false));
-  assertTrue(UiState.showDock(20,40,true,false));
-  assertTrue(UiState.showDock(100,80,false,false));
-  assertTrue(UiState.showDock(0,0,true,false));
-  assertFalse(UiState.showDock(0,0,false,true));
- }
  @Test public void revealOnlyAsMuchOfReplyAsNeeded(){
   assertEquals(0,UiState.replyOffset(200,100,600,80));
   assertEquals(80,UiState.replyOffset(400,200,600,80));

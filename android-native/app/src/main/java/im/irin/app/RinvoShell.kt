@@ -1,0 +1,219 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+package im.irin.app
+
+import android.view.View
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.viewinterop.AndroidView
+import im.irin.app.ui.theme.*
+
+internal data class Section(val title: String, val routes: Map<String,String>)
+
+internal val sections = listOf(
+    Section("今日", mapOf("home" to "今日")),
+    Section("记录", linkedMapOf("diary" to "日迹", "ledger" to "记账本", "notes" to "记事本")),
+    Section("空间", linkedMapOf("drive" to "云盘", "pics" to "托管", "belongings" to "归物", "localsend" to "局域网互传", "share" to "文件导入")),
+    Section("工具", linkedMapOf("pomodoro" to "番茄钟", "countdown" to "倒数日", "subscriptions" to "订阅管理", "clock" to "翻页时钟")),
+    Section("智能", linkedMapOf("chat" to "AI 对话", "language" to "翻译", "lookup" to "查词")),
+)
+
+internal fun destination(key: String) = sections.firstOrNull { key in it.routes || key == it.title }
+
+class RinvoShell(private val a: MainActivity) {
+    private var screen by mutableStateOf("home")
+    private var caption by mutableStateOf("")
+    private var detail by mutableStateOf(false)
+    private var signed by mutableStateOf(false)
+    private var revision by mutableIntStateOf(0)
+    private var panel by mutableStateOf<View?>(null)
+    private val saved = mutableMapOf<String, Int>()
+    fun palette() {
+        val fixed = if (a.dark) darkPaper else lightPaper
+        val colors = if (!a.prefs().getBoolean("dynamicInk",true)) fixed else
+            fixed.withInk(if (a.dark) dynamicDarkColorScheme(a) else dynamicLightColorScheme(a))
+        a.paper = colors.surface.toArgb()
+        a.surface = colors.surfaceContainerLowest.toArgb()
+        a.ink = colors.onSurface.toArgb()
+        a.muted = colors.onSurfaceVariant.toArgb()
+        a.accent = colors.primary.toArgb()
+        a.soft = colors.primaryContainer.toArgb()
+        a.border = colors.outlineVariant.toArgb()
+        a.onAccent = colors.onPrimary.toArgb()
+    }
+    fun display(title: String) {
+        screen = a.current
+        caption = title
+        signed = a.api.loggedIn()
+        if (!signed) saved.clear()
+        detail = a.detail
+        panel = a.root
+        revision++
+    }
+    fun rememberPosition() {
+        if (!a.detail && signed) saved[screen] = a.pages.scrollY
+    }
+    fun position(key: String) = saved[key] ?: 0
+    fun back() {
+        when {
+            a.detail -> a.returnToList()
+            screen == "drive" && a.modules.driveBack() -> return
+            !signed && screen == "share" -> a.loginPage()
+            !signed -> a.finish()
+            screen == "settings" -> a.navigate(a.beforeSettings)
+            screen == "home" -> a.moveTaskToBack(true)
+            else -> a.navigate(destination(screen)?.title?.takeUnless { it == screen } ?: "home")
+        }
+    }
+    fun install() {
+        a.enableEdgeToEdge()
+        a.setContent {
+            val current = panel ?: return@setContent
+            RinvoTheme(a.dark, a.prefs().getBoolean("dynamicInk", true)) {
+                Surface(Modifier.fillMaxSize()) {
+                    val section = destination(screen)
+                    val atIndex = screen == section?.title
+                    val login = !signed && screen != "share"
+                    val nav = signed && !detail && screen != "settings"
+                    BackHandler(!login && screen != "home") { back() }
+                    BoxWithConstraints(Modifier.safeDrawingPadding().imePadding()) {
+                        val wide = maxWidth >= TabletWidth
+                        val space = MaterialTheme.spacing
+                        Row(Modifier.fillMaxSize()) {
+                            if (wide && nav) {
+                                Column(Modifier.width(RailWidth).verticalScroll(rememberScrollState())) {
+                                    sections.forEach { Tab(it, section, Modifier.fillMaxWidth()) }
+                                }
+                                VerticalDivider()
+                            }
+                            Column(Modifier.weight(1f)) {
+                                if (!login) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        if (screen != "home") TextButton(onClick = ::back) { Text("返回") }
+                                        Text(if (screen == "home") "Rinvo" else caption,
+                                            Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                                        if (screen == "drive" && !detail)
+                                            TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
+                                        if (nav) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
+                                        if (nav) TextButton(onClick = { a.navigate("settings") }) { Text("设置") }
+                                    }
+                                    HorizontalDivider()
+                                }
+                                Row(Modifier.weight(1f).fillMaxWidth()) {
+                                    val split = wide && section != null && screen != "home" && !atIndex && nav
+                                    if (split) {
+                                        Directory(a,section!!,screen,Modifier.width(IndexWidth))
+                                        VerticalDivider()
+                                    }
+                                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                                        when {
+                                            login -> Login(a)
+                                            atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
+                                            !detail && screen == "settings" -> Preferences(a)
+                                            !detail && screen == "home" -> key(revision) { Today(a) }
+                                            !detail && screen == "countdown" -> key(revision) { Dates(a) }
+                                            !detail && screen == "notes" -> key(revision) { Notes(a) }
+                                            else -> key(current) { AndroidView(factory = { current }, modifier = Modifier.fillMaxSize()) }
+                                        }
+                                    }
+                                }
+                                if (!wide && nav && !WindowInsets.isImeVisible) {
+                                    HorizontalDivider()
+                                    Row(Modifier.fillMaxWidth()) {
+                                        sections.forEach { Tab(it,section,Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable private fun Tab(item: Section, active: Section?, modifier: Modifier) {
+        val selected = item == active
+        val spacing = MaterialTheme.spacing
+        Column(modifier.selectable(selected,role = Role.Tab) {
+            a.navigate(if (item == sections.first()) "home" else item.title)
+        }.heightIn(min = spacing.touch).padding(vertical = spacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(item.title, textAlign = TextAlign.Center,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
+            if (selected) HorizontalDivider(Modifier.width(spacing.md),color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+internal fun Entry(label: String, value: String = "", selected: Boolean = false, onClick: () -> Unit) {
+    TextButton(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(label, style = MaterialTheme.typography.titleMedium,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            if (value.isNotBlank()) Text(value,style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+internal fun Title(text: String) {
+    val space = MaterialTheme.spacing
+    Text(text,Modifier.padding(top = space.md,bottom = space.sm).semantics { heading() },
+        style = MaterialTheme.typography.headlineMedium)
+}
+
+@Composable
+private fun Directory(a: MainActivity, section: Section, current: String, modifier: Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
+        Title(section.title)
+        section.routes.forEach { (id, name) ->
+            Entry(name,selected = current == id) {
+                when (id) {
+                    "clock" -> FlipClock(a)
+                    "language","chat","lookup" -> Intelligence(a,id)
+                    else -> a.navigate(id)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Login(a: MainActivity) {
+    var server by rememberSaveable { mutableStateOf(a.api.ORIGIN) }
+    var error by remember { mutableStateOf("") }
+    val space = MaterialTheme.spacing
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(space.lg),
+        verticalArrangement = Arrangement.spacedBy(space.sm)) {
+        AndroidView(factory = { android.widget.ImageView(it).apply { setImageResource(R.mipmap.ic_launcher) } },
+            modifier = Modifier.size(space.xxl))
+        Text("Rinvo", style = MaterialTheme.typography.displayMedium)
+        Text("连接工作台",style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(server, { server = it; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("服务器地址") },isError = error.isNotEmpty(),
+            supportingText = { Text(error.ifEmpty { "使用 HTTPS 和 Cloudflare Access 登录" }) })
+        Button(onClick = { error = a.connect(server) },modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small) { Text("登录 Rinvo") }
+        if (a.inbox.items().isNotEmpty()) Text("导入文件保留在本机，登录后可继续上传。")
+        TextButton(onClick = { a.updates.check() }) { Text("检查更新 · "+BuildConfig.VERSION_NAME) }
+    }
+}

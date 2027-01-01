@@ -23,3 +23,7 @@ object Spacing {
 internal val LocalSpacing = staticCompositionLocalOf { Spacing }
 val MaterialTheme.spacing: Spacing
     @Composable @ReadOnlyComposable get() = LocalSpacing.current
+
+internal val TabletWidth = 840.dp
+internal val RailWidth = 96.dp
+internal val IndexWidth = 224.dp

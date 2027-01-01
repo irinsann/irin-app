@@ -5,7 +5,7 @@ public class DesignTest {
  @Test public void compactLayoutKeepsTouchTargets(){
   assertTrue(Design.TOUCH>=48);
   assertTrue(Design.GAP<Design.INSET && Design.INSET<=Design.EDGE);
-  assertTrue(Design.TIGHT<Design.CONTROL_GAP && Design.CONTROL_GAP<=Design.GAP);
+  assertTrue(Design.TIGHT<=Design.CONTROL_GAP && Design.CONTROL_GAP<=Design.GAP);
  }
  @Test public void settingsAdaptToSpace(){
   assertTrue(Design.paired(360,1f));

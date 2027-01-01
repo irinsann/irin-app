@@ -1,17 +1,13 @@
 <resources>
-<style name="IrinTheme" parent="@android:style/Theme.Material.NoActionBar">
+<style name="RinvoTheme" parent="@android:style/Theme.Material.NoActionBar">
  <item name="android:scrollbars">none</item>
- <item name="android:fontFamily">@font/irin_song</item>
+ <item name="android:fontFamily">sans</item>
  <item name="android:windowLightStatusBar">false</item>
- <item name="android:statusBarColor">#231A1C</item>
- <item name="android:navigationBarColor">#231A1C</item>
+ <item name="android:statusBarColor">#09090B</item>
+ <item name="android:navigationBarColor">#09090B</item>
  <item name="android:windowLightNavigationBar">false</item>
- <item name="android:colorAccent">#ECC2BF</item>
+ <item name="android:colorAccent">#FCA5A5</item>
  <item name="android:windowActionModeOverlay">false</item>
- <item name="android:windowBackground">#231A1C</item>
-</style>
-<style name="IrinSheetMotion">
- <item name="android:windowEnterAnimation">@anim/irin_up</item>
- <item name="android:windowExitAnimation">@anim/irin_down</item>
+ <item name="android:windowBackground">#09090B</item>
 </style>
 </resources>

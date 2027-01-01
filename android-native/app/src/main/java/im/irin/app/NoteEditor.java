@@ -33,7 +33,7 @@ final class NoteEditor {
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
   dialog.getWindow().setDecorFitsSystemWindows(false);
-  page=a.col();page.setBackground(new Scenery(a,a.paper,0));
+  page=a.col();page.setBackgroundColor(a.paper);
   a.insetEditor(page);
   LinearLayout header=a.row();page.addView(header);a.weight(header,a.button("关闭",false,this::exit));a.hgap(header,Design.CONTROL_GAP);
   mode=a.button("预览",false,()->toggle(!reading));a.weight(header,mode);a.hgap(header,Design.CONTROL_GAP);

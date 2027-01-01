@@ -108,7 +108,6 @@ final class PhotoViewer extends View {
   if(closing||!dialog.isShowing())return;closing=true;
   if(!android.animation.ValueAnimator.areAnimatorsEnabled()){dialog.dismiss();return;}
   scene.animate().alpha(0).setInterpolator(Motion.EXIT).setDuration(Motion.LEAVE).withEndAction(dialog::dismiss).start();
-  animate().scaleX(.96f).scaleY(.96f).translationY(host.dp(8)).setInterpolator(Motion.EXIT).setDuration(Motion.LEAVE).start();
  }
  boolean pinchActive(){return pinch.isInProgress();}
  TextView control(String s,Runnable action){TextView t=host.text(s,15,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setMinWidth(host.dp(76));t.setMinHeight(host.dp(48));t.setOnClickListener(v->action.run());return t;}
@@ -382,7 +381,7 @@ final class PhotoViewer extends View {
   float target=change?Math.signum(offset)*getWidth():exit?getHeight():0;
   settling=true;
   android.animation.ValueAnimator anim=android.animation.ValueAnimator.ofFloat(offset,target);
-  anim.setDuration(190);anim.setInterpolator(Motion.EASE);
+  anim.setDuration(Motion.FADE);anim.setInterpolator(Motion.EASE);
   anim.addUpdateListener(v->{offset=(float)v.getAnimatedValue();invalidate();});
   anim.addListener(new android.animation.AnimatorListenerAdapter(){public void onAnimationEnd(android.animation.Animator an){
    settling=false;if(exit){dialog.dismiss();return;}resetDrag();if(change)show(next);

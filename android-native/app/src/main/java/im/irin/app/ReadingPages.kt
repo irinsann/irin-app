@@ -1,0 +1,212 @@
+package im.irin.app
+
+import android.app.AlarmManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import im.irin.app.ui.theme.spacing
+import org.json.JSONObject
+import java.time.LocalDate
+
+@Composable
+internal fun Preferences(a: MainActivity) {
+    val preferences = a.prefs()
+    val cache = a.modules.originals
+    var used by remember { mutableStateOf("正在计算…") }
+    LaunchedEffect(cache) {
+        a.pageRead({ cache.used() }, { used = MainActivity.cacheSize(it) + " / " + MainActivity.cacheSize(cache.limit) })
+    }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
+        Title("外观与操作")
+        Preference(a,"显示模式","mode",arrayOf("跟随系统","浅色","深色"))
+        val dynamic = preferences.getBoolean("dynamicInk",true)
+        Entry("壁纸强调色",if (dynamic) "已开启" else "已关闭") {
+            preferences.edit().putBoolean("dynamicInk",!dynamic).apply()
+            a.recreate()
+        }
+        Preference(a,"字号","scale",arrayOf("标准","大","特大"))
+        Preference(a,"切页振动","haptic",arrayOf("关闭","轻","中","强"),2)
+        Title("存储")
+        Entry("下载中心") { DriveDownloads.panel(a) }
+        Entry("图片缓存上限",used) { a.cacheLimit() }
+        Entry("清理缓存") { a.clearLocalCache() }
+        Title("通知与提醒")
+        Entry("通知权限") {
+            a.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,a.packageName))
+        }
+        Entry("准时提醒",if (a.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) "已开启" else "前往授权") {
+            a.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:"+a.packageName)))
+        }
+        Title("账户与版本")
+        Entry("检查更新","Rinvo "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE) { a.updates.check() }
+        Entry("退出登录",a.api.ORIGIN) { a.confirm("退出当前账号？") { a.api.logout(); a.loginPage() } }
+    }
+}
+
+@Composable
+private fun Preference(a: MainActivity, title: String, key: String, labels: Array<String>, default: Int = 0) {
+    val prefs = a.prefs()
+    var index by remember { mutableIntStateOf(UiState.index(prefs.getInt(key,default),labels.size)) }
+    Entry(title,labels[index]) {
+        a.sheet(title,labels) { value ->
+            prefs.edit().putInt(key,value).apply()
+            index = value
+            if (key == "haptic") a.pulse() else a.recreate()
+        }
+    }
+}
+
+internal class Reader(private val a: MainActivity) {
+    var rows by mutableStateOf(listOf<JSONObject>())
+    var loading by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    var next by mutableIntStateOf(-1)
+    fun fetch(path: String, key: String, offset: Int = 0) {
+        if (loading) return
+        loading = true
+        failed = false
+        val owner = a.api
+        a.runTask({ owner.get(path) }, { response ->
+            val data = Api.array(response,key)
+            val added = List(data.length()) { data.getJSONObject(it) }
+            rows = if (offset == 0) added else rows + added
+            next = response.optInt("next_offset",-1).takeIf { it > offset } ?: -1
+            loading = false
+        }, { loading = false; failed = true },a.epoch)
+    }
+}
+
+@Composable
+private fun Reader.Feedback(retry: () -> Unit) {
+    when {
+        loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        failed -> Entry("读取失败，点此重试",onClick = retry)
+        rows.isEmpty() -> Text("暂无记录",Modifier.padding(vertical = MaterialTheme.spacing.md))
+    }
+}
+
+@Composable
+internal fun Today(a: MainActivity) {
+    val reader = remember { Reader(a) }
+    fun load() = reader.fetch("/countdown/events","events")
+    LaunchedEffect(reader) { load() }
+    var day by remember { mutableStateOf(a.selectedDay) }
+    fun select(date: LocalDate) { day = date; a.selectedDay = date }
+    val planner = remember { Planner(a) }
+    val events = reader.rows.mapNotNull { item ->
+        val date = runCatching { LocalDate.parse(item.optString("target_date")) }.getOrNull() ?: return@mapNotNull null
+        val recurring = item.optString("repeat") == "yearly"
+        val target = if (recurring) date.withYear(day.year) else date
+        (if (recurring && target < day) target.plusYears(1) else target) to item
+    }.filter { it.first >= day }.sortedBy { it.first }
+    val gap = MaterialTheme.spacing
+    LazyColumn(contentPadding = PaddingValues(horizontal = gap.md,vertical = gap.sm)) {
+        item {
+            Text(DiaryTime.heading(day.toString()),style = MaterialTheme.typography.displayMedium)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { select(day.minusDays(1)) }) { Text("前一天") }
+                TextButton(onClick = {
+                    android.app.DatePickerDialog(a,{ _,year,month,date -> select(LocalDate.of(year,month+1,date)) },
+                        day.year,day.monthValue-1,day.dayOfMonth).show()
+                }) { Text("选择日期") }
+                TextButton(onClick = { select(day.plusDays(1)) }) { Text("后一天") }
+            }
+            if (day.toString()!=DiaryTime.today()) TextButton(onClick = { select(LocalDate.now(DiaryTime.ZONE)) }) { Text("回到今天") }
+            HorizontalDivider()
+            a.modules.restoreTimer()
+            if (a.modules.timer.optString("id").isNotEmpty()) {
+                Entry(if (a.modules.timer.optBoolean("paused")) "计时已暂停" else "正在计时","查看番茄钟") { a.navigate("pomodoro") }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(gap.sm)) {
+                Button(onClick = { if (a.editor == null) a.modules.diaryEdit(null) },
+                    modifier = Modifier.weight(1f),shape = MaterialTheme.shapes.small) { Text("写日迹") }
+                OutlinedButton(onClick = { planner.choose(day) },
+                    modifier = Modifier.weight(1f),shape = MaterialTheme.shapes.small) { Text("添加安排") }
+            }
+            Title("当日安排")
+            reader.Feedback { load() }
+            if (reader.rows.isNotEmpty() && events.none { it.first == day }) Text("当天没有安排")
+        }
+        items(events.filter { it.first == day }) { (_,item) ->
+            Entry(item.optString("title"),item.optString("note")) { planner.edit(item,item,false) }
+        }
+        if (events.any { it.first > day }) item { Title("接下来") }
+        items(events.filter { it.first > day }) { (date,item) ->
+            Entry(item.optString("title"),DiaryTime.heading(date.toString())) { planner.edit(item,item,false) }
+        }
+    }
+}
+
+@Composable
+internal fun Dates(a: MainActivity) {
+    val m = a.modules
+    val reader = remember { Reader(a) }
+    fun load() = reader.fetch("/countdown/events","events")
+    LaunchedEffect(reader) { load() }
+    var mode by remember { mutableIntStateOf(m.mode) }
+    val events = reader.rows.map { it to m.days(it.optString("target_date"),it.optString("repeat")=="yearly") }
+        .filter { mode == 0 || (it.second >= 0) == (mode == 1) }
+        .sortedByDescending { it.first.optInt("pinned") }
+    LazyColumn(contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
+        item {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { a.sheet("显示事件",m.eventModes) { mode = it; m.mode = it } }) { Text(m.eventModes[mode]) }
+                TextButton(onClick = { m.eventEdit(null) }) { Text("添加倒数日") }
+            }
+            reader.Feedback { load() }
+            if (events.isEmpty() && reader.rows.isNotEmpty()) Text("当前筛选没有结果")
+        }
+        items(events) { (event,days) ->
+            val title = (if (event.optInt("pinned")==1) "置顶 · " else "") + event.optString("title")
+            val repeat = if (event.optString("repeat")=="yearly") " · 每年" else ""
+            val label = when { days == 0L -> "今天"; days > 0 -> "还有 $days 天"; else -> "已过 "+(-days)+" 天" }
+            Entry(title,label+" · "+event.optString("target_date")+repeat+" "+event.optString("note")) { m.eventDetail(event) }
+        }
+    }
+}
+
+@Composable
+internal fun Notes(a: MainActivity) {
+    val m = a.modules
+    val reader = remember { Reader(a) }
+    fun load(offset: Int) = reader.fetch("/notes/notes?limit=60&offset="+offset+
+        m.params(m.noteFilter,"tag")+(if (m.notesTrash) "&trashed=1" else "")+
+        (if (m.notesQ.isEmpty()) "" else "&q="+Api.path(m.notesQ)),"notes",offset)
+    LaunchedEffect(reader) { load(0) }
+    LazyColumn(contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
+        item {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { m.noteEdit(null) }) { Text("新建") }
+                TextButton(onClick = { m.search("搜索笔记",m.notesQ) { m.notesQ = it; m.refresh() } }) { Text("搜索") }
+                TextButton(onClick = { a.sheet("笔记",arrayOf("标签筛选",if (m.notesTrash) "返回笔记" else "回收站","导出")) {
+                    when (it) {
+                        0 -> m.fields("笔记",m.noteFilter,arrayOf("标签"))
+                        1 -> { m.notesTrash = !m.notesTrash; m.refresh() }
+                        else -> m.export("notes")
+                    }
+                } }) { Text("更多") }
+            }
+            if (m.notesTrash) Title("回收站")
+            val filters = listOf(m.notesQ,m.noteFilter.first()).filter(String::isNotEmpty)
+            if (filters.isNotEmpty()) Entry(filters.joinToString(),"清除筛选") { m.notesQ = ""; m.noteFilter[0] = ""; m.refresh() }
+        }
+        items(reader.rows) { note ->
+            val title = (if (note.optInt("is_pinned")==1) "置顶 · " else "") + m.first(note,"display_title","title")
+            Entry(title.ifBlank { "未命名" },m.date(note,"updated_at")+" "+m.brief(m.first(note,"excerpt","preview","content"))+" "+m.join(Api.array(note,"tags"))) {
+                a.pageRead({ a.api.get("/notes/notes/"+m.id(note)) }, { m.noteDetail(Api.item(it,"note")) })
+            }
+        }
+        item {
+            reader.Feedback { load(reader.next.coerceAtLeast(0)) }
+            if (!reader.loading && !reader.failed && reader.next>0) Entry("加载更多") { load(reader.next) }
+        }
+    }
+}

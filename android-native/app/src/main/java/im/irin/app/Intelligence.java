@@ -39,7 +39,7 @@ final class Intelligence {
   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
   Window w=dialog.getWindow();w.setDecorFitsSystemWindows(false);
   w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-  LinearLayout root=a.col();root.setBackground(new Scenery(a,a.paper,0));a.insetEditor(root);
+  LinearLayout root=a.col();root.setBackgroundColor(a.paper);a.insetEditor(root);
   root.setFocusableInTouchMode(true);
   scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);
   FrameLayout viewport=new FrameLayout(a);
@@ -83,30 +83,15 @@ final class Intelligence {
   a.weight(buttons,a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,Design.CONTROL_GAP);
   send=a.button(actionLabel(),true,()->submit(chat?"chat":dictionary?"lookup":"translate"));a.weight(buttons,send);send.setEnabled(false);
   a.gap(page,Design.GAP);page.addView(log);
-  LinearLayout dock=a.row();dock.setPadding(a.dp(6),0,a.dp(6),a.dp(8));
-  viewport.addView(dock,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
-  FrameLayout logo=a.brandButton();
-  logo.setOnClickListener(v->a.switcher(pageKey,dialog));
-  dock.addView(logo,a.dp(56),a.dp(56));a.weight(dock,new Space(a));
-  TextView resume=a.button(chat?"继续提问":"编辑原文",false,()->{
-   field.requestFocus();field.setSelection(field.length());
-   scroll.scrollTo(0,field.getTop());
+  LinearLayout footer=a.row();
+  root.addView(footer,-1,-2);
+  footer.addView(a.button("返回",false,dialog::dismiss));
+  a.weight(footer,a.button(chat?"继续提问":"编辑原文",false,()->{
+   field.requestFocus();field.setSelection(field.length());scroll.scrollTo(0,field.getTop());
    field.post(()->w.getInsetsController().show(WindowInsets.Type.ime()));
-  });
-  resume.setVisibility(View.INVISIBLE);dock.addView(resume);
-  dock.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-   int clearance=b-t+a.dp(Design.GAP);
-   if(page.getPaddingBottom()!=clearance)page.setPadding(0,0,0,clearance);
-  });
+  }));
   viewport.setOnApplyWindowInsetsListener((v,insets)->{
-   dock.setVisibility(insets.isVisible(WindowInsets.Type.ime())?View.INVISIBLE:View.VISIBLE);
-   return insets;
-  });
-  scroll.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->{
-   WindowInsets insets=v.getRootWindowInsets();
-   boolean typing=insets!=null&&insets.isVisible(WindowInsets.Type.ime());
-   dock.setVisibility(UiState.showDock(y,oldY,v.canScrollVertically(1),typing)?View.VISIBLE:View.INVISIBLE);
-   resume.setVisibility(y>=field.getBottom()?View.VISIBLE:View.INVISIBLE);
+   footer.setVisibility(insets.isVisible(WindowInsets.Type.ime())?View.GONE:View.VISIBLE);return insets;
   });
   a.assistantWindow=dialog;
   dialog.setOnDismissListener(d->{if(a.assistantWindow==dialog)a.assistantWindow=null;});
