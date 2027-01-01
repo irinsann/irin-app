@@ -1,0 +1,27 @@
+name: Rinvo theme audit
+on:
+  push:
+    branches: [rinvo-6-theme]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-read-only: true
+      - name: Check tokens, compile and lint
+        working-directory: android-native
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "ndk;28.2.13676358"
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"; fi
+          gradle --no-daemon --continue :app:detektDesign :app:lint :app:compileWebviewDebugKotlin -PirinSmokeEmulator=true -PirinOrigin=https://app.example.invalid -PirinAccessIssuer=https://test.cloudflareaccess.com -PirinAccessAudience=$(printf '0%.0s' {1..64})

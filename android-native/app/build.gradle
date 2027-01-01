@@ -1,4 +1,7 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
+}
 def origin = providers.gradleProperty('irinOrigin').orElse('https://app.example.invalid').get()
 def parsed = new URI(origin)
 if (parsed.scheme != 'https' || !parsed.host || parsed.rawUserInfo || parsed.port != -1 || (parsed.path && parsed.path != '/') || parsed.query || parsed.fragment) throw new GradleException('HTTPS origin required')
@@ -48,11 +51,16 @@ android {
             universalApk false
         }
     }
-    buildFeatures { buildConfig true }
+    buildFeatures { buildConfig true; compose true }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+configurations { designAnalyzer }
 dependencies {
+    designAnalyzer 'io.gitlab.arturbosch.detekt:detekt-cli:1.23.8'
+    implementation platform('androidx.compose:compose-bom:2026.02.00')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.12.3'
     geckoviewImplementation "org.mozilla.geckoview:geckoview:$stableGecko"
     for (artifact in ['commonmark','commonmark-ext-gfm-tables','commonmark-ext-gfm-strikethrough','commonmark-ext-task-list-items','commonmark-ext-autolink','commonmark-ext-footnotes']) {
         implementation "org.commonmark:${artifact}:0.24.0"
@@ -86,3 +94,46 @@ def song = tasks.register('prepareSong') {
 }
 android.sourceSets.main.res.srcDir(songDir.get().asFile)
 tasks.named('preBuild').configure { dependsOn(song) }
+
+def editorial = layout.buildDirectory.dir('generated/editorial')
+def fonts = tasks.register('prepareEditorialFonts') {
+    def filesByName = [
+        'res/font/pt_regular.ttf': ['ptserif/PT_Serif-Web-Regular.ttf','5310691a999658437d6db608b9447d606598753e'],
+        'res/font/pt_bold.ttf': ['ptserif/PT_Serif-Web-Bold.ttf','0483e59fa9d9669c5e98a2b2a1b7cd059db98888'],
+        'res/font/jetbrains_mono.ttf': ['jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf','aa310be8b717fe3774f9444dd89d5f4101cc6d10'],
+        'assets/licenses/ptserif.txt': ['ptserif/OFL.txt',null],
+        'assets/licenses/jetbrainsmono.txt': ['jetbrainsmono/OFL.txt',null]
+    ]
+    outputs.dir(editorial)
+    doLast {
+        filesByName.each { path, spec ->
+            def dest = editorial.get().file(path).asFile
+            dest.parentFile.mkdirs()
+            def data = new URL("https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/${spec[0]}").bytes
+            def gitBlob = java.security.MessageDigest.getInstance('SHA-1')
+            gitBlob.update(("blob " + data.length + (char)0).getBytes('UTF-8'))
+            if (spec[1] && gitBlob.digest(data).encodeHex().toString() != spec[1]) throw new GradleException("Unexpected font: $path")
+            dest.bytes = data
+        }
+    }
+}
+android.sourceSets.main.res.srcDir(editorial.get().dir('res'))
+android.sourceSets.main.assets.srcDir(editorial.get().dir('assets'))
+tasks.named('preBuild').configure { dependsOn(fonts) }
+
+tasks.register('detekt', JavaExec) {
+    classpath = configurations.designAnalyzer
+    mainClass = 'io.gitlab.arturbosch.detekt.cli.Main'
+    args '--input',file('src/main/java').absolutePath,'--config',rootProject.file('config/detekt/detekt.yml').absolutePath
+}
+tasks.register('detektDesign') {
+    dependsOn('detekt')
+    doLast {
+        fileTree('src/main/java').matching { include '**/*.kt'; exclude '**/ui/theme/**' }.each { source ->
+            if (source.text =~ /Color\(0x|\d+\.(dp|sp)\b|Brush\.linearGradient|\.blur\(|rememberInfiniteTransition|Lorem ipsum/) {
+                throw new GradleException("Review design tokens in $source")
+            }
+        }
+    }
+}
+tasks.named('check').configure { dependsOn('detektDesign') }

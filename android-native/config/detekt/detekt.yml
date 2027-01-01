@@ -1,0 +1,15 @@
+style:
+  MagicNumber:
+    active: true
+    excludes: ['**/ui/theme/**', '**/test/**', '**/androidTest/**']
+    ignoreNumbers: ['-1','0','1','2']
+  ForbiddenMethodCall:
+    active: true
+    methods:
+      - value: 'androidx.compose.ui.draw.blur'
+        reason: 'Use plain surfaces'
+  ForbiddenComment:
+    active: true
+    comments:
+      - value: '(?i)\b(clean|modern|professional|sleek|premium|beautiful|elegant)\b'
+        reason: 'Name a concrete design token instead'
