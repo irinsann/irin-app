@@ -1,6 +1,6 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 def origin = providers.gradleProperty('irinOrigin').orElse('https://app.example.invalid').get()
 def parsed = new URI(origin)

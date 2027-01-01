@@ -348,7 +348,7 @@ final class Modules {
   return values;
  }
  void bar(LinearLayout parent,long value,long total){
-  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(0);fill.animate().scaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total)))).setInterpolator(Motion.EASE).setDuration(Motion.ARRIVE).start();a.gap(parent,Design.CONTROL_GAP);
+  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total))));a.gap(parent,Design.CONTROL_GAP);
  }
  void ledgerReport(JSONObject data){
   a.page("本月统计");JSONObject assets=item(data,"assets");LinearLayout c=a.banner("净资产",cash(assets,"net_worth_cents"));a.body.addView(c);a.gap(a.body,Design.GAP);
