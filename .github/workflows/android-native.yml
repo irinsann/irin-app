@@ -133,11 +133,11 @@ jobs:
       - name: Prepare unsigned APK and Android signing tools
         run: |
           set -euo pipefail
-          test "$(find android-native/app/build/outputs/apk -path '*/release/*.apk' | wc -l)" -eq 6
+          test "$(find android-native/app/build/outputs/apk -path '*/release/*.apk' | wc -l)" -eq 2
           mkdir -p native-build
           tools="$ANDROID_HOME/build-tools/36.0.0"
           for engine in webview geckoview; do
-          for abi in armeabi-v7a arm64-v8a x86_64; do
+          abi=arm64-v8a
             apk="native-build/$engine-$abi.apk"
             cp "android-native/app/build/outputs/apk/$engine/release/app-$engine-$abi-release-unsigned.apk" "$apk"
             "$tools/aapt2" dump badging "$apk" > "$apk.txt"
@@ -151,7 +151,6 @@ jobs:
               ! grep -q 'libxul.so' lib-list || exit 1
             fi
             "$tools/zipalign" -c -P 16 4 "$apk"
-          done
           done
           (cd native-build && sha256sum *.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
@@ -184,12 +183,11 @@ jobs:
           cd unsigned
           sha256sum -c SHA256SUMS
           for engine in webview geckoview; do
-          for abi in armeabi-v7a arm64-v8a x86_64; do
+          abi=arm64-v8a
             "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$engine-$abi.apk" > info
             grep -F "package: name='im.irin.app'" info | grep -F "versionName='$VERSION'"
           done
-          done
-      - name: Sign and verify all six APKs
+      - name: Sign and verify both arm64 APKs
         env:
           KEYSTORE_B64: ${{ secrets.IRIN_KEYSTORE_B64 }}
           STORE_PASS: ${{ secrets.IRIN_STORE_PASSWORD }}
@@ -203,15 +201,14 @@ jobs:
           mkdir signed
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           for engine in webview geckoview; do
-          for abi in armeabi-v7a arm64-v8a x86_64; do
+          abi=arm64-v8a
             apk="signed/Irin-$VERSION-$engine-$abi.apk"
             "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias irin --ks-pass env:STORE_PASS --v4-signing-enabled false --out "$apk" "unsigned/$engine-$abi.apk"
             "$signer" verify --print-certs "$apk" | grep -Fx 'Signer #1 certificate SHA-256 digest: 1abeee6d798106c7a1b21063c83d97602488910b0f29d5a8e43ac5e5fdb1e9ca'
           done
-          done
           unset STORE_PASS
           cd signed
-          test "$(ls *.apk | wc -l)" -eq 6
+          test "$(ls *.apk | wc -l)" -eq 2
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -239,8 +236,8 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          apks=(Irin-"$VERSION"-{webview,geckoview}-{arm64-v8a,armeabi-v7a,x86_64}.apk)
-          test "$(wc -l < SHA256SUMS.txt)" -eq 6
+          apks=(Irin-"$VERSION"-{webview,geckoview}-arm64-v8a.apk)
+          test "$(wc -l < SHA256SUMS.txt)" -eq 2
           diff -u <(printf '%s\n' "${apks[@]}" | sort) <(awk '{print $2}' SHA256SUMS.txt | sort)
           sha256sum --strict -c SHA256SUMS.txt
           if gh release view "v$VERSION" >/dev/null 2>&1; then

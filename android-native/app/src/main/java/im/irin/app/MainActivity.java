@@ -46,6 +46,7 @@ public final class MainActivity extends Activity {
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(Math.max(1,dp(.65f)),border);return b;}
  void tap(View v,int c,int radius,boolean stroke){
+  if(v instanceof TextView || v instanceof ImageView)Motion.press(v);
   int tint=c==accent?(dark?Color.BLACK:Color.WHITE):accent;
   int ripple=(tint&0xffffff)|(dark?0x55000000:0x40000000);
   v.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),bg(c,radius,stroke),bg(Color.WHITE,radius,false)));
@@ -64,7 +65,7 @@ public final class MainActivity extends Activity {
  }
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setBaselineAligned(false);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(Design.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?680:485,false));t.setLineSpacing(dp(2),1.09f);t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);return t;}
+ TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(Design.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?680:485,false));t.setLineSpacing(dp(1),1.05f);t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);return t;}
  void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  void hgap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(n),1));}
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
@@ -93,7 +94,7 @@ public final class MainActivity extends Activity {
   if(!detailText.trim().isEmpty()){gap(copy,Design.TIGHT);TextView desc=text(detailText,13,muted,false);desc.setMaxLines(3);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);copy.addView(desc);}
   hgap(r,Design.CONTROL_GAP);r.addView(glyph(10,muted,17));c.setOnClickListener(v->click.run());c.setFocusable(true);
  }
- void empty(LinearLayout l,String s){TextView t=text(s,14,muted,false);t.setGravity(Gravity.CENTER);t.setPadding(dp(10),dp(28),dp(10),dp(28));l.addView(t);}
+ void empty(LinearLayout l,String s){TextView t=text(s,14,muted,false);t.setGravity(Gravity.CENTER);t.setPadding(dp(10),dp(18),dp(10),dp(18));l.addView(t);}
  androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipe;
  int requests;
  LinearLayout previous;
@@ -104,7 +105,7 @@ public final class MainActivity extends Activity {
   if("belongings".equals(current)){swipe.setRefreshing(false);if(belongings!=null)belongings.sync(-1,false);return;}
   if(feed!=null){feed.reload();return;}
   api.invalidate();epoch++;restoreY=0;requests=0;pullFailed=false;
-  previous=body;body=col();body.setPadding(0,dp(12),0,previous.getPaddingBottom());
+  previous=body;body=col();body.setPadding(0,dp(Design.GAP),0,previous.getPaddingBottom());
   modules.show(current);
   if(requests==0)finishPull();
  }
@@ -125,7 +126,7 @@ public final class MainActivity extends Activity {
  }
  FrameLayout brandButton(){
   FrameLayout switchButton=new FrameLayout(this);
-  tap(switchButton,getColor(R.color.logo_background),40,false);
+  Motion.press(switchButton);tap(switchButton,getColor(R.color.logo_background),40,false);
   switchButton.setOutlineProvider(new android.view.ViewOutlineProvider(){
    public void getOutline(View view,android.graphics.Outline outline){outline.setOval(0,0,view.getWidth(),view.getHeight());}
   });
@@ -145,7 +146,7 @@ public final class MainActivity extends Activity {
  FrameLayout switchButton;
 
  ScrollView pages;
- void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackground(new Scenery(this,paper,0));root.setPadding(dp(16),0,dp(16),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(12),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
+ void build(){previous=null;requests=0;if(feed!=null)diaryState=feed.snapshot();feed=null;theme();root=col();root.setBackground(new Scenery(this,paper,0));root.setPadding(dp(Design.EDGE),0,dp(Design.EDGE),0);toolbar=row();toolbar.setMinimumHeight(dp(54));ScrollView scroll=new ScrollView(this);pages=scroll;scroll.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN)restoreY=0;return false;});scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);body=col();body.setPadding(0,dp(Design.GAP),0,dp(16));scroll.addView(body);FrameLayout viewport=new FrameLayout(this);
   root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
   swipe=new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
   swipe.setColorSchemeColors(accent);swipe.setProgressBackgroundColorSchemeColor(surface);
@@ -225,14 +226,17 @@ public final class MainActivity extends Activity {
   if(same&&!wasDetail&&detail)listY=oldY;
   if(same&&wasDetail&&!detail&&!"diary".equals(current))restorePosition(listY);
   if(same&&!detail&&!wasDetail&&"belongings".equals(current))restorePosition(oldY);
-  if(displayed!=null&&api.loggedIn()&&(!same||wasDetail!=detail))pulse();
+  if(displayed!=null&&api.loggedIn()&&(!same||wasDetail!=detail)){
+   pulse();
+   Motion.reveal(contentFrame,detail?dp(8):same?-dp(4):dp(5),.78f);
+  }
   displayed=current;
   body.setFocusableInTouchMode(true);body.requestFocus();
  }
  void switcher(){switcher(current,null);}
  void switcher(String activeKey,Dialog source){
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-  LinearLayout grid=col();grid.setPadding(dp(16),dp(12),dp(16),dp(16));
+  LinearLayout grid=col();grid.setPadding(dp(Design.EDGE),dp(8),dp(Design.EDGE),dp(Design.EDGE));
   View handle=new View(this);handle.setBackground(bg(border,4,false));
   LinearLayout.LayoutParams grip=new LinearLayout.LayoutParams(dp(36),dp(4));grip.gravity=Gravity.CENTER_HORIZONTAL;
   grid.addView(handle,grip);gap(grid,Design.EDGE);
@@ -246,8 +250,8 @@ public final class MainActivity extends Activity {
     String key=keys[k],title=switch(key){
      case "home"->"主页";case "settings"->"设置";case "clock"->"翻页时钟";case "language"->"翻译";case "lookup"->"查词";case "chat"->"AI 对话";case "import"->"导入文件";default->TITLES[k-1];};
     LinearLayout tile=col();boolean selected=key.equals(activeKey);
-    tile.setSelected(selected);tile.setClickable(true);tile.setMinimumHeight(dp(76));tile.setPadding(dp(4),dp(8),dp(4),dp(8));tile.setGravity(Gravity.CENTER);tile.setContentDescription(title);tile.setTooltipText(title);
-    tap(tile,selected?accent:surface,Design.RADIUS,!selected);
+    tile.setSelected(selected);tile.setClickable(true);tile.setMinimumHeight(dp(64));tile.setPadding(dp(4),dp(6),dp(4),dp(6));tile.setGravity(Gravity.CENTER);tile.setContentDescription(title);tile.setTooltipText(title);
+    Motion.press(tile);tap(tile,selected?accent:surface,Design.RADIUS,!selected);
     int fg=selected?(dark?paper:Color.WHITE):ink;
     ImageView ic=glyph(k==0?8:k==keys.length-1?14:k-1,selected?fg:accent,24);
     if(key.equals("localsend"))ic.setImageResource(R.drawable.ir_lansend);
@@ -275,7 +279,7 @@ public final class MainActivity extends Activity {
    if(i+columns<keys.length)gap(grid,Design.CONTROL_GAP);
   }
   ScrollView sc=new ScrollView(this);sc.addView(grid);sc.setVerticalScrollBarEnabled(false);
-  dialog.setContentView(sc);dialog.show();styleSheet(dialog);dialog.getWindow().setLayout(dp(width),-2);Motion.reveal(grid,0,.8f);
+  dialog.setContentView(sc);dialog.show();styleSheet(dialog);dialog.getWindow().setLayout(dp(width),-2);
  }
  void insetEditor(View root){
   root.setOnApplyWindowInsetsListener((v,in)->{
@@ -304,17 +308,17 @@ public final class MainActivity extends Activity {
   };
  }
  void styleSheet(Dialog dialog){
-  Window w=dialog.getWindow();w.setWindowAnimations(R.style.IrinSheetMotion);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(new Scenery(this,paper,Design.RADIUS));
+  Window w=dialog.getWindow();w.setWindowAnimations(android.animation.ValueAnimator.areAnimatorsEnabled()?R.style.IrinSheetMotion:0);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(new Scenery(this,paper,Design.RADIUS));
   w.setLayout(Math.min(dp(560),getResources().getDisplayMetrics().widthPixels-dp(16)),-2);
   WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(8);lp.dimAmount=.32f;w.setAttributes(lp);
  }
  void sheet(String title,String[] names,java.util.function.IntConsumer onPick){
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);ScrollView sc=new ScrollView(this);sc.setVerticalScrollBarEnabled(false);LinearLayout l=col();sc.addView(l);l.setPadding(dp(Design.EDGE),dp(Design.EDGE),dp(Design.EDGE),dp(Design.EDGE));heading(l,title);
   for(int i=0;i<names.length;i++){int n=i;TextView v=button(names[i],false,()->{dialog.dismiss();onPick.accept(n);});v.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);tap(v,surface,Design.RADIUS,false);v.setTextSize(Design.size(16,prefs().getInt("scale",0)));v.setMinHeight(dp(Design.TOUCH));if(names[i].contains("删除")||names[i].contains("退出"))v.setTextColor(dark?0xffffa899:0xffa63426);l.addView(v,-1,-2);gap(l,Design.TIGHT);}
-  dialog.setContentView(sc);dialog.setCanceledOnTouchOutside(true);dialog.show();styleSheet(dialog);Motion.reveal(l,dp(14),.68f);
+  dialog.setContentView(sc);dialog.setCanceledOnTouchOutside(true);dialog.show();styleSheet(dialog);
  }
  LinearLayout banner(String title,String sub){
-  LinearLayout box=col();box.setPadding(dp(18),dp(14),dp(18),dp(14));box.setBackground(new Scenery(this));
+  LinearLayout box=col();box.setPadding(dp(12),dp(10),dp(12),dp(10));box.setBackground(new Scenery(this));
   box.addView(text(title,14,0xfffff5e4,false));gap(box,Design.CONTROL_GAP);View rule=new View(this);rule.setBackgroundColor(0x66fff5e4);box.addView(rule,-1,1);gap(box,Design.CONTROL_GAP);TextView big=text(sub,30,Color.WHITE,true);big.setFontFeatureSettings("tnum");big.setTypeface(song,Typeface.BOLD);box.addView(big);return box;
  }
 

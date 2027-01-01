@@ -25,7 +25,7 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "ndk;28.2.13676358"
           if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"; fi
-          gradle --no-daemon :app:assembleWebviewDebug :app:assembleGeckoviewDebug -PirinOrigin=https://app.example.invalid -PirinAccessIssuer=https://test.cloudflareaccess.com -PirinAccessAudience=$(printf '0%.0s' {1..64})
+          gradle --no-daemon :app:assembleWebviewDebug :app:assembleGeckoviewDebug -PirinSmokeEmulator=true -PirinOrigin=https://app.example.invalid -PirinAccessIssuer=https://test.cloudflareaccess.com -PirinAccessAudience=$(printf '0%.0s' {1..64})
       - name: Enable KVM group permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

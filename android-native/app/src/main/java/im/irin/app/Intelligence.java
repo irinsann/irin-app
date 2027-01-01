@@ -80,7 +80,7 @@ final class Intelligence {
   a.weight(buttons,a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,Design.CONTROL_GAP);
   send=a.button(actionLabel(),true,()->submit(chat?"chat":dictionary?"lookup":"translate"));a.weight(buttons,send);send.setEnabled(false);
   a.gap(page,Design.GAP);page.addView(log);
-  LinearLayout dock=a.row();dock.setPadding(a.dp(6),a.dp(8),a.dp(6),a.dp(6));root.addView(dock);
+  LinearLayout dock=a.row();dock.setPadding(a.dp(4),a.dp(4),a.dp(4),a.dp(4));root.addView(dock);
   FrameLayout logo=a.brandButton();
   logo.setOnClickListener(v->a.switcher(pageKey,dialog));
   dock.addView(logo,a.dp(56),a.dp(56));a.weight(dock,new Space(a));
@@ -94,7 +94,7 @@ final class Intelligence {
    resume.setVisibility(y>=field.getBottom()?View.VISIBLE:View.GONE));
   a.assistantWindow=dialog;
   dialog.setOnDismissListener(d->{if(a.assistantWindow==dialog)a.assistantWindow=null;});
-  dialog.setContentView(root);dialog.show();
+  dialog.setContentView(root);dialog.show();Motion.reveal(page,a.dp(6),.8f);
   w.setLayout(-1,-1);
   int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
   w.getInsetsController().setSystemBarsAppearance(a.dark?0:light,light);

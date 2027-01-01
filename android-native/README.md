@@ -29,9 +29,9 @@ failed files and removes local staging files after confirmed completion.
 Android 14+ (API 34). Use JDK 17, Gradle 9.3.1, SDK 37.0 and NDK 28.2.13676358.
 The WebView and GeckoView source sets each supply BrowserPane. Only the GeckoView flavor includes Mozilla's runtime. The packages share a signing identity and replace one another.
 
-Run the Android native workflow from main. The job resolves stable Mozilla metadata once, then builds both variants and validates the ABI, signature and checksums for all six APKs. Signing is isolated in the android-signing environment. Manual builds require the publish checkbox for a release. Scheduled builds run at 02:00 UTC on the 1st and 16th. Scheduled patch numbers count slots since January 2027. Reserve a new minor release and higher versionCode range when advancing the release line.
+Run the Android native workflow from main. The job resolves stable Mozilla metadata once, then builds both variants and validates the ABI, signature and checksums for both APKs. Signing is isolated in the android-signing environment. Manual builds require the publish checkbox for a release. Scheduled builds run at 02:00 UTC on the 1st and 16th. Scheduled patch numbers count slots since January 2027. Reserve a new minor release and higher versionCode range when advancing the release line.
 
-Each release contains `Irin-<version>-<engine>-<abi>.apk` for both engines and each ABI in `arm64-v8a`, `armeabi-v7a`, `x86_64`. The updater matches the engine and ABI of the installed binary exactly. Verify the complete set with `sha256sum -c SHA256SUMS.txt` or compare a single APK against its entry.
+Each release contains `Irin-<version>-<engine>-<abi>.apk` for both engines on `arm64-v8a` only from 5.1.0. The separate emulator smoke test uses `-PirinSmokeEmulator=true` for x86_64 debug builds with release variants disabled. The updater matches the engine and ABI of the installed binary exactly. Verify the complete set with `sha256sum -c SHA256SUMS.txt` or compare a single APK against its entry.
 
  Choose webview for a smaller download or geckoview for an independent browser engine. The v2 updater does not understand flavor-specific filenames. Install v3 manually once.
 

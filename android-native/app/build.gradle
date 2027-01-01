@@ -3,6 +3,14 @@ def origin = providers.gradleProperty('irinOrigin').orElse('https://app.example.
 def parsed = new URI(origin)
 if (parsed.scheme != 'https' || !parsed.host || parsed.rawUserInfo || parsed.port != -1 || (parsed.path && parsed.path != '/') || parsed.query || parsed.fragment) throw new GradleException('HTTPS origin required')
 def stableGecko=providers.gradleProperty('geckoVersion').orElse('162.0.20261218144139').get()
+// The separate CI smoke job uses an x86 emulator and cannot produce release variants.
+def smokeEmulator = providers.gradleProperty('irinSmokeEmulator').orNull == 'true'
+def irinAbi = smokeEmulator ? 'x86_64' : 'arm64-v8a'
+androidComponents {
+    beforeVariants(selector().withBuildType('release')) { variant ->
+        if (smokeEmulator) variant.enable = false
+    }
+}
 android {
     namespace 'im.irin.app'
     compileSdk 37
@@ -11,11 +19,11 @@ android {
     defaultConfig {
         applicationId 'im.irin.app'
         minSdk 34
-        externalNativeBuild { ndkBuild { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64' } }
+        externalNativeBuild { ndkBuild { abiFilters irinAbi } }
 
         targetSdk 35
-        versionCode 50000002
-        versionName '5.0.2'
+        versionCode 50100000
+        versionName '5.1.0'
         if(project.hasProperty('releaseCode')) versionCode project.releaseCode.toInteger()
         if(project.hasProperty('releaseName')) versionName project.releaseName
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
@@ -36,7 +44,7 @@ android {
         abi {
             enable true
             reset()
-            include 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+            include irinAbi
             universalApk false
         }
     }

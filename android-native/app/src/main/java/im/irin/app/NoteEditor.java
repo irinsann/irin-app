@@ -56,7 +56,7 @@ final class NoteEditor {
   dialog.setContentView(page);dialog.setCancelable(false);
   dialog.setOnKeyListener((d,key,event)->{if(key!=KeyEvent.KEYCODE_BACK)return false;if(event.getAction()==KeyEvent.ACTION_UP)exit();return true;});
   dialog.setOnDismissListener(d->{revision++;page.removeView(preview);preview.destroy();if(a.notebook==this)a.notebook=null;});
-  dialog.show();if(m.notesTrash&&read){mode.setVisibility(View.GONE);save.setVisibility(View.GONE);}toggle(read);Motion.reveal(page,a.dp(46),.56f);
+  dialog.show();if(m.notesTrash&&read){mode.setVisibility(View.GONE);save.setVisibility(View.GONE);}toggle(read);Motion.reveal(page,a.dp(10),.78f);
  }
  EditText field(String hint,String text,int size,boolean multiline){
   EditText e=new EditText(a);e.setSingleLine(!multiline);e.setHorizontallyScrolling(!multiline);e.setHint(hint);e.setText(text);e.setTextSize(Design.size(size,a.prefs().getInt("scale",0)));e.setTextColor(a.ink);e.setHintTextColor(a.muted);e.setTypeface(a.song);e.setBackground(null);

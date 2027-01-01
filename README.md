@@ -6,9 +6,9 @@
 
 [下载最新正式版](https://github.com/irinsann/irin-app/releases/latest) · [构建说明](android-native/README.md)
 
-最低支持 Android 14（API 34）。每个版本提供两种内核、三种架构，共 6 个 APK。
+最低支持 Android 14（API 34）。从 5.1.0 起只发布 `arm64-v8a`，两种内核各一个 APK。
 
-常用手机选择 `arm64-v8a`，老旧 32 位设备选择 `armeabi-v7a`，模拟器 / x86 平板 / ChromeOS 选择 `x86_64`。系统 WebView 版本正常的设备推荐 `webview`（体积小），低版本 WebView 或渲染异常设备推荐 `geckoview`（自带独立内核）。
+系统 WebView 版本正常的设备推荐 `webview`（体积小），低版本 WebView 或渲染异常设备推荐 `geckoview`（自带独立内核）。
 
 下载后可用同一版本的 `SHA256SUMS.txt` 核对文件。应用内更新会匹配当前安装的内核和架构。
 

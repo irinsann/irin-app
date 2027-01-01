@@ -2,6 +2,11 @@ package im.irin.app;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class DesignTest {
+ @Test public void compactLayoutKeepsTouchTargets(){
+  assertTrue(Design.TOUCH>=48);
+  assertTrue(Design.GAP<Design.INSET && Design.INSET<=Design.EDGE);
+  assertTrue(Design.TIGHT<Design.CONTROL_GAP && Design.CONTROL_GAP<=Design.GAP);
+ }
  @Test public void menuFitsCompactScreensAndLargeText(){
   assertEquals(4,Design.menuColumns(392,1f));
   assertEquals(3,Design.menuColumns(312,1f));
