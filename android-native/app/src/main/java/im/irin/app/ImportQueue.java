@@ -75,7 +75,7 @@ final class ImportQueue {
  }
  static boolean media(Inbox.Item i){return ImportMedia.eligible(i.size,i.media);}
  void show(){
-  a.current="share";a.page("文件导入");a.swipe.setEnabled(false);lanFiles=Collections.emptyList();
+  a.current="share";a.page("文件导入");lanFiles=Collections.emptyList();
   a.shell.setProgress(a.staging?"正在读取文件…":a.uploading?"正在上传…":"");
   if(!a.staging&&!a.uploading&&!classified&&!a.inbox.items().isEmpty()){
    classified=true;

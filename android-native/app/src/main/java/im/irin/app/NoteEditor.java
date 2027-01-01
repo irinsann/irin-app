@@ -37,7 +37,7 @@ final class NoteEditor {
   title.setTypeface(a.getResources().getFont(R.font.pt_bold));
   tags=field("标签，用逗号分隔",m.join(array(j,"tags")).replace(" · ",","),15,false);
   pin=new CheckBox(a);pin.setText("置顶");pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);
-  pin.setMinHeight(a.dp(Design.TOUCH));
+  pin.setMinHeight(a.dp(ViewTokens.TOUCH));
   content=field("开始写 Markdown…",str(j,"content"),17,true);
   content.setGravity(Gravity.TOP|Gravity.START);content.setBackgroundColor(a.paper);
   content.setLineSpacing(0,1.55f);
@@ -53,7 +53,7 @@ final class NoteEditor {
   if(!pictures.isEmpty())new PhotoViewer(a,pictures,0);
  }
  EditText field(String hint,String text,int size,boolean multiline){
-  EditText e=new EditText(a);e.setSingleLine(!multiline);e.setHorizontallyScrolling(!multiline);e.setHint(hint);e.setText(text);e.setTextSize(Design.size(size,a.prefs().getInt("scale",0)));e.setTextColor(a.ink);e.setHintTextColor(a.muted);e.setTypeface(a.song);e.setBackground(null);
+  EditText e=new EditText(a);e.setSingleLine(!multiline);e.setHorizontallyScrolling(!multiline);e.setHint(hint);e.setText(text);e.setTextSize(ViewTokens.size(size,a.prefs().getInt("scale",0)));e.setTextColor(a.ink);e.setHintTextColor(a.muted);e.setTypeface(a.song);e.setBackground(null);
   e.setHorizontalScrollBarEnabled(false);e.setVerticalScrollBarEnabled(false);e.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));return e;
  }
  void insert(String name,String before,String after){

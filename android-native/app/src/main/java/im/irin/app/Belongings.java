@@ -185,8 +185,8 @@ final class Belongings {
   a.line(box,state+" · "+x.optString("category")+"   "+x.optString("tags"),14,false);
   String image=x.optString("image");
   if(!image.isEmpty()){
-   ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setClipToOutline(true);iv.setBackground(a.bg(a.soft,Design.RADIUS,false));
-   box.addView(iv,-1,a.dp(180));a.modules.thumbnail(image,iv);iv.setOnClickListener(v->new PhotoViewer(a,java.util.Collections.singletonList(image),0));a.gap(box,Design.GAP);
+   ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setClipToOutline(true);iv.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));
+   box.addView(iv,-1,a.dp(180));a.modules.thumbnail(image,iv);iv.setOnClickListener(v->new PhotoViewer(a,java.util.Collections.singletonList(image),0));a.gap(box,ViewTokens.GAP);
   }
   a.line(box,(wish?"预估价格  ":"购买价格  ")+yuan(x.optLong("price")),16,true);
   if(!wish){

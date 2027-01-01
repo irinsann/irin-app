@@ -107,7 +107,7 @@ final class PhotoViewer extends View {
  void closePhoto(){
   if(closing||!dialog.isShowing())return;closing=true;
   if(!android.animation.ValueAnimator.areAnimatorsEnabled()){dialog.dismiss();return;}
-  scene.animate().alpha(0).setInterpolator(Motion.EXIT).setDuration(Motion.LEAVE).withEndAction(dialog::dismiss).start();
+  scene.animate().alpha(0).setInterpolator(new android.view.animation.LinearInterpolator()).setDuration(im.irin.app.ui.theme.MotionTokens.short1).withEndAction(dialog::dismiss).start();
  }
  boolean pinchActive(){return pinch.isInProgress();}
  TextView control(String s,Runnable action){TextView t=host.text(s,15,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setMinWidth(host.dp(76));t.setMinHeight(host.dp(48));t.setOnClickListener(v->action.run());return t;}
@@ -381,7 +381,7 @@ final class PhotoViewer extends View {
   float target=change?Math.signum(offset)*getWidth():exit?getHeight():0;
   settling=true;
   android.animation.ValueAnimator anim=android.animation.ValueAnimator.ofFloat(offset,target);
-  anim.setDuration(Motion.FADE);anim.setInterpolator(Motion.EASE);
+  anim.setDuration(im.irin.app.ui.theme.MotionTokens.short3);anim.setInterpolator(new android.view.animation.LinearInterpolator());
   anim.addUpdateListener(v->{offset=(float)v.getAnimatedValue();invalidate();});
   anim.addListener(new android.animation.AnimatorListenerAdapter(){public void onAnimationEnd(android.animation.Animator an){
    settling=false;if(exit){dialog.dismiss();return;}resetDrag();if(change)show(next);

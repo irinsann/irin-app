@@ -25,7 +25,7 @@ final class ReplyMarkdown {
   t.setLinkTextColor(a.accent);
   t.setLineSpacing(a.dp(2),1.06f);
   t.setText(text);
-  t.setPadding(0,a.dp(Design.TIGHT),0,a.dp(Design.TIGHT));
+  t.setPadding(0,a.dp(ViewTokens.TIGHT),0,a.dp(ViewTokens.TIGHT));
   return t;
  }
  private void block(LinearLayout parent,Node n,int depth){
@@ -36,7 +36,7 @@ final class ReplyMarkdown {
   }
   if(n instanceof FencedCodeBlock||n instanceof IndentedCodeBlock||n instanceof TableBlock){
    HorizontalScrollView hs=new HorizontalScrollView(a);
-   hs.setFillViewport(true);hs.setBackground(a.bg(a.soft,Design.RADIUS,false));parent.addView(hs,-1,-2);
+   hs.setFillViewport(true);hs.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));parent.addView(hs,-1,-2);
    if(n instanceof TableBlock){
     TableLayout grid=new TableLayout(a);hs.addView(grid);
     for(Node section=n.getFirstChild();section!=null;section=section.getNext()){
@@ -55,10 +55,10 @@ final class ReplyMarkdown {
     TextView t=label(code.replaceFirst("\\n$",""),14,false);
     t.setTypeface(Typeface.MONOSPACE);t.setPadding(a.dp(12),a.dp(10),a.dp(12),a.dp(10));hs.addView(t);
    }
-   a.gap(parent,Design.CONTROL_GAP);return;
+   a.gap(parent,ViewTokens.CONTROL_GAP);return;
   }
   if(n instanceof BlockQuote){
-   LinearLayout box=a.col();box.setBackground(a.bg(a.soft,Design.RADIUS,false));
+   LinearLayout box=a.col();box.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));
    box.setPadding(a.dp(12),a.dp(4),a.dp(8),a.dp(4));parent.addView(box);
    for(Node c=n.getFirstChild();c!=null;c=c.getNext())block(box,c,depth+1);
    return;

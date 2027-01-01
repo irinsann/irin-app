@@ -73,17 +73,19 @@ internal class Reader(private val a: MainActivity) {
     fun fetch(path: String, key: String, offset: Int = 0, onPage: (JSONObject) -> Unit = {}) {
         if (loading) return
         loading = true
+        a.shell.loading(true)
         failed = false
         val owner = a.api
         a.runTask({ owner.get(path) }, { response ->
             val data = Api.array(response,key)
             val added = List(data.length()) { data.getJSONObject(it) }
-            rows = if (offset == 0) added else rows + added
+            rows = if (offset == 0 || (offset==1 && path.startsWith("/pics/"))) added else rows + added
             this.response = response
             next = response.optInt("next_offset",response.optInt("next",-1)).takeIf { it > offset && added.isNotEmpty() } ?: -1
             onPage(response)
             loading = false
-        }, { loading = false; failed = true },a.epoch)
+            a.shell.loading(false)
+        }, { loading = false; failed = true; a.shell.loading(false) },a.epoch)
     }
 }
 
@@ -100,7 +102,7 @@ internal fun Reader.Feedback(retry: () -> Unit) {
 internal fun Today(a: MainActivity) {
     val reader = remember { Reader(a) }
     fun load() = reader.fetch("/countdown/events","events")
-    LaunchedEffect(reader) { load() }
+    LaunchedEffect(reader,LocalRefresh.current) { load() }
     var day by remember { mutableStateOf(a.selectedDay) }
     fun select(date: LocalDate) { day = date; a.selectedDay = date }
     val planner = remember { Planner(a) }
@@ -153,7 +155,7 @@ internal fun Dates(a: MainActivity) {
     val m = a.modules
     val reader = remember { Reader(a) }
     fun load() = reader.fetch("/countdown/events","events")
-    LaunchedEffect(reader) { load() }
+    LaunchedEffect(reader,LocalRefresh.current) { load() }
     var mode by remember { mutableIntStateOf(m.mode) }
     val events = reader.rows.map { it to m.days(it.optString("target_date"),it.optString("repeat")=="yearly") }
         .filter { mode == 0 || (it.second >= 0) == (mode == 1) }
@@ -183,7 +185,7 @@ internal fun Notes(a: MainActivity) {
     fun load(offset: Int) = reader.fetch("/notes/notes?limit=60&offset="+offset+
         m.params(m.noteFilter,"tag")+(if (m.notesTrash) "&trashed=1" else "")+
         (if (m.notesQ.isEmpty()) "" else "&q="+Api.path(m.notesQ)),"notes",offset)
-    LaunchedEffect(reader) { load(0) }
+    LaunchedEffect(reader,LocalRefresh.current) { load(0) }
     LazyColumn(state = a.shell.list(a.current),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {

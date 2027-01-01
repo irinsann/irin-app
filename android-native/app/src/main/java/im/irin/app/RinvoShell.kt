@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 package im.irin.app
 
 import android.view.View
@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -34,9 +35,34 @@ internal val sections = listOf(
 
 internal fun destination(key: String) = sections.firstOrNull { key in it.routes || key == it.title }
 
+internal val LocalRefresh = compositionLocalOf { 0 }
+
 private const val MAX_HISTORY = 24
 
 class RinvoShell(private val a: MainActivity) {
+    private var reload by mutableIntStateOf(0)
+    private var reads by mutableIntStateOf(0)
+    private var refreshing by mutableStateOf(false)
+    internal fun loading(start: Boolean) {
+        reads = (reads + if(start) 1 else -1).coerceAtLeast(0)
+        if(reads==0) refreshing=false
+    }
+    @Composable
+    private fun Content(content: @Composable () -> Unit) {
+        val supported = screen in setOf("home","notes","ledger","diary","drive","countdown","pics","pomodoro","subscriptions")
+        if(!detail && signed && supported) {
+            PullToRefreshBox(isRefreshing=refreshing,onRefresh={
+                if(reads==0) {
+                    a.api.invalidate()
+                    refreshing=true
+                    reload++
+                }
+            }, modifier=Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalRefresh provides reload) { content() }
+            }
+        } else Box(Modifier.fillMaxSize()) { content() }
+    }
+
     var progress by mutableStateOf("")
     private var screen by mutableStateOf("home")
     private var caption by mutableStateOf("")
@@ -70,6 +96,7 @@ class RinvoShell(private val a: MainActivity) {
         if (!signed) { saved.clear(); positions.clear() }
         detail = a.detail
         panel = a.root
+        refreshing=false;reads=0
         revision++
     }
     fun rememberPosition() {
@@ -121,8 +148,8 @@ class RinvoShell(private val a: MainActivity) {
                                             Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                                         if (screen == "drive" && !detail)
                                             TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
-                                        if (nav) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
-                                        if (nav) TextButton(onClick = { a.navigate("settings") }) { Text("设置") }
+                                        if (nav && screen !in setOf("language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
+                                        if (nav && screen != "share") TextButton(onClick = { a.navigate("settings") }) { Text("设置") }
                                     }
                                     HorizontalDivider()
                                 }
@@ -132,7 +159,7 @@ class RinvoShell(private val a: MainActivity) {
                                         Directory(a,section!!,screen,Modifier.width(IndexWidth))
                                         VerticalDivider()
                                     }
-                                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                                    Box(Modifier.weight(1f).fillMaxHeight()) { Content {
                                         when {
                                             login -> Login(a)
                                             atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
@@ -152,7 +179,7 @@ class RinvoShell(private val a: MainActivity) {
                                             !detail && screen in setOf("language","chat","lookup") -> key(revision) { Assistant(a,screen) }
                                             else -> key(current) { AndroidView(factory = { current }, modifier = Modifier.fillMaxSize()) }
                                         }
-                                    }
+                                    } }
                                 }
                                 if (!wide && nav && !WindowInsets.isImeVisible) {
                                     HorizontalDivider()
@@ -208,7 +235,7 @@ internal fun Title(text: String) {
 @Composable
 private fun Directory(a: MainActivity, section: Section, current: String, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
-        Title(section.title)
+        if (section.title != current) Title(section.title)
         section.routes.forEach { (id, name) ->
             Entry(name,selected = current == id) {
                 when (id) {

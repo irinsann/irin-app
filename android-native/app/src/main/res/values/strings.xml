@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Rinvo</string>
     <string name="provider_authority" translatable="false">im.irin.app.splash</string>
-    <color name="paper">#FAEDE9</color>
-    <color name="night">#231A1C</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="night">#09090B</color>
     <color name="logo_background">#ECC2BF</color>
 </resources>

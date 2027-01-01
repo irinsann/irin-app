@@ -62,7 +62,7 @@ final class Modules {
  String uid(){return UUID.randomUUID().toString();}
  long cents(String s){return new BigDecimal(s.isEmpty()?"0":s).movePointRight(2).setScale(0,java.math.RoundingMode.HALF_UP).longValueExact();}
  String dec(long cents){return String.format(Locale.US,"%.2f",cents/100.0);}
- void show(String k){throw new IllegalArgumentException("未知页面 "+k);}
+
  void refresh(){a.navigate(a.current);}
  void mutate(MainActivity.Work<JSONObject> w){a.run(w,r->{a.toast("已保存");refresh();});}
  void remove(String title,String p,JSONObject payload,Runnable after){a.confirm(title,()->a.run(()->api.delete(p,payload),r->{a.toast("已删除");after.run();}));}
@@ -170,19 +170,21 @@ final class Modules {
   }
   if(!text.isEmpty()){
    TextView prose=a.text(text,full?17:16,a.ink,false);
-   prose.setLineSpacing(a.dp(3),1.08f);prose.setTextIsSelectable(full);card.addView(prose);a.gap(card,Design.CONTROL_GAP);
+   prose.setLineSpacing(a.dp(3),1.08f);prose.setTextIsSelectable(full);card.addView(prose);a.gap(card,ViewTokens.CONTROL_GAP);
   }
   photos(card,array(j,"media"),true);
   if(!tags.isEmpty()){
-   a.gap(card,Design.TIGHT);card.addView(new TagRow(a,tags,tag->{
+   HorizontalScrollView strip=new HorizontalScrollView(a);
+   LinearLayout labelsRow=a.row();strip.addView(labelsRow);card.addView(strip);
+   for(String tag:tags)labelsRow.addView(a.button("#"+tag,false,()->{
     boolean same=tag.equals(diaryFilters[1]);Arrays.fill(diaryFilters,"");diaryQ="";if(!same)diaryFilters[1]=tag;refresh();
-   }),-1,-2);
+   }));
   }
   String place=s(j,"location").trim();
   if(!place.isEmpty()){
-   a.gap(card,Design.CONTROL_GAP);LinearLayout footer=a.row();
-   ImageView pin=new ImageView(a);pin.setImageResource(R.drawable.ir_location);pin.setColorFilter(a.muted);
-   footer.addView(pin,a.dp(16),a.dp(16));a.hgap(footer,Design.TIGHT);a.weight(footer,a.text(place,13,a.muted,false));card.addView(footer,-1,-2);
+   a.gap(card,ViewTokens.CONTROL_GAP);LinearLayout footer=a.row();
+
+   a.weight(footer,a.text("地点 · "+place,13,a.muted,false));card.addView(footer,-1,-2);
   }
  }
  void diaryResults(String title,JSONArray entries){a.page(title);list(a.body,entries,j->a.listItem(a.body,stamp(j),brief(s(j,"content")),()->diaryDetail(j)));}
@@ -254,7 +256,7 @@ final class Modules {
   ArrayList<String> urls=new ArrayList<>();int index=0;
   for(int i=0;i<rows.length();i++){
    JSONObject j=rows.optJSONObject(i);if(j==null)continue;
-   if(drive?!FileBadge.photo(j):!"image".equals(s(j,"kind")))continue;
+   if(drive?!FileKind.photo(j):!"image".equals(s(j,"kind")))continue;
    String url=drive?"/drive/nodes/"+id(j)+"/download":s(j,"url");if(url.isEmpty())continue;
    if(j==selected)index=urls.size();urls.add(url);
   }
@@ -280,7 +282,7 @@ final class Modules {
  void shares(){a.page("分享管理");a.loadGet("/drive/shares",r->list(a.body,array(r,"shares"),j->a.listItem(a.body,(j.optBoolean("direct")?"直链 · ":"")+s(j,"name"),j.isNull("revoked_at")?"已下载 "+j.optInt("download_count")+" 次":"已撤销",()->menu("分享",new String[]{"复制链接","分享链接","访问记录","撤销"},n->{String link=s(j,"link");if(n==0)a.copy(link);if(n==1)a.shareText(link);if(n==2)a.pageRead(()->api.get("/drive/shares/"+id(j)+"/visits"),d->statsPage("访问记录",d));if(n==3)a.confirm("撤销这个分享？",()->a.run(()->api.delete("/drive/shares/"+id(j),null),d->shares()));}))));}
  // 托管
  JSONArray gallery=new JSONArray();
- boolean replayPics;
+
  final java.util.concurrent.ExecutorService images=java.util.concurrent.Executors.newFixedThreadPool(3);
  final android.util.LruCache<String,Boolean> motionCache=new android.util.LruCache<>(512);
  final android.util.LruCache<String,Bitmap> thumbs=new android.util.LruCache<>(24*1024*1024){
@@ -317,7 +319,7 @@ final class Modules {
       opt.inJustDecodeBounds=false;bmp=decoder.decodeRegion(new Rect(0,0,right,bottom),opt);
      }finally{decoder.recycle();}
     }else{opt.inSampleSize=sample;opt.inJustDecodeBounds=false;bmp=BitmapFactory.decodeFileDescriptor(source.getFD(),null,opt);}
-    a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);if(!image.isAttachedToWindow())return;image.setImageBitmap(bmp);Motion.reveal(image,0,.4f);}});
+    a.handler.post(()->{if(gen==a.epoch&&bmp!=null){thumbs.put(url,bmp);if(!image.isAttachedToWindow())return;image.setImageBitmap(bmp);image.setAlpha(0f);image.animate().alpha(1f).setDuration(im.irin.app.ui.theme.MotionTokens.short3).setInterpolator(new android.view.animation.LinearInterpolator()).start();}});
    }catch(Exception ignored){}
   });
  }
@@ -340,7 +342,7 @@ final class Modules {
   AlertDialog d=new AlertDialog.Builder(a).setTitle("选择图片或视频").setMultiChoiceItems(labels,checked,(x,i,b)->checked[i]=b).setNegativeButton("取消",null).setNeutralButton("全选",null).setPositiveButton("复制",(x,n)->{ArrayList<String> links=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])links.add(s(rows.optJSONObject(i),"url"));if(!links.isEmpty())a.copy(String.join("\n",links));}).show();
   d.getListView().setVerticalScrollBarEnabled(false);d.getButton(-3).setOnClickListener(v->{Arrays.fill(checked,true);for(int i=0;i<checked.length;i++)d.getListView().setItemChecked(i,true);});
  }
- void pair(LinearLayout l,String key,String value){LinearLayout row=a.row();TextView name=a.text(key,15,a.ink,true);a.weight(row,name);a.hgap(row,Design.CONTROL_GAP);TextView val=a.text(value,16,a.accent,true);val.setMaxWidth(a.dp(164));row.addView(val);l.addView(row);a.gap(l,Design.CONTROL_GAP);}
+ void pair(LinearLayout l,String key,String value){LinearLayout row=a.row();TextView name=a.text(key,15,a.ink,true);a.weight(row,name);a.hgap(row,ViewTokens.CONTROL_GAP);TextView val=a.text(value,16,a.accent,true);val.setMaxWidth(a.dp(164));row.addView(val);l.addView(row);a.gap(l,ViewTokens.CONTROL_GAP);}
  TextView[] metrics(LinearLayout parent,String... data){
   TextView[] values=new TextView[data.length/2];
   LinearLayout c=a.card(parent),r=a.row();c.addView(r);
@@ -348,10 +350,10 @@ final class Modules {
   return values;
  }
  void bar(LinearLayout parent,long value,long total){
-  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total))));a.gap(parent,Design.CONTROL_GAP);
+  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total))));a.gap(parent,ViewTokens.CONTROL_GAP);
  }
  void ledgerReport(JSONObject data){
-  a.page("本月统计");JSONObject assets=item(data,"assets");LinearLayout c=a.banner("净资产",cash(assets,"net_worth_cents"));a.body.addView(c);a.gap(a.body,Design.GAP);
+  a.page("本月统计");JSONObject assets=item(data,"assets");LinearLayout c=a.banner("净资产",cash(assets,"net_worth_cents"));a.body.addView(c);a.gap(a.body,ViewTokens.GAP);
   metrics(a.body,"可用资金",cash(assets,"liquid_assets_cents"),"储值卡",cash(assets,"prepaid_balance_cents"),"负债",cash(assets,"total_debt_cents"));
   for(String key:new String[]{"expense_by_category","prepaid_spend_by_category"}){
    JSONArray rows=array(data,key);if(rows.length()==0)continue;LinearLayout group=a.card(a.body);a.heading(group,key.startsWith("expense")?"支出分布":"储值卡消费");long sum=0;
@@ -381,10 +383,10 @@ final class Modules {
    JSONObject counts=item(r,"counts");LinearLayout c=a.card(a.body),row=a.row();c.addView(row);
    for(String day:new String[]{"一","二","三","四","五","六","日"}){TextView t=a.text(day,13,a.muted,false);t.setGravity(Gravity.CENTER);a.weight(row,t);}
    int offset=month.atDay(1).getDayOfWeek().getValue()-1;
-   for(int i=0;i<42;i++){if(i%7==0){if(i>=offset+month.lengthOfMonth())break;a.gap(c,Design.TIGHT);row=a.row();c.addView(row);}int n=i-offset+1;if(n<1||n>month.lengthOfMonth()){LinearLayout.LayoutParams blank=new LinearLayout.LayoutParams(0,-2,1);blank.setMargins(a.dp(2),0,a.dp(2),0);row.addView(new Space(a),blank);continue;}
+   for(int i=0;i<42;i++){if(i%7==0){if(i>=offset+month.lengthOfMonth())break;a.gap(c,ViewTokens.TIGHT);row=a.row();c.addView(row);}int n=i-offset+1;if(n<1||n>month.lengthOfMonth()){LinearLayout.LayoutParams blank=new LinearLayout.LayoutParams(0,-2,1);blank.setMargins(a.dp(2),0,a.dp(2),0);row.addView(new Space(a),blank);continue;}
     String date=month.atDay(n).toString();int count=counts.optInt(date);boolean today=date.equals(DiaryTime.today());
     TextView cell=a.text(String.valueOf(n),15,today?(a.dark?a.paper:Color.WHITE):count>0?a.accent:a.ink,count>0||today);
-    cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(a.dp(44));a.tap(cell,today?a.accent:count>0?a.soft:a.surface,Design.RADIUS,false);
+    cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(a.dp(44));a.tap(cell,today?a.accent:count>0?a.soft:a.surface,ViewTokens.RADIUS,false);
     if(count>0){android.graphics.drawable.GradientDrawable dot=a.bg(cell.getCurrentTextColor(),3,false);dot.setBounds(0,0,a.dp(4),a.dp(4));cell.setCompoundDrawables(null,null,null,dot);cell.setPadding(0,a.dp(4),0,0);}
     cell.setContentDescription(date+" "+count+" 条");cell.setOnClickListener(v->{Arrays.fill(diaryFilters,"");diaryFilters[0]=date;diaryTrash=false;diaryQ="";refresh();});LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,-2,1);slot.setMargins(a.dp(2),0,a.dp(2),0);row.addView(cell,slot);}
    a.action(a.body,"查看今天",false,()->{Arrays.fill(diaryFilters,"");diaryFilters[0]=DiaryTime.today();diaryTrash=false;diaryQ="";refresh();});
@@ -431,13 +433,13 @@ final class Modules {
    if(linked.containsValue(url))continue;
    if(video(m)){
     TextView tile=a.button("▶  播放视频",false,()->playVideo(url));
-    tile.setBackground(a.bg(0xff382326,Design.RADIUS,false));tile.setTextColor(Color.WHITE);
-    parent.addView(tile,-1,a.dp(112));a.gap(parent,Design.CONTROL_GAP);
+    tile.setBackground(a.bg(Color.BLACK,ViewTokens.RADIUS,false));tile.setTextColor(Color.WHITE);
+    parent.addView(tile,-1,a.dp(112));a.gap(parent,ViewTokens.CONTROL_GAP);
    }else urls.add(url);}
   LinearLayout row=null;
   for(int i=0;i<urls.size();i++){
    int index=i;String url=urls.get(i);boolean single=urls.size()==1;
-   if(i%3==0){row=a.row();parent.addView(row);a.gap(parent,Design.CONTROL_GAP);}else a.hgap(row,Design.TIGHT);
+   if(i%3==0){row=a.row();parent.addView(row);a.gap(parent,ViewTokens.CONTROL_GAP);}else a.hgap(row,ViewTokens.TIGHT);
    ImageView iv=new ImageView(a){
     void crop(){
      if(!single||getDrawable()==null||getWidth()==0)return;
@@ -448,10 +450,10 @@ final class Modules {
     @Override public void setImageBitmap(Bitmap bmp){super.setImageBitmap(bmp);crop();}
     @Override protected void onLayout(boolean change,int l,int t,int r,int b){super.onLayout(change,l,t,r,b);crop();}
    };
-   iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,Design.RADIUS,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));
+   iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));
    FrameLayout frame=new FrameLayout(a);frame.addView(iv,-1,-1);row.addView(frame,new LinearLayout.LayoutParams(0,a.dp(single?228:104),1));thumbnail(url,iv);
    if(diary){
-    TextView badge=a.text("◎ LIVE",12,Color.WHITE,true);badge.setBackground(a.bg(0xbb392326,Design.RADIUS,false));badge.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
+    TextView badge=a.text("◎ LIVE",12,Color.WHITE,true);badge.setBackground(a.bg(0xbb000000,ViewTokens.RADIUS,false));badge.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
     FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);lp.setMargins(a.dp(6),a.dp(6),0,0);
     frame.addView(badge,lp);
     if(!linked.containsKey(url)){

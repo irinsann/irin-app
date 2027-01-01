@@ -44,7 +44,7 @@ internal fun Ledger(a: MainActivity) {
         journal.fetch(url,"transactions")
         totals.fetch("/ledger/bootstrap?month=$month","accounts", onPage = { m.ledgerData=it })
     }
-    LaunchedEffect(url) { read() }
+    LaunchedEffect(url,LocalRefresh.current) { read() }
     LazyColumn(state = a.shell.list("ledger"+url),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.sm)) {
         item {
             Commands(a,"新增流水" to { m.txEdit(null,null) },
@@ -91,7 +91,7 @@ internal fun Members(a: MainActivity) {
     val m = a.modules
     val reader = remember { Reader(a) }
     fun load() = reader.fetch("/subscriptions/members","members")
-    LaunchedEffect(reader) { load() }
+    LaunchedEffect(reader,LocalRefresh.current) { load() }
     val rows = reader.rows.filter { (it.optString("name")+" "+it.optString("platform")).contains(m.memberQuery,true) }
     val sorted = when (m.memberSort) {
         0 -> rows.sortedBy { it.optInt("days_left",Int.MAX_VALUE) }
@@ -137,7 +137,7 @@ internal fun FilesPage(a: MainActivity) {
         listOf("","folder","image","video","audio","text","application")[m.fileType]+"&view="+Api.path(m.driveView)+
         (m.folder?.let { "&parent="+Api.path(it) } ?: "")+(if(m.driveQuery.isBlank()) "" else "&q="+Api.path(m.driveQuery))
     fun load(offset: Int) = reader.fetch(url+"&offset="+offset,"items",offset)
-    LaunchedEffect(reader) { load(0);stats.fetch("/drive/stats","unused") }
+    LaunchedEffect(reader,LocalRefresh.current) { load(0);stats.fetch("/drive/stats","unused") }
     val views = linkedMapOf("files" to "全部文件","recent" to "最近文件","starred" to "收藏","trash" to "回收站")
     val commands = mutableListOf<Action>(
         "上传文件" to { a.pick("*/*",true) { a.stage(it,null) } },
@@ -176,7 +176,7 @@ internal fun FilesPage(a: MainActivity) {
                                 m.folderHistory.add(Modules.FolderState(m.folder,m.driveView,m.driveQuery,0))
                                 m.folder=node.optString("id");m.driveView="files";m.driveQuery="";m.refresh()
                             }
-                            FileBadge.photo(node) -> m.openGroup(JSONArray(reader.rows),node,true)
+                            FileKind.photo(node) -> m.openGroup(JSONArray(reader.rows),node,true)
                             else -> m.driveDetail(node)
                         }
                     }
@@ -195,7 +195,7 @@ internal fun Hosting(a: MainActivity) {
     val query = m.params(m.picFilter,"ext","tag")+(if(m.picsQ.isBlank()) "" else "&q="+Api.path(m.picsQ))
     fun load(page: Int) = reader.fetch("/pics/images?limit=36&page=$page$query","items",page,
         onPage = { data -> reader.next=if(data.optBoolean("hasMore")) page+1 else -1 })
-    LaunchedEffect(reader) { load(1) }
+    LaunchedEffect(reader,LocalRefresh.current) { load(1) }
     val visible = remember(reader.rows) {
         val paired = m.galleryLinks(JSONArray(reader.rows)).values.toSet()
         reader.rows.filterNot { it.optString("url") in paired }
@@ -243,7 +243,7 @@ internal fun Journal(a: MainActivity) {
     val filters=m.params(m.diaryFilters,"date","tag","location")+
         (if(m.diaryTrash) "&trash=1" else "")+(if(m.diaryQ.isEmpty()) "" else "&q="+Api.path(m.diaryQ))
     fun load(offset:Int) = entries.fetch("/diary/entries?limit=30&offset=$offset$filters","entries",offset)
-    LaunchedEffect(entries) { load(0);stats.fetch("/diary/me","unused") }
+    LaunchedEffect(entries,LocalRefresh.current) { load(0);stats.fetch("/diary/me","unused") }
     LazyColumn(state=a.shell.list("diary"+filters),contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.sm)) {
         item {
             Commands(a,"写日迹" to { m.diaryEdit(null) },
@@ -264,12 +264,12 @@ internal fun Journal(a: MainActivity) {
                 }
         }
         val rows=entries.rows.distinctBy { it.optString("id") }
-        itemsIndexed(rows) { index,post ->
+        itemsIndexed(rows,key={ _,post -> post.optString("id") }) { index,post ->
             val day=post.optString("entry_date")
             if(index==0 || rows[index-1].optString("entry_date")!=day) Title(DiaryTime.heading(day))
             Column(Modifier.fillMaxWidth().clickable { m.diaryDetail(post) }) {
                 Text(m.stamp(post),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                AndroidView(factory = { m.a.col().apply { m.diaryPost(this,post,false) } }, modifier=Modifier.fillMaxWidth())
+                key(post) { AndroidView(factory = { m.a.col().apply { m.diaryPost(this,post,false) } }, modifier=Modifier.fillMaxWidth()) }
             }
             HorizontalDivider()
         }
@@ -290,12 +290,12 @@ internal fun Focus(a: MainActivity) {
     val history=remember { Reader(a) }
     var cursor by remember { mutableStateOf("") }
     val filters=m.params(m.focusFilter,"from","to","tag")
-    fun read() = history.fetch("/pomodoro/sessions?limit=30"+filters+
-        (if(cursor.isEmpty()) "" else "&cursor="+Api.path(cursor)),"sessions",history.rows.size) {
+    fun read(first:Boolean = false) = history.fetch("/pomodoro/sessions?limit=30"+filters+
+        (if(first || cursor.isEmpty()) "" else "&cursor="+Api.path(cursor)),"sessions",if(first)0 else history.rows.size) {
         cursor=m.s(it,"cursor")
     }
     fun totals() = stats.fetch("/pomodoro/stats/summary?today="+MainActivity.today(),"unused")
-    LaunchedEffect(history) { read();totals();m.tick() }
+    LaunchedEffect(history,LocalRefresh.current) { read(true);totals();m.tick() }
     LazyColumn(state=a.shell.list("focus"+filters),contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.md)) {
         item {
             var seconds by remember { mutableLongStateOf(m.remaining()) }

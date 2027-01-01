@@ -60,9 +60,9 @@ public final class DriveDownloads extends Service {
      catch(RuntimeException e){a.toast("找不到能打开此文件的应用");}
     }else{start(a,j);panel(a);}
    });
-   a.gap(card,Design.CONTROL_GAP);
+   a.gap(card,ViewTokens.CONTROL_GAP);
    LinearLayout buttons=a.row();card.addView(buttons,-1,-2);
-   a.weight(buttons,action);a.hgap(buttons,Design.CONTROL_GAP);
+   a.weight(buttons,action);a.hgap(buttons,ViewTokens.CONTROL_GAP);
    TextView remove=a.button("删除",false,()->askRemove(a,j));
    remove.setTextColor(a.dark?0xffffafa5:0xffa83731);a.weight(buttons,remove);
    new Runnable(){public void run(){

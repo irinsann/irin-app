@@ -19,7 +19,7 @@ final class LanguagePicker {
    names.add(name);search.put(name,code+" "+l.getDisplayLanguage(Locale.ENGLISH)+" "+l.getDisplayLanguage(l));
   }
   search.put("简体中文","zh zh-cn chinese");search.put("繁体中文","zh-tw chinese");
-  LinearLayout box=a.col();int edge=a.dp(Design.EDGE);box.setPadding(edge,edge,edge,edge);
+  LinearLayout box=a.col();int edge=a.dp(ViewTokens.EDGE);box.setPadding(edge,edge,edge,edge);
   a.heading(box,source?"源语言":"目标语言");
   MainActivity.Form form=a.new Form();EditText input=form.field("","",false);form.content.removeView(input);
   input.setHint("搜索语言、代码或输入其他语种");box.addView(input,-1,-2);
@@ -32,7 +32,7 @@ final class LanguagePicker {
    public long getItemId(int i){return i;}
    public View getView(int i,View old,ViewGroup parent){
     TextView t=a.text(getItem(i),16,a.ink,false);t.setGravity(Gravity.CENTER_VERTICAL);
-    t.setMinHeight(a.dp(Design.TOUCH));t.setPadding(a.dp(8),0,a.dp(8),0);return t;
+    t.setMinHeight(a.dp(ViewTokens.TOUCH));t.setPadding(a.dp(8),0,a.dp(8),0);return t;
    }
   };
   list.setAdapter(adapter);list.setOnItemClickListener((v,row,i,id)->{choose.accept(rows.get(i));d.dismiss();});

@@ -66,7 +66,6 @@ dependencies {
     for (artifact in ['commonmark','commonmark-ext-gfm-tables','commonmark-ext-gfm-strikethrough','commonmark-ext-task-list-items','commonmark-ext-autolink','commonmark-ext-footnotes']) {
         implementation "org.commonmark:${artifact}:0.24.0"
     }
-    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
     for (artifact in ['media3-exoplayer','media3-ui','media3-datasource-okhttp']) {
         implementation "androidx.media3:${artifact}:1.5.1"
     }
