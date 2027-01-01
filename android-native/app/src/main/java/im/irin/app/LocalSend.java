@@ -66,7 +66,7 @@ final class LocalSend {
  }
  LocalSend(MainActivity host){
   a=host;
-  LinearLayout banner=a.banner("LocalSend · 局域网传输","Irin");
+  LinearLayout banner=a.banner("LocalSend · 局域网传输","Rinvo");
   identity=a.text("正在连接 Wi-Fi…",14,0xffffffff,false);banner.addView(identity);a.body.addView(banner);a.gap(a.body,Design.GAP);
   LinearLayout box=a.card(a.body);
   state=a.text("正在准备加密连接…",15,a.ink,true);box.addView(state);
@@ -80,7 +80,7 @@ final class LocalSend {
   a.action(a.body,"取消传输",false,this::cancel);
   a.heading(a.body,"附近设备");list=a.col();a.body.addView(list);
   a.line(a.body,"两端连接同一 Wi-Fi，开启 LocalSend 加密传输。接收前请核对设备与文件。请保持本页在前台。",14,false);
-  a.line(a.body,"接收目录 · 下载 / Irin",13,false);
+  a.line(a.body,"接收目录 · 下载 / Rinvo",13,false);
   a.handler.post(()->{if(!closed)work.execute(this::start);});
  }
  void ui(Runnable r){a.handler.post(()->{if(!closed&&a.lan==this&&!a.isDestroyed())r.run();});}
@@ -109,10 +109,10 @@ final class LocalSend {
    if(address==null)throw new IOException("请连接 Wi-Fi 后刷新");
    NetworkInterface nic=NetworkInterface.getByInetAddress(address);
    group=InetAddress.getByName("224.0.0.167");
-   tls=identity();alias="Irin "+tls.id.substring(0,4);
+   tls=identity();alias="Rinvo "+tls.id.substring(0,4);
    synchronized(this){
     if(closed)return;
-    lock=a.getApplicationContext().getSystemService(WifiManager.class).createMulticastLock("Irin:LocalSend");
+    lock=a.getApplicationContext().getSystemService(WifiManager.class).createMulticastLock("Rinvo:LocalSend");
     lock.setReferenceCounted(false);lock.acquire();
     server=(SSLServerSocket)tls.credentials.sslContext().getServerSocketFactory().createServerSocket();
     server.setReuseAddress(true);server.bind(new InetSocketAddress(address,PORT),10);
@@ -251,7 +251,7 @@ final class LocalSend {
   try{
    ContentValues data=new ContentValues();
    data.put(MediaStore.MediaColumns.DISPLAY_NAME,f.name());
-   data.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Irin");
+   data.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Rinvo");
    data.put(MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");data.put(MediaStore.MediaColumns.IS_PENDING,1);
    uri=cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,data);
    if(uri==null)throw new IOException();
@@ -269,7 +269,7 @@ final class LocalSend {
    }
    data.clear();data.put(MediaStore.MediaColumns.IS_PENDING,0);
    if(cr.update(uri,data,null,null)!=1)throw new IOException();
-   uri=null;progress("已保存至下载 / Irin",f.name(),size,size);respond(out,200,null);
+   uri=null;progress("已保存至下载 / Rinvo",f.name(),size,size);respond(out,200,null);
   }catch(Exception e){message("接收未完成 · "+f.name());throw e;}
   finally{
    b.files.remove(key);if(b.files.isEmpty())receiving.compareAndSet(b,null);

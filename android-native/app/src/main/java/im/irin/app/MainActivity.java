@@ -400,7 +400,7 @@ public final class MainActivity extends Activity {
     button(exact?"准时提醒 · 已开":"允许准时提醒",false,()->startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())))));
   settingsPair(button("检查更新",true,updates::check),
     button("退出登录",false,()->confirm("退出当前账号？",()->{api.logout();loginPage();})));
-  line(body,"Irin "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,13,false);
+  line(body,"Rinvo "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,13,false);
   line(body,api.ORIGIN,13,false);
  }
  private java.util.concurrent.atomic.AtomicBoolean loginCancel;
@@ -429,7 +429,7 @@ public final class MainActivity extends Activity {
   if(code==VoiceInput.PERMISSION){
    if(voice!=null){
     if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)voice.begin();
-    else voice.error("请允许 Irin 使用麦克风，或在系统设置中开启权限");
+    else voice.error("请允许 Rinvo 使用麦克风，或在系统设置中开启权限");
    }
    return;
   }
@@ -444,8 +444,8 @@ public final class MainActivity extends Activity {
   if(assistantWindow!=null){assistantWindow.dismiss();assistantWindow=null;}
   if(shelf!=null)shelf.dialog.dismiss();
  }
- void loginPage(){closePrivateWindows();imports.lanFiles=Collections.emptyList();releaseInventory();if(voice!=null)voice.cancel();diaryState=null;DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();current="home";page("Irin");LinearLayout c=card(body);gap(c,Design.EDGE);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,Design.EDGE);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,Design.GAP);EditText server=new EditText(this);server.setText(api.ORIGIN);server.setHint("https://");server.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);server.setTextColor(ink);server.setSelectAllOnFocus(true);c.addView(server,-1,-2);gap(c,Design.GAP);
- action(c,"登录 Irin",true,()->{try{String origin=Api.server(server.getText().toString());if(!origin.equals(api.ORIGIN)){getSharedPreferences("irin",0).edit().putString("origin",origin).apply();modules.images.shutdownNow();api=new Api(this);modules=new Modules(this);}accessLogin();}catch(Exception e){server.setError(message(e));}});action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
+ void loginPage(){closePrivateWindows();imports.lanFiles=Collections.emptyList();releaseInventory();if(voice!=null)voice.cancel();diaryState=null;DriveDownloads.logout();if(notebook!=null)notebook.dialog.dismiss();modules.purge();if(editor!=null)editor.dialog.dismiss();modules.thumbs.evictAll();modules.ledgerData=new JSONObject();current="home";page("Rinvo");LinearLayout c=card(body);gap(c,Design.EDGE);ImageView brand=new ImageView(this);brand.setImageResource(R.mipmap.ic_launcher);c.addView(brand,dp(76),dp(76));gap(c,Design.EDGE);heading(c,"欢迎回来");line(c,"通过 Cloudflare Access 登录你的工作台",15,false);gap(c,Design.GAP);EditText server=new EditText(this);server.setText(api.ORIGIN);server.setHint("https://");server.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);server.setTextColor(ink);server.setSelectAllOnFocus(true);c.addView(server,-1,-2);gap(c,Design.GAP);
+ action(c,"登录 Rinvo",true,()->{try{String origin=Api.server(server.getText().toString());if(!origin.equals(api.ORIGIN)){getSharedPreferences("irin",0).edit().putString("origin",origin).apply();modules.images.shutdownNow();api=new Api(this);modules=new Modules(this);}accessLogin();}catch(Exception e){server.setError(message(e));}});action(c,"检查更新  ·  "+BuildConfig.VERSION_NAME,false,updates::check);if(!inbox.items().isEmpty())line(c,"待上传文件已保留在本机，登录后可选择云盘目录。",13,false);}
  void accessLogin(){
   if(loginStarting||loginDialog!=null)return;loginStarting=true;
   run(api::beginAccess,d->{
@@ -564,7 +564,7 @@ public final class MainActivity extends Activity {
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  void alert(String title,String s){new AlertDialog.Builder(this).setTitle(title).setMessage(s).setPositiveButton("好",null).show();}
  void confirm(String msg,Runnable r){new AlertDialog.Builder(this).setTitle(msg).setNegativeButton("取消",null).setPositiveButton("确认",(d,n)->r.run()).show();}
- void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Irin",s));toast("已复制");}
+ void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Rinvo",s));toast("已复制");}
  void shareText(String s){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,s);startActivity(Intent.createChooser(i,"分享"));}
  static String today(){return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());}
  static String bytes(long n){if(n<1024)return n+" B";if(n<1024*1024)return String.format(Locale.US,"%.1f KB",n/1024.0);if(n<1024L*1024*1024)return String.format(Locale.US,"%.1f MB",n/(1024.0*1024));return String.format(Locale.US,"%.2f GB",n/(1024.0*1024*1024));}

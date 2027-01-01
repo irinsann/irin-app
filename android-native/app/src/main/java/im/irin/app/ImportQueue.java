@@ -83,7 +83,7 @@ final class ImportQueue {
   a.body.addView(a.status);a.gap(a.body,Design.GAP);
   if(a.staging||a.uploading)return;
   List<Inbox.Item> items=a.inbox.items();
-  if(items.isEmpty()){a.empty(a.body,"从文件管理器打开，或从其他应用分享至 Irin");return;}
+  if(items.isEmpty()){a.empty(a.body,"从文件管理器打开，或从其他应用分享至 Rinvo");return;}
   if(!classified){
    classified=true;
    a.run(()->{a.inbox.classifyLegacy();return true;},ok->{if(a.current.equals("share")&&!a.staging&&!a.uploading)show();});

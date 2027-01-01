@@ -52,7 +52,7 @@ final class Updates {
    String version=tag.substring(1);
    String body=release.optString("body","");
    if(!newer(version,BuildConfig.VERSION_NAME)){
-    notes("已是最新版本","Irin "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,version.equals(BuildConfig.VERSION_NAME)?body:"",null);return;
+    notes("已是最新版本","Rinvo "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE,version.equals(BuildConfig.VERSION_NAME)?body:"",null);return;
    }
    JSONArray assets=release.getJSONArray("assets");
    String abi=NativeRuntime.architecture();
@@ -65,7 +65,7 @@ final class Updates {
     String url="https://github.com/"+REPO+"/releases/download/"+tag+"/"+name;
     String digest=asset.optString("digest","");
     if(!digest.matches("sha256:[a-fA-F0-9]{64}"))throw new IOException("更新包缺少 SHA-256 校验值");
-    notes("更新至 Irin "+version,abi+" · "+MainActivity.bytes(size),body,
+    notes("更新至 Rinvo "+version,abi+" · "+MainActivity.bytes(size),body,
       ()->DriveDownloads.upgrade(a,url,size,version,name,digest.substring(7)));return;
    }
    throw new IOException("未找到适配此设备的安装包");
@@ -81,7 +81,7 @@ final class Updates {
  }
  void install(File file){
   if(!a.getPackageManager().canRequestPackageInstalls()){
-   a.confirm("允许 Irin 安装更新后，返回此处继续安装",()->{
+   a.confirm("允许 Rinvo 安装更新后，返回此处继续安装",()->{
     a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())));
     a.confirm("继续安装已验证的更新？",()->install(file));
    });return;

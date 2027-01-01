@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Irin</string>
+    <string name="app_name">Rinvo</string>
     <string name="provider_authority" translatable="false">im.irin.app.splash</string>
     <color name="paper">#FAEDE9</color>
     <color name="night">#231A1C</color>

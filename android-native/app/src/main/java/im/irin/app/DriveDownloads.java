@@ -43,7 +43,7 @@ public final class DriveDownloads extends Service {
  }
  static void logout(){for(Job j:jobs)if(j.active())j.cancel();jobs.clear();}
  static void panel(MainActivity a){
-  a.page("下载中心");a.line(a.body,"下载 / Irin",14,false);
+  a.page("下载中心");a.line(a.body,"下载 / Rinvo",14,false);
   if(jobs.isEmpty()){a.empty(a.body,"暂无下载");return;}
   int epoch=a.epoch;
   for(Job j:jobs){
@@ -115,7 +115,7 @@ public final class DriveDownloads extends Service {
   super.onCreate();getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"云盘下载",NotificationManager.IMPORTANCE_LOW));
  }
  Notification message(Job job){
-  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ir_5).setContentTitle("Irin 云盘").setOngoing(true).setOnlyAlertOnce(true);
+  Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ir_5).setContentTitle("Rinvo 云盘").setOngoing(true).setOnlyAlertOnce(true);
   if(job!=null)b.setContentTitle(job.name).setContentText(job.percent()+"%  ·  "+job.speed.text()).setProgress(100,(int)Math.min(100,job.bytes*100/Math.max(1,job.size)),job.size<=0);
   return b.build();
  }
@@ -139,7 +139,7 @@ public final class DriveDownloads extends Service {
     ContentValues data=new ContentValues();
     data.put(MediaStore.MediaColumns.DISPLAY_NAME,job.name);
     data.put(MediaStore.MediaColumns.MIME_TYPE,job.mime);
-    data.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Irin");
+    data.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Rinvo");
     data.put(MediaStore.MediaColumns.IS_PENDING,1);
     pending=cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,data);
     if(pending==null)throw new IOException();
