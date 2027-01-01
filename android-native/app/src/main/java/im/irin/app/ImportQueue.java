@@ -58,7 +58,7 @@ final class ImportQueue {
     int index=0;
     for(Uri uri:new LinkedHashSet<>(uris)){
      index++;
-     try{a.inbox.stage(uri,a::progress);}catch(Exception e){errors.add("第 "+index+" 个文件 · "+MainActivity.message(e));}
+     try{a.inbox.stage(uri,a::progress);}catch(Exception e){errors.add("第 "+index+" 个文件 · "+MainActivity.message(e));}finally{StillProvider.discard(a,uri);}
     }
    }
    return errors;

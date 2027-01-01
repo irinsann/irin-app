@@ -41,7 +41,7 @@ final class DiaryEditor {
   pin=form.check("置顶",j.optInt("pinned")==1||j.optBoolean("pinned"));
   JSONArray media=array(j,"media");for(int i=0;i<media.length();i++)if(media.optJSONObject(i)!=null)kept.add(media.optJSONObject(i));
   dialog=new AlertDialog.Builder(a).setTitle(old==null?"写日记":"编辑日记").setView(form.scroll).setPositiveButton("保存",null).setNegativeButton("取消",null).create();
-  dialog.setOnDismissListener(d->{if(cancel!=null)cancel.cancel();if(a.editor==this)a.editor=null;});
+  dialog.setOnDismissListener(d->{for(Uri u:local)StillProvider.discard(a,u);if(cancel!=null)cancel.cancel();if(a.editor==this)a.editor=null;});
   dialog.getWindow().setWindowAnimations(R.style.IrinSheetMotion);dialog.getWindow().setGravity(Gravity.BOTTOM);dialog.show();a.styleSheet(dialog);dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   dialog.getButton(-1).setOnClickListener(v->save());render();
  }
@@ -62,13 +62,13 @@ final class DiaryEditor {
   Map<Uri,Uri> pairs=LivePhoto.pairs(local,m::fileName);
   for(Uri uri:local){
    if(pairs.containsValue(uri))continue;
-   ImageView iv=row(++n,()->{local.remove(uri);local.remove(pairs.get(uri));render();});
+   ImageView iv=row(++n,()->{local.remove(uri);StillProvider.discard(a,uri);local.remove(pairs.get(uri));render();});
    if(pairs.containsKey(uri))mark(iv);
    iv.setOnClickListener(v->{
     if(isVideo(uri)){Dialog preview=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);VideoView player=new VideoView(a);player.setMediaController(new MediaController(a));player.setVideoURI(uri);preview.setContentView(player);preview.setOnDismissListener(x->player.stopPlayback());preview.show();player.start();return;}
     ArrayList<Uri> photos=new ArrayList<>();for(Uri u:local)if(!isVideo(u))photos.add(u);PhotoViewer.draft(a,photos,photos.indexOf(uri),new ArrayList<>(local));
    });
-   m.images.execute(()->{try{android.graphics.Bitmap b=a.getContentResolver().loadThumbnail(uri,new android.util.Size(200,200),null);a.handler.post(()->{if(iv.isAttachedToWindow())iv.setImageBitmap(b);});}catch(Exception ignored){}});
+   m.images.execute(()->{try{android.graphics.Bitmap b=StillProvider.owns(uri)?android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(a.getContentResolver(),uri),(decoder,info,src)->decoder.setTargetSampleSize(Math.max(1,info.getSize().getWidth()/200))):a.getContentResolver().loadThumbnail(uri,new android.util.Size(200,200),null);a.handler.post(()->{if(iv.isAttachedToWindow())iv.setImageBitmap(b);});}catch(Exception ignored){}});
   }
  }
  void mark(ImageView iv){

@@ -105,7 +105,7 @@ final class MediaShelf {
  void filter(String dir){
   folder=dir;visible.clear();for(Asset x:all)if(dir.isEmpty()||dir.equals(x.folder()))visible.add(x);
   album.setText(dir.isEmpty()?"全部相册 ▾":dir.substring(0,Math.max(0,dir.length()-1)).replaceFirst("^.*/","")+" ▾");
-  status.setText(visible.isEmpty()?"没有可用媒体，请检查访问权限":"长按预览"+(live?" · LIVE 含动态视频及原声":""));
+  status.setText(visible.isEmpty()?"没有可用媒体，请检查访问权限":"长按预览"+(live?" · 完成时可选 Live 或静态":""));
   adapter.notifyDataSetChanged();grid.setSelection(0);
  }
  void toggle(Asset x){
@@ -116,12 +116,69 @@ final class MediaShelf {
   }
   done.setText("完成 · "+selected.size());done.setEnabled(!selected.isEmpty());adapter.notifyDataSetChanged();
  }
+ void lockSelection(boolean lock){
+  grid.setEnabled(!lock);album.setEnabled(!lock);done.setEnabled(!lock&&!selected.isEmpty());
+  done.setText(lock?"处理中…":"完成 · "+selected.size());
+ }
  void finish(){
   if(selected.isEmpty())return;
-  ArrayList<Uri> uris=new ArrayList<>();for(Uri u:selected){uris.add(u);if(links.containsKey(u))uris.add(links.get(u));}
-  if(uris.size()>50){a.toast("含配套视频超过 50 个文件，请分批选择");return;}
-  Runnable use=()->{dialog.dismiss();callback.accept(uris);};
-  if(uris.size()>selected.size())a.confirm("将同名照片和配套视频一起导入（可能有声音）？",use);else use.run();
+  List<Uri> chosen=new ArrayList<>(selected);
+  if(!live){dialog.dismiss();callback.accept(chosen);return;}
+  int g=generation;
+  Map<Uri,Uri> paired=new HashMap<>(links);
+  Map<Uri,Asset> photos=new HashMap<>();
+  for(Asset item:all)if(!item.video()&&selected.contains(item.uri()))photos.put(item.uri(),item);
+  lockSelection(true);
+  a.run(()->{
+   List<Uri> dynamic=new ArrayList<>();
+   for(Uri u:chosen){
+    if(g!=generation)break;
+    Asset item=photos.get(u);if(item==null)continue;
+    if(paired.containsKey(u)||clips.contains(u)){dynamic.add(u);continue;}
+    // Scan selected originals independently of asynchronous grid thumbnail detection.
+    try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(a.getContentResolver().openFileDescriptor(u,"r"))){
+     if(LivePhoto.scan(in.getChannel())!=null)dynamic.add(u);
+    }
+   }
+   return dynamic;
+  },dynamic->{
+   if(g!=generation||!dialog.isShowing())return;
+   lockSelection(false);
+   if(dynamic.isEmpty()){dialog.dismiss();callback.accept(chosen);return;}
+   boolean[] keep=new boolean[dynamic.size()];Arrays.fill(keep,true);
+   String[] names=new String[dynamic.size()];
+   for(int i=0;i<names.length;i++)names[i]=photos.get(dynamic.get(i)).name();
+   AlertDialog modes=new AlertDialog.Builder(a).setTitle("勾选保留 Live 和原声，取消勾选转静态")
+    .setMultiChoiceItems(names,keep,(v,i,on)->keep[i]=on)
+    .setNegativeButton("取消",null)
+    .setNeutralButton("全部静态", (v,n)->convert(g,chosen,paired,new HashSet<>(dynamic)))
+    .setPositiveButton("确认", (v,n)->{
+     Set<Uri> stills=new HashSet<>();
+     for(int i=0;i<keep.length;i++)if(!keep[i])stills.add(dynamic.get(i));
+     convert(g,chosen,paired,stills);
+    }).show();
+   a.styleSheet(modes);
+  },()->lockSelection(false));
+ }
+ void convert(int g,List<Uri> chosen,Map<Uri,Uri> paired,Set<Uri> stills){
+  if(g!=generation||!dialog.isShowing())return;
+  List<Uri> expanded=MediaSelection.expand(chosen,paired,stills);
+  if(expanded.size()>50){a.toast("含配套视频超过 50 个文件，请分批选择");return;}
+  lockSelection(true);
+  a.run(()->{
+   ArrayList<Uri> result=new ArrayList<>();
+   try{
+    for(Uri u:expanded){
+     if(g!=generation)break;
+     if(stills.contains(u))result.add(StillProvider.make(a,u));
+     else result.add(u);
+    }
+    return result;
+   }catch(Exception e){for(Uri u:result)StillProvider.discard(a,u);throw e;}
+  },uris->{
+   if(g!=generation||!dialog.isShowing()){for(Uri u:uris)StillProvider.discard(a,u);return;}
+   dialog.dismiss();callback.accept(uris);
+  },()->lockSelection(false));
  }
  final class Cell extends FrameLayout{
   ImageView image;TextView mark,type;volatile Uri bound;
