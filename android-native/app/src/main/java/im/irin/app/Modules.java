@@ -343,7 +343,7 @@ final class Modules {
      else thumbnail(s(j,"url"),iv);
      iv.setContentDescription("查看媒体详情");iv.setOnClickListener(v->picDetail(j));FrameLayout cell=new FrameLayout(a);cell.addView(iv,-1,-1);
      if(j.optJSONObject("live")!=null){
-      TextView label=a.text("◎ LIVE",12,Color.WHITE,true);label.setBackground(a.bg(0xaa10231d,Design.RADIUS,false));label.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
+      TextView label=a.text("◎ LIVE",12,Color.WHITE,true);label.setBackground(a.bg(0xaa392326,Design.RADIUS,false));label.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
       FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);lp.setMargins(a.dp(9),a.dp(9),0,0);cell.addView(label,lp);label.setOnClickListener(v->openGroup(gallery,j,false));
      }
      row.addView(cell,new LinearLayout.LayoutParams(0,edge,1));
@@ -532,7 +532,7 @@ final class Modules {
    if(linked.containsValue(url))continue;
    if(video(m)){
     TextView tile=a.button("▶  播放视频",false,()->playVideo(url));
-    tile.setBackground(a.bg(0xff152823,Design.RADIUS,false));tile.setTextColor(Color.WHITE);
+    tile.setBackground(a.bg(0xff382326,Design.RADIUS,false));tile.setTextColor(Color.WHITE);
     parent.addView(tile,-1,a.dp(112));a.gap(parent,Design.CONTROL_GAP);
    }else urls.add(url);}
   LinearLayout row=null;
@@ -552,7 +552,7 @@ final class Modules {
    iv.setScaleType(single?ImageView.ScaleType.MATRIX:ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,Design.RADIUS,false));iv.setClipToOutline(true);iv.setContentDescription("查看原图 "+(i+1));
    FrameLayout frame=new FrameLayout(a);frame.addView(iv,-1,-1);row.addView(frame,new LinearLayout.LayoutParams(0,a.dp(single?228:104),1));thumbnail(url,iv);
    if(diary){
-    TextView badge=a.text("◎ LIVE",12,Color.WHITE,true);badge.setBackground(a.bg(0xbb17251f,Design.RADIUS,false));badge.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
+    TextView badge=a.text("◎ LIVE",12,Color.WHITE,true);badge.setBackground(a.bg(0xbb392326,Design.RADIUS,false));badge.setPadding(a.dp(8),a.dp(4),a.dp(8),a.dp(4));
     FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);lp.setMargins(a.dp(6),a.dp(6),0,0);
     frame.addView(badge,lp);
     if(!linked.containsKey(url)){

@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
  Typeface song;
  NoteEditor notebook;
  static final int RADIUS=Design.RADIUS;
- void theme(){song=prefs().getInt("font",0)==0?getResources().getFont(R.font.irin_song):Typeface.DEFAULT;dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;int mode=prefs().getInt("mode",0);if(mode!=0)dark=mode==2;paper=Color.parseColor(dark?"#211F1C":"#EFEADE");surface=Color.parseColor(dark?"#2D2A25":"#FFFBF3");ink=Color.parseColor(dark?"#F6F0E4":"#28271F");muted=Color.parseColor(dark?"#C6BFB3":"#645F54");border=Color.parseColor(dark?"#504B43":"#DAD2C2");int tone=prefs().getInt("tone",0);accent=Design.accent(dark,tone);soft=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,dark?.18f:.10f);}
+ void theme(){song=prefs().getInt("font",0)==0?getResources().getFont(R.font.irin_song):Typeface.DEFAULT;dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;int mode=prefs().getInt("mode",0);if(mode!=0)dark=mode==2;paper=Color.parseColor(dark?"#231A1C":"#FAEDE9");surface=Color.parseColor(dark?"#35272A":"#FFFAF4");ink=Color.parseColor(dark?"#FFF5E4":"#382326");muted=Color.parseColor(dark?"#DEC2C1":"#735457");border=Color.parseColor(dark?"#604448":"#E6C7C4");int tone=prefs().getInt("tone",0);accent=Design.accent(dark,tone);soft=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,dark?.18f:.10f);}
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(Math.max(1,dp(.65f)),border);return b;}
  void tap(View v,int c,int radius,boolean stroke){
@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
   t.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},new int[]{(fg&0xffffff)|0x88000000,fg}));t.setOnClickListener(v->click.run());t.setFocusable(true);return t;}
  void action(LinearLayout l,String title,boolean primary,Runnable click){l.addView(button(title,primary,click),new LinearLayout.LayoutParams(-1,-2));gap(l,Design.GAP);}
  void actions(LinearLayout l,String a,Runnable ra,String b,Runnable rb){LinearLayout r=row();weight(r,button(a,l!=body||l.getChildCount()==0,ra));hgap(r,Design.CONTROL_GAP);weight(r,button(b,false,rb));l.addView(r);gap(l,Design.GAP);}
- LinearLayout card(LinearLayout l){LinearLayout c=col();c.setPadding(dp(Design.INSET),dp(Design.INSET),dp(Design.INSET),dp(Design.INSET));tap(c,surface,RADIUS,true);c.setElevation(dark?0:dp(1));c.setOutlineSpotShadowColor(0x3324322a);l.addView(c,new LinearLayout.LayoutParams(-1,-2));gap(l,Design.GAP);return c;}
+ LinearLayout card(LinearLayout l){LinearLayout c=col();c.setPadding(dp(Design.INSET),dp(Design.INSET),dp(Design.INSET),dp(Design.INSET));tap(c,surface,RADIUS,true);c.setElevation(dark?0:dp(1));c.setOutlineSpotShadowColor(0x33392125);l.addView(c,new LinearLayout.LayoutParams(-1,-2));gap(l,Design.GAP);return c;}
  TextView heading(LinearLayout l,String s){TextView t=text(s,21,ink,true);l.addView(t);gap(l,Design.CONTROL_GAP);return t;}
  void line(LinearLayout l,String s,int size,boolean strong){if(s==null||s.trim().isEmpty())return;TextView t=text(s,size,strong?ink:muted,strong);l.addView(t);gap(l,Design.TIGHT);}
  boolean detail;
@@ -129,7 +129,7 @@ public final class MainActivity extends Activity {
   switchButton.setOutlineProvider(new android.view.ViewOutlineProvider(){
    public void getOutline(View view,android.graphics.Outline outline){outline.setOval(0,0,view.getWidth(),view.getHeight());}
   });
-  switchButton.setClipToOutline(true);switchButton.setElevation(dp(6));switchButton.setOutlineSpotShadowColor(0x66152821);
+  switchButton.setClipToOutline(true);switchButton.setElevation(dp(6));switchButton.setOutlineSpotShadowColor(0x66432427);
   ImageView brandMark=new ImageView(this);
   brandMark.setImageResource(R.drawable.logo_foreground);
   brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -158,7 +158,7 @@ public final class MainActivity extends Activity {
 
 
   GradientDrawable topGlass=bg((surface&0xffffff)|0xfa000000,Design.RADIUS,false);
-  topGlass.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20172e27);
+  topGlass.setStroke(Math.max(1,dp(.65f)),dark?0x44ffffff:0x20502729);
   toolbar.setBackground(topGlass);toolbar.setClickable(true);toolbar.setPadding(dp(5),dp(4),dp(5),dp(4));
   FrameLayout.LayoutParams topParams=new FrameLayout.LayoutParams(-2,dp(56),Gravity.TOP|Gravity.START);
   topParams.setMargins(dp(6),dp(8),dp(6),0);viewport.addView(toolbar,topParams);
@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
  }
  LinearLayout banner(String title,String sub){
   LinearLayout box=col();box.setPadding(dp(18),dp(14),dp(18),dp(14));box.setBackground(new Scenery(this));
-  box.addView(text(title,14,0xfff0e5cd,false));gap(box,Design.CONTROL_GAP);View rule=new View(this);rule.setBackgroundColor(0x66f0e5cd);box.addView(rule,-1,1);gap(box,Design.CONTROL_GAP);TextView big=text(sub,30,Color.WHITE,true);big.setFontFeatureSettings("tnum");big.setTypeface(song,Typeface.BOLD);box.addView(big);return box;
+  box.addView(text(title,14,0xfffff5e4,false));gap(box,Design.CONTROL_GAP);View rule=new View(this);rule.setBackgroundColor(0x66fff5e4);box.addView(rule,-1,1);gap(box,Design.CONTROL_GAP);TextView big=text(sub,30,Color.WHITE,true);big.setFontFeatureSettings("tnum");big.setTypeface(song,Typeface.BOLD);box.addView(big);return box;
  }
 
  Belongings belongings;
@@ -358,7 +358,7 @@ public final class MainActivity extends Activity {
  void settings(){
   option("切换页面震动","haptic",new String[]{"关闭","轻","中","强"});
   option("外观","mode",new String[]{"跟随系统","浅色","深色"});
-  option("色调","tone",new String[]{"松绿","靛蓝","赤陶","紫藤"});
+  option("色调","tone",new String[]{"豆沙红","靛蓝","赤陶","紫藤"});
   option("字体","font",new String[]{"宋体","系统字体"});
   option("字号","scale",new String[]{"标准","大","特大"});
   LinearLayout cache=card(body),info=row();cache.addView(info,-1,-2);

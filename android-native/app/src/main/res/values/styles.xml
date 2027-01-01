@@ -3,12 +3,12 @@
  <item name="android:scrollbars">none</item>
  <item name="android:fontFamily">@font/irin_song</item>
  <item name="android:windowLightStatusBar">true</item>
- <item name="android:statusBarColor">#F2F5F4</item>
- <item name="android:navigationBarColor">#F2F5F4</item>
+ <item name="android:statusBarColor">#FAEDE9</item>
+ <item name="android:navigationBarColor">#FAEDE9</item>
  <item name="android:windowLightNavigationBar">true</item>
- <item name="android:colorAccent">#365D48</item>
+ <item name="android:colorAccent">#9C5052</item>
  <item name="android:windowActionModeOverlay">true</item>
- <item name="android:windowBackground">#F2F5F4</item>
+ <item name="android:windowBackground">#FAEDE9</item>
 </style>
 <style name="IrinSheetMotion">
  <item name="android:windowEnterAnimation">@anim/irin_up</item>

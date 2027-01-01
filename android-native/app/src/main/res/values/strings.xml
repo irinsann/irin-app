@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Irin</string>
     <string name="provider_authority" translatable="false">im.irin.app.splash</string>
-    <color name="paper">#F3F2EB</color>
-    <color name="night">#151C17</color>
-    <color name="logo_background">#0578FA</color>
+    <color name="paper">#FAEDE9</color>
+    <color name="night">#231A1C</color>
+    <color name="logo_background">#ECC2BF</color>
 </resources>

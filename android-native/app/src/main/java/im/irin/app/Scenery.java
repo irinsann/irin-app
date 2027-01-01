@@ -31,7 +31,7 @@ final class Scenery extends Drawable {
   }
   return tile;
  }
- Scenery(MainActivity a){this(a,a.dark?0xff233831:0xff29473c,Design.RADIUS);}
+ Scenery(MainActivity a){this(a,a.dark?0xff57363C:0xff874449,Design.RADIUS);}
  Scenery(MainActivity a,int color,int corners){
   radius=a.dp(corners);
   base.setColor(color);
