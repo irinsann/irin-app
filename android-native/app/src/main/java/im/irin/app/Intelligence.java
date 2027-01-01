@@ -42,7 +42,10 @@ final class Intelligence {
   LinearLayout root=a.col();root.setBackground(new Scenery(a,a.paper,0));a.insetEditor(root);
   root.setFocusableInTouchMode(true);
   scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);
-  root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  FrameLayout viewport=new FrameLayout(a);
+  root.addView(viewport,new LinearLayout.LayoutParams(-1,0,1));
+  viewport.addView(scroll,-1,-1);
+  scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
   LinearLayout page=a.col();scroll.addView(page);
   log=a.col();
   LinearLayout head=a.row();page.addView(head);
@@ -80,7 +83,8 @@ final class Intelligence {
   a.weight(buttons,a.button("语音",false,()->a.dictate(field)));a.hgap(buttons,Design.CONTROL_GAP);
   send=a.button(actionLabel(),true,()->submit(chat?"chat":dictionary?"lookup":"translate"));a.weight(buttons,send);send.setEnabled(false);
   a.gap(page,Design.GAP);page.addView(log);
-  LinearLayout dock=a.row();dock.setPadding(a.dp(4),a.dp(4),a.dp(4),a.dp(4));root.addView(dock);
+  LinearLayout dock=a.row();dock.setPadding(a.dp(6),0,a.dp(6),a.dp(8));
+  viewport.addView(dock,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
   FrameLayout logo=a.brandButton();
   logo.setOnClickListener(v->a.switcher(pageKey,dialog));
   dock.addView(logo,a.dp(56),a.dp(56));a.weight(dock,new Space(a));
@@ -89,9 +93,21 @@ final class Intelligence {
    scroll.scrollTo(0,field.getTop());
    field.post(()->w.getInsetsController().show(WindowInsets.Type.ime()));
   });
-  resume.setVisibility(View.GONE);dock.addView(resume);
-  scroll.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->
-   resume.setVisibility(y>=field.getBottom()?View.VISIBLE:View.GONE));
+  resume.setVisibility(View.INVISIBLE);dock.addView(resume);
+  dock.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+   int clearance=b-t+a.dp(Design.GAP);
+   if(page.getPaddingBottom()!=clearance)page.setPadding(0,0,0,clearance);
+  });
+  viewport.setOnApplyWindowInsetsListener((v,insets)->{
+   dock.setVisibility(insets.isVisible(WindowInsets.Type.ime())?View.INVISIBLE:View.VISIBLE);
+   return insets;
+  });
+  scroll.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->{
+   WindowInsets insets=v.getRootWindowInsets();
+   boolean typing=insets!=null&&insets.isVisible(WindowInsets.Type.ime());
+   dock.setVisibility(UiState.showDock(y,oldY,v.canScrollVertically(1),typing)?View.VISIBLE:View.INVISIBLE);
+   resume.setVisibility(y>=field.getBottom()?View.VISIBLE:View.INVISIBLE);
+  });
   a.assistantWindow=dialog;
   dialog.setOnDismissListener(d->{if(a.assistantWindow==dialog)a.assistantWindow=null;});
   dialog.setContentView(root);dialog.show();Motion.reveal(page,a.dp(6),.8f);
@@ -125,13 +141,14 @@ final class Intelligence {
   catch(Exception e){a.toast("对话未能保存到本机");}
  }
  void resetChat(){
+  if(store==null&&models.length()==0){a.toast("请稍后再试");return;}
   if(turns.isEmpty()&&!busy&&field.length()==0)return;
   a.confirm("清空当前对话和输入，重新开始？",()->{
    generation++;turns.clear();if(store!=null)a.api.vault.delete(store);field.setText("");scroll.scrollTo(0,0);
    log.removeAllViews();if(models.length()>0)ready();else retry();
   });
  }
- boolean active(){return dialog.isShowing()&&!a.isDestroyed()&&session==a.api.token;}
+ boolean active(){return !a.isFinishing()&&dialog.isShowing()&&!a.isDestroyed()&&session==a.api.token;}
  void load(){
   a.run(()->a.api.get("/assistant"),r->{
    if(!active())return;
@@ -175,9 +192,16 @@ final class Intelligence {
    }
    // Keep the latest answer next to the composer without reversing API history.
    LinearLayout latest=a.col();log.addView(latest,0);render(latest,r,false);
-   scroll.post(()->{
-    if(active()&&id==generation&&!field.hasFocus()&&log.getTop()>scroll.getHeight()/2)
-     scroll.scrollTo(0,log.getTop());
+   latest.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+    public void onLayoutChange(View v,int l,int t,int right,int bottom,int ol,int ot,int or,int ob){
+     v.removeOnLayoutChangeListener(this);
+     scroll.post(()->{
+      if(active()&&id==generation&&!field.hasFocus()&&latest.isAttachedToWindow()){
+       int offset=UiState.replyOffset(log.getTop(),latest.getHeight(),scroll.getHeight(),scroll.getChildAt(0).getPaddingBottom());
+       scroll.scrollTo(0,offset);
+      }
+     });
+    }
    });
   },()->{if(active()&&id==generation)ready();});
  }
@@ -196,20 +220,20 @@ final class Intelligence {
   if(turn.optBoolean("truncated"))a.line(c,"已达到单次输出上限",13,false);
   a.gap(c,Design.GAP);LinearLayout buttons=a.row();c.addView(buttons);
   a.weight(buttons,a.button("复制",false,()->a.copy(answer)));a.hgap(buttons,Design.CONTROL_GAP);
-  if(!saved)a.weight(buttons,a.button("用量",false,()->usage(turn)));
+  if(!saved){a.weight(buttons,a.button("用量",false,()->usage(turn)));if(!chat)a.hgap(buttons,Design.CONTROL_GAP);}
   if(!chat){
-   a.hgap(buttons,Design.TIGHT);
+
    TextView star=a.button(saved?"移除":"收藏",false,()->{});
    star.setOnClickListener(v->{
     if(store==null||!active()){a.toast("收藏暂不可用，请重新登录");return;}
     JSONArray updated=new JSONArray();
     for(int i=0;i<stars.length();i++){
-     JSONObject other=stars.optJSONObject(i);
+     JSONObject other=stars.optJSONObject(i);if(other==null)continue;
      if(q.equals(str(other,"input"))&&str(turn,"source").equals(str(other,"source"))&&str(turn,"target").equals(str(other,"target"))&&str(turn,"task").equals(str(other,"task")))continue;
      updated.put(other);
     }
     if(!saved)updated.put(turn);
-    try{a.api.vault.put(store,obj("items",updated));stars=updated;if(saved)list.removeView(c);else star.setText("已收藏");a.toast(saved?"已移除":"已收藏到本机");}
+    try{a.api.vault.put(store,obj("items",updated));stars=updated;if(saved){if(list.getParent() instanceof LinearLayout parent)parent.removeView(list);}else star.setText("已收藏");a.toast(saved?"已移除":"已收藏到本机");}
     catch(Exception e){a.toast("收藏保存失败");}
    });a.weight(buttons,star);
   }
@@ -218,7 +242,10 @@ final class Intelligence {
  void favorites(){
   if(stars.length()==0){a.toast("暂无收藏");return;}
   MainActivity.Form f=a.new Form();
-  for(int i=stars.length()-1;i>=0;i--)render(f.content,stars.optJSONObject(i),true);
+  for(int i=stars.length()-1;i>=0;i--){
+   JSONObject item=stars.optJSONObject(i);if(item==null)continue;
+   LinearLayout row=a.col();f.content.addView(row);render(row,item,true);
+  }
   AlertDialog d=new AlertDialog.Builder(a).setCustomTitle(f.title("本机收藏")).setView(f.scroll).setPositiveButton("关闭",null).show();a.styleSheet(d);
  }
  void usage(JSONObject turn){

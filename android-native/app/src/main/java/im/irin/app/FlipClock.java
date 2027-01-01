@@ -48,7 +48,7 @@ final class FlipClock extends View {
   if(c!=null){c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}
  }
  void load(){
-  var v=a.prefs();theme=v.getInt("flipTheme",0);seconds=v.getBoolean("flipSeconds",false);hour24=v.getBoolean("flip24",true);
+  var v=a.prefs();theme=UiState.index(v.getInt("flipTheme",0),colors.length);seconds=v.getBoolean("flipSeconds",false);hour24=v.getBoolean("flip24",true);
   date=v.getBoolean("flipDate",true);keep=v.getBoolean("flipKeep",true);animate=v.getBoolean("flipAnimate",true);
   setKeepScreenOn(keep);value="";removeCallbacks(tick);if(isAttachedToWindow())tick.run();invalidate();
  }

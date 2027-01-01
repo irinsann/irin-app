@@ -2,7 +2,7 @@ name: Native Android launch and share smoke test
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/android-native-smoke.yml', 'android-native/app/src/main/java/im/irin/app/Motion.java']
+    paths: ['.github/workflows/android-native-smoke.yml', 'android-native/app/src/main/java/im/irin/app/Motion.java', 'android-native/app/src/main/java/im/irin/app/MainActivity.java', 'android-native/app/src/main/java/im/irin/app/Intelligence.java']
   workflow_dispatch:
 permissions:
   contents: read

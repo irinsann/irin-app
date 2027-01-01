@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
  Typeface song;
  NoteEditor notebook;
  static final int RADIUS=Design.RADIUS;
- void theme(){song=prefs().getInt("font",0)==0?getResources().getFont(R.font.irin_song):Typeface.DEFAULT;dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;int mode=prefs().getInt("mode",0);if(mode!=0)dark=mode==2;paper=Color.parseColor(dark?"#231A1C":"#FAEDE9");surface=Color.parseColor(dark?"#35272A":"#FFFAF4");ink=Color.parseColor(dark?"#FFF5E4":"#382326");muted=Color.parseColor(dark?"#DEC2C1":"#735457");border=Color.parseColor(dark?"#604448":"#E6C7C4");int tone=prefs().getInt("tone",0);accent=Design.accent(dark,tone);soft=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,dark?.18f:.10f);}
+ void theme(){song=prefs().getInt("font",0)==0?getResources().getFont(R.font.irin_song):Typeface.DEFAULT;dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;int mode=prefs().getInt("mode",0);if(mode!=0)dark=mode==2;paper=Color.parseColor(dark?"#231A1C":"#FAEDE9");surface=Color.parseColor(dark?"#35272A":"#FFFAF4");ink=Color.parseColor(dark?"#FFF5E4":"#382326");muted=Color.parseColor(dark?"#DEC2C1":"#735457");border=Color.parseColor(dark?"#604448":"#E6C7C4");int tone=UiState.index(prefs().getInt("tone",0),Design.COLORS[0].length);accent=Design.accent(dark,tone);soft=androidx.core.graphics.ColorUtils.blendARGB(surface,accent,dark?.18f:.10f);}
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(Math.max(1,dp(.65f)),border);return b;}
  void tap(View v,int c,int radius,boolean stroke){
@@ -65,7 +65,7 @@ public final class MainActivity extends Activity {
  }
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setBaselineAligned(false);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(Design.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?680:485,false));t.setLineSpacing(dp(1),1.05f);t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);return t;}
+ TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(Design.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?680:485,false));t.setLineSpacing(dp(1),1.05f);t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);t.setFallbackLineSpacing(true);return t;}
  void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  void hgap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(n),1));}
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
@@ -346,7 +346,7 @@ public final class MainActivity extends Activity {
  void home(){new Planner(this).show();}
  SharedPreferences prefs(){return getSharedPreferences("irin",0);}
  TextView option(String title,String key,String[] labels){
-  int value=prefs().getInt(key,key.equals("haptic")?2:0);
+  int value=UiState.index(prefs().getInt(key,key.equals("haptic")?2:0),labels.length);
   return button(title+" · "+labels[value],false,()->sheet(title,labels,n->{
    prefs().edit().putInt(key,n).apply();
    if(key.equals("haptic")){pulse();int y=pages.getScrollY();navigate("settings");restorePosition(y);return;}
@@ -587,7 +587,24 @@ public final class MainActivity extends Activity {
   }
   Form(){scroll.setVerticalScrollBarEnabled(false);scroll.setBackground(new Scenery(MainActivity.this,paper,0));content.setPadding(dp(Design.EDGE),dp(Design.CONTROL_GAP),dp(Design.EDGE),dp(Design.CONTROL_GAP));scroll.addView(content);}
   EditText field(String label,String value,boolean multi){return field(content,label,value,multi);}
-  EditText field(LinearLayout parent,String label,String value,boolean multi){line(parent,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(Design.size(16,prefs().getInt("scale",0)));e.setMinHeight(dp(Design.TOUCH));e.setLineSpacing(dp(2),1.06f);e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(Design.INSET),dp(Design.CONTROL_GAP),dp(Design.INSET),dp(Design.CONTROL_GAP));e.setBackground(bg(surface,Design.RADIUS,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,Design.RADIUS,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){e.setMinLines(3);e.setGravity(Gravity.TOP);}else e.setSingleLine(true);e.setTypeface(song);parent.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(parent,Design.GAP);return e;}
+  EditText field(LinearLayout parent,String label,String value,boolean multi){line(parent,label,13,true);EditText e=new EditText(MainActivity.this);e.setVerticalScrollBarEnabled(false);e.setHorizontalScrollBarEnabled(false);e.setText(value);e.setTextSize(Design.size(16,prefs().getInt("scale",0)));e.setMinHeight(dp(Design.TOUCH));e.setLineSpacing(dp(2),1.06f);e.setTextColor(ink);e.setHintTextColor(muted);e.setPadding(dp(Design.INSET),dp(Design.CONTROL_GAP),dp(Design.INSET),dp(Design.CONTROL_GAP));e.setBackground(bg(surface,Design.RADIUS,true));e.setOnFocusChangeListener((v,focus)->{GradientDrawable g=bg(surface,Design.RADIUS,true);if(focus)g.setStroke(dp(2),accent);v.setBackground(g);});e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(multi?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));if(multi){
+   e.setMinLines(3);e.setGravity(Gravity.TOP);
+   e.setOnTouchListener(new View.OnTouchListener(){
+    float lastY;
+    public boolean onTouch(View view,MotionEvent event){
+     int action=event.getActionMasked();
+     if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_MOVE){
+      boolean inside=action==MotionEvent.ACTION_DOWN?
+       view.canScrollVertically(1)||view.canScrollVertically(-1):
+       view.canScrollVertically(event.getY()<lastY?1:-1);
+      view.getParent().requestDisallowInterceptTouchEvent(inside);lastY=event.getY();
+     }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+      view.getParent().requestDisallowInterceptTouchEvent(false);
+     }
+     return false;
+    }
+   });
+  }else e.setSingleLine(true);e.setTypeface(song);parent.addView(e,new LinearLayout.LayoutParams(-1,-2));gap(parent,Design.GAP);return e;}
   Spinner select(String label,String[] choices,int index){line(content,label,13,true);Spinner s=choiceMenu(choices);s.setSelection(Math.max(0,Math.min(index,choices.length-1)));content.addView(s);gap(content,Design.GAP);return s;}
   CheckBox check(String label,boolean v){CheckBox c=new CheckBox(MainActivity.this);c.setText(label);c.setTypeface(song);c.setTextColor(ink);c.setChecked(v);content.addView(c);gap(content,Design.CONTROL_GAP);return c;}
   void show(String title,String positive,Work<JSONObject> payload,java.util.function.Consumer<JSONObject> on){AlertDialog d=new AlertDialog.Builder(MainActivity.this).setCustomTitle(title(title)).setView(scroll).setNegativeButton("取消",null).setPositiveButton(positive,null).create();d.getWindow().setWindowAnimations(R.style.IrinSheetMotion);d.getWindow().setGravity(Gravity.BOTTOM);d.setOnShowListener(x->{styleSheet(d);d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{JSONObject b=payload.run();on.accept(b);d.dismiss();}catch(Exception e){toast(message(e));}});});d.show();}
