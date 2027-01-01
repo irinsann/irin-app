@@ -9,10 +9,10 @@ import static im.irin.app.Api.*;
 final class QuickEntry {
  private final MainActivity a;
  private final Modules m;
- private AlertDialog dialog;
+ private EditorialDialog dialog;
  private EditText input;
  private TextView hint;
- private Button next;
+ private MainActivity.Form sheet;
  private android.net.Uri photo;
  private LinearLayout attachment;
  private void attach(android.net.Uri still){
@@ -42,27 +42,25 @@ final class QuickEntry {
   });
   attachment=a.col();form.content.addView(attachment);
   hint=a.text("",14,a.muted,false);form.content.addView(hint);
-  dialog=new AlertDialog.Builder(a).setCustomTitle(form.title(inventoryOnly?"归物 · 智能记录":"智能记录")).setView(form.scroll)
-   .setNegativeButton("关闭",null).setPositiveButton("生成草稿",null).create();
+  form.heightLimit=0;sheet=form;
   input.addTextChangedListener(new android.text.TextWatcher(){
    public void afterTextChanged(android.text.Editable e){items=null;index=0;preview();}
    public void beforeTextChanged(CharSequence s,int p,int c,int n){}
    public void onTextChanged(CharSequence s,int p,int c,int n){}
   });
-  dialog.setOnShowListener(x->{
-   a.styleSheet(dialog);
-   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-   next=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-   next.setOnClickListener(v->submit());
-   preview();
-  });
-  dialog.show();
+  present();
+ }
+ private void present(){
+  if(sheet.scroll.getParent() instanceof android.view.ViewGroup group)group.removeView(sheet.scroll);
+  dialog=new EditorialDialog(a);
+  dialog.editor(inventoryOnly?"归物 · 智能记录":"智能记录",sheet.scroll,"生成草稿",this::submit);
+  dialog.show();preview();
  }
  void preview(){
-  if(next==null||busy)return;
+  if(dialog==null||busy)return;
   String s=m.value(input);
-  next.setEnabled((photo!=null||!s.isEmpty())&&s.length()<=1800);
-  next.setText(items==null?"生成草稿":"核对草稿");
+  dialog.setActionEnabled((photo!=null||!s.isEmpty())&&s.length()<=1800);
+  dialog.setButtonLabel(items==null?"生成草稿":"核对草稿");
   hint.setText(s.length()>1800?"最多 1800 字，请缩短内容":items==null?"可一次输入多件事，由 AI 整理，确认后保存":"待核对 "+(items.length()-index)+" 条 · 编辑原文后将重新解析");
  }
  private String remaining(){
@@ -74,7 +72,7 @@ final class QuickEntry {
   return text.toString();
  }
  void saving(){
-  busy=true;next.setEnabled(false);dialog.dismiss();
+  busy=true;dialog.setActionEnabled(false);dialog.dismiss();
  }
  void saved(){
   if(!a.api.loggedIn()||++index>=items.length()){dialog.dismiss();return;}
@@ -86,13 +84,13 @@ final class QuickEntry {
  void reset(){
   if(a.isDestroyed()||a.isFinishing()||!a.api.loggedIn()){dialog.dismiss();return;}
   busy=false;input.setEnabled(true);preview();
-  if(!dialog.isShowing())dialog.show();
+  if(!dialog.isShowing())present();
  }
  void submit(){
   String source=m.value(input);
   if(busy||(photo==null&&source.isEmpty())||source.length()>1800)return;
   int epoch=a.epoch;
-  busy=true;next.setEnabled(false);input.setEnabled(false);hint.setText("正在整理记录…");
+  busy=true;dialog.setActionEnabled(false);input.setEnabled(false);hint.setText("正在整理记录…");
   JSONArray cached=items;int position=index;
   a.run(()->{
    JSONObject request=obj("module","auto","text",source,"inventory",true,"scope",inventoryOnly?"belongings":"auto");

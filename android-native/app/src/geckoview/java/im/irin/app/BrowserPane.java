@@ -35,6 +35,6 @@ final class BrowserPane extends FrameLayout {
  void active(boolean yes){if(session.isOpen())session.setActive(yes);}
  boolean back(){if(!canBack)return false;session.goBack();return true;}
  void load(String url){session.loadUri(url);}
- void html(String h){session.load(new GeckoSession.Loader().data(h.replace("src:url('/song.ttf')","src:local(serif)"),"text/html"));}
+ void html(String h){session.load(new GeckoSession.Loader().data(h,"text/html"));}
  void destroy(){view.releaseSession();session.close();}
 }

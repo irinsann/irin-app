@@ -20,6 +20,8 @@ import java.util.function.IntConsumer
 
 class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
     var enabled by mutableStateOf(true)
+    var actionEnabled by mutableStateOf(true)
+    var buttonLabel by mutableStateOf("")
     var error by mutableStateOf("")
     var onExit: Runnable? = null
     init {
@@ -42,8 +44,8 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
                                 TextButton(enabled=enabled,onClick={ leave() }) { Text("关闭") }
                                 Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                                if(positive.isNotEmpty()) TextButton(enabled=enabled,onClick={action.run()}) {
-                                    Text(if(enabled)positive else "处理中…")
+                                if(positive.isNotEmpty()) TextButton(enabled=enabled && actionEnabled,onClick={action.run()}) {
+                                    Text(if(enabled)buttonLabel.ifEmpty { positive } else "处理中…")
                                 }
                             }
                             HorizontalDivider()
@@ -64,6 +66,11 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
             AndroidView(factory={ view },modifier=Modifier.fillMaxSize())
         }
     }
+
+    internal fun notebookBody(editor:NoteEditor) {
+        mount("记事本",if(editor.m.notesTrash) "" else "保存",Runnable {editor.saveNote()}) { WritingPage(editor) }
+    }
+    fun notebook(source:Any) = notebookBody(source as NoteEditor)
 
     fun choices(title:String,items:Array<String>,select:IntConsumer) {
         mount(title,"",Runnable {}) {

@@ -32,11 +32,10 @@ final class Updates {
   MainActivity.Form form=a.new Form();
   a.line(form.content,summary,13,false);
   if(!source.isBlank())new ReplyMarkdown(a).show(form.content,source);
-  AlertDialog.Builder builder=new AlertDialog.Builder(a).setCustomTitle(form.title(title)).setView(form.scroll);
-  if(download==null)builder.setPositiveButton("关闭",null);
-  else builder.setNegativeButton("稍后",null).setPositiveButton("下载更新",(dialog,n)->download.run());
-  AlertDialog dialog=builder.create();
-  a.styleSheet(dialog);dialog.show();a.styleSheet(dialog);
+  EditorialDialog dialog=new EditorialDialog(a);
+  form.heightLimit=0;
+  dialog.editor(title,form.scroll,download==null?"":"下载更新",()->{dialog.dismiss();if(download!=null)download.run();});
+  dialog.show();
  }
  void check(){
   if(busy)return;busy=true;a.toast("正在检查更新…");

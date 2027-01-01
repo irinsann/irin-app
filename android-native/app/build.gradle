@@ -78,23 +78,6 @@ dependencies {
 }
 
 
-def songDir = layout.buildDirectory.dir('generated/song/res')
-def song = tasks.register('prepareSong') {
-    def dest = songDir.get().file('font/irin_song.ttf').asFile
-    def digest = '050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9'
-    inputs.property('fontHash',digest)
-    outputs.file(dest)
-    doLast {
-        dest.parentFile.mkdirs()
-        def source = new URL('https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf')
-        def data = source.bytes
-        if (java.security.MessageDigest.getInstance('SHA-256').digest(data).encodeHex().toString() != digest) throw new GradleException('Unexpected Noto Serif SC font digest')
-        dest.bytes = data
-    }
-}
-android.sourceSets.main.res.srcDir(songDir.get().asFile)
-tasks.named('preBuild').configure { dependsOn(song) }
-
 def editorial = layout.buildDirectory.dir('generated/editorial')
 def fonts = tasks.register('prepareEditorialFonts') {
     def filesByName = [
