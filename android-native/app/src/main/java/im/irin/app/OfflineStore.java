@@ -36,7 +36,7 @@ abstract class OfflineStore extends RoomDatabase {
   catch(Exception e){throw new IllegalStateException(e);}
  }
  static boolean allowed(String path){
-  return path.matches("/(diary/entries|diary/me|ledger/transactions|ledger/bootstrap|notes/notes|subscriptions/members|countdown/events|pomodoro/sessions|pomodoro/stats/summary)([?].*)?");
+  return path.matches("/(diary/entries|diary/me|ledger/transactions|ledger/bootstrap|notes/notes(/[a-zA-Z0-9_-]+)?|subscriptions/members|countdown/events|pomodoro/sessions|pomodoro/stats/summary)([?].*)?");
  }
  static void clear(Context c,String scope){
   writes.execute(()->{try{open(c).clear(scope);}catch(Exception ignored){}});

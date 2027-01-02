@@ -13,14 +13,20 @@ import com.patrykandpatrick.vico.compose.common.fill
 import im.irin.app.ui.theme.spacing
 import org.json.JSONObject
 
+private const val ISO_LENGTH = 10
+private const val SHORT_DATE = 5
+private const val DAYS_SHOWN = 7
+private const val CENTS = 100.0
+private const val MINUTE = 60.0
+
 @Composable
 internal fun ActivityChart(rows: List<JSONObject>, focus: Boolean) {
     val points = remember(rows,focus) {
         rows.filter { if(focus) it.optString("type") == "focus" else it.optString("tx_type") == "expense" }
-            .groupBy { it.optString(if(focus) "local_date" else "occurred_at").take(10) }
-            .filterKeys { it.length == 10 }.toSortedMap().entries.toList().takeLast(7).map { day ->
-                day.key.takeLast(5) to day.value.sumOf {
-                    if(focus) it.optLong("actual_seconds")/60.0 else it.optLong("amount_cents")/100.0
+            .groupBy { it.optString(if(focus) "local_date" else "occurred_at").take(ISO_LENGTH) }
+            .filterKeys { it.length == ISO_LENGTH }.toSortedMap().entries.toList().takeLast(DAYS_SHOWN).map { day ->
+                day.key.takeLast(SHORT_DATE) to day.value.sumOf {
+                    if(focus) it.optLong("actual_seconds")/MINUTE else it.optLong("amount_cents")/CENTS
                 }
             }
     }

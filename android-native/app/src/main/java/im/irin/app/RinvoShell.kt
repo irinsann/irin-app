@@ -63,6 +63,9 @@ internal fun pageInsets(top: Dp = Spacing.none, extra: Dp = Spacing.none): Paddi
 
 internal val LocalRefresh = compositionLocalOf { 0 }
 
+private const val LARGE_LABEL_SCALE = 1.2f
+private const val LARGE_GRID = 3
+private const val STANDARD_GRID = 4
 private const val MAX_HISTORY = 24
 
 class RinvoShell(private val a: MainActivity) {
@@ -309,7 +312,7 @@ class RinvoShell(private val a: MainActivity) {
             ) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(horizontal = space.gutter).padding(bottom = space.sm)) {
-                    val columns = if (LocalDensity.current.fontScale > 1.2f) 3 else 4
+                    val columns = if (LocalDensity.current.fontScale > LARGE_LABEL_SCALE) LARGE_GRID else STANDARD_GRID
                     sections.drop(1).forEach { group ->
                         Text(Ui.t(group.title), Modifier.padding(vertical = space.xs).semantics { heading() },
                             style = MaterialTheme.typography.titleMedium)

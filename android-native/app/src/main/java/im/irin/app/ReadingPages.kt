@@ -229,7 +229,22 @@ internal fun Notes(a: MainActivity) {
         items(reader.rows) { note ->
             val title = (if (note.optInt("is_pinned")==1) Ui.t("置顶")+" · " else "") + m.first(note,"display_title","title")
             Entry(title.ifBlank { Ui.t("未命名") },m.date(note,"updated_at")+" "+m.brief(m.first(note,"excerpt","preview","content"))+" "+m.join(Api.array(note,"tags"))) {
-                a.pageRead({ a.api.get("/notes/notes/"+m.id(note)) }, { m.noteDetail(Api.item(it,"note")) })
+                val path = "/notes/notes/"+m.id(note)
+                a.pageRead({
+                    try { a.api.get(path) to false }
+                    catch(e:java.io.IOException) {
+                        if (e is Api.Failure) throw e
+                        (OfflineStore.load(a.api,path) ?: throw e) to true
+                    }
+                }, { (data,offline) ->
+                    val saved=Api.item(data,"note")
+                    if (!offline) m.noteDetail(saved) else {
+                        a.page(m.first(saved,"display_title","title"))
+                        val card=a.card(a.body)
+                        a.line(card,Ui.t("离线副本")+" · "+m.date(saved,"updated_at"),14,false)
+                        ReplyMarkdown(a,true).show(card,m.s(saved,"content"))
+                    }
+                })
             }
         }
         item {

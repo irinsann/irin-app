@@ -1,7 +1,6 @@
 package im.irin.app
 
 import android.graphics.Bitmap
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import coil3.compose.AsyncImage
@@ -95,7 +94,9 @@ internal fun Languages(dialog:EditorialDialog,names:Set<String>,lookup:Map<Strin
 internal object StillPreview {
     @JvmStatic fun open(a: MainActivity, uri: Uri) {
         val window = androidx.activity.ComponentDialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen)
-        window.setContent {
+        val preview = androidx.compose.ui.platform.ComposeView(a)
+        window.setContentView(preview)
+        preview.setContent {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
                 CoilZoomAsyncImage(model=uri, contentDescription=Ui.t("预览"),modifier=Modifier.fillMaxSize())
                 TextButton(onClick={window.dismiss()},modifier=Modifier.align(Alignment.TopEnd).statusBarsPadding()) {

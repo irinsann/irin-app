@@ -47,6 +47,17 @@ class WorkspaceTest {
             a.navigate("home")
         }
         app.onNodeWithText(Ui.t("记录这一刻…")).assertExists()
+        val owner=app.activity.api
+        val path="/notes/notes/synthetic"
+        check(!OfflineStore.allowed("/session") && !OfflineStore.allowed("/assistant"))
+        OfflineStore.save(owner,path,Api.obj("test","local"))
+        app.waitUntil(10000) { OfflineStore.load(owner,path)?.optString("test") == "local" }
+        val original=owner.token
+        owner.token=Api.obj("access_token","other","expires_at",Long.MAX_VALUE)
+        check(OfflineStore.load(owner,path)==null)
+        owner.token=original
+        OfflineStore.clear(owner.context,owner.scope())
+        app.waitUntil(10000) { OfflineStore.load(owner,path)==null }
         fun systemBack(destination:String) {
             app.onNodeWithText(Ui.t("返回")).assertDoesNotExist()
             app.onNodeWithText(Ui.t("速记")).assertDoesNotExist()
