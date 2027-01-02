@@ -39,7 +39,7 @@ class WorkspaceTest {
         app.onNodeWithText("日迹").performClick()
         app.onNodeWithContentDescription("写日迹").assertExists()
         app.onNodeWithText("空间").performClick()
-        app.onNodeWithText("空间").assertIsSelected()
+        app.onNode(hasText("空间") and hasAnyAncestor(hasTestTag("floatingDock"))).assertIsSelected()
         app.onNodeWithText("云盘").assertExists()
         app.onNodeWithText("工具").performClick()
         app.onNodeWithText("翻页时钟").assertExists()
