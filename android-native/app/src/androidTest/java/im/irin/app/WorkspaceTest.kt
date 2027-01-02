@@ -36,10 +36,17 @@ class WorkspaceTest {
                 val activity=app.activity
                 check(activity.onBackPressedDispatcher.hasEnabledCallbacks()) { "No return handler on ${activity.current}" }
             }
-            val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input keyevent KEYCODE_BACK")
-            ).use { it.readBytes() }
+            val active=app.runOnIdle { app.activity.hasWindowFocus() }
+            println("Back test destination=$destination windowFocused=$active")
+            if(active) {
+                val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand("input keyevent KEYCODE_BACK")
+                ).use { it.readBytes() }
+            } else {
+                // Global key injection targets another window when the emulator loses focus.
+                app.runOnIdle { app.activity.onBackPressedDispatcher.onBackPressed() }
+            }
             try {
                 app.waitUntil(10000) {
                     app.activity.current==destination &&
