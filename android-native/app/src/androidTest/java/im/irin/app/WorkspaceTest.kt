@@ -26,10 +26,13 @@ class WorkspaceTest {
         }
         app.onNodeWithText("记录这一刻…").assertExists()
         fun go(title: String) {
-            app.onNodeWithContentDescription("导航菜单").performClick()
-            app.onNode(hasText(title) and hasClickAction()).performClick()
+            app.onNode(hasText(title) and hasAnyAncestor(hasTestTag("floatingDock")))
+                .performClick().assertIsSelected()
         }
-        app.onNodeWithTag("floatingDock").assertDoesNotExist()
+        app.onNodeWithTag("floatingDock").assertIsDisplayed()
+        app.onNodeWithText("今日").assertIsSelected()
+        app.onNodeWithText("智能").assertDoesNotExist()
+        app.onNodeWithContentDescription("导航菜单").assertDoesNotExist()
         app.onNodeWithContentDescription("设置").assertDoesNotExist()
         app.onNodeWithText("番茄钟").performScrollTo().performClick()
         app.onNodeWithTag("floatingDock").assertDoesNotExist()

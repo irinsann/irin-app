@@ -25,6 +25,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import im.irin.app.ui.theme.spacing
 import kotlin.math.*
 
+internal val navIcons = listOf(Icons.Outlined.Home, Icons.Outlined.Book, Icons.Outlined.Folder,
+    Icons.Outlined.Widgets)
+
 @Composable
 internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
     val c=MaterialTheme.colorScheme

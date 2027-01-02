@@ -4,12 +4,19 @@ package im.irin.app
 import android.view.View
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.animateDpAsState
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -18,8 +25,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import im.irin.app.ui.theme.*
 
@@ -166,17 +175,22 @@ class RinvoShell(private val a: MainActivity) {
                         val wide = maxWidth >= TabletWidth
                         val space = MaterialTheme.spacing
                         Row(Modifier.fillMaxSize()) {
+                            if (wide && nav) {
+                                Column(Modifier.width(RailWidth).verticalScroll(rememberScrollState())) {
+                                    sections.forEach { Tab(it, section, Modifier.fillMaxWidth()) }
+                                }
+                                VerticalDivider()
+                            }
                             Column(Modifier.weight(1f)) {
-                                if (!login) {
+                                if (!login && (detail || (screen != "home" && !atIndex))) {
                                     Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        if (screen != "home" || detail) TextButton(onClick = ::back) { Text("返回") }
-                                        Text(if (screen == "home" && !detail) "Rinvo" else caption,
-                                            Modifier.weight(1f).semantics { heading() }, style = if (atIndex || screen == "home") MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
+                                        TextButton(onClick = ::back) { Text("返回") }
+                                        Text(caption, Modifier.weight(1f).semantics { heading() },
+                                            style = MaterialTheme.typography.titleLarge)
                                         if (screen == "drive" && !detail)
                                             TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
                                         if (nav && screen !in setOf("home","language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
-                                        if (nav) WorkspaceMenu(a)
                                     }
                                 }
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -207,6 +221,9 @@ class RinvoShell(private val a: MainActivity) {
                                         }
                                     } }
                                 }
+                                if (!wide && nav && !WindowInsets.isImeVisible) {
+                                    FloatingDock(section,Modifier.align(Alignment.CenterHorizontally))
+                                }
                             }
                         }
                     }
@@ -217,31 +234,63 @@ class RinvoShell(private val a: MainActivity) {
 
     }
 
-}
-
-@Composable
-private fun WorkspaceMenu(a: MainActivity) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) { Icon(Icons.Outlined.Menu, "导航菜单") }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            sections.forEach { section ->
-                DropdownMenuItem(
-                    text = { Text(section.title) },
-                    leadingIcon = {
-                        Icon(when (section.title) {
-                            "今日" -> Icons.Outlined.Home
-                            "记录" -> Icons.Outlined.Book
-                            "空间" -> Icons.Outlined.Folder
-                            else -> Icons.Outlined.Widgets
-                        }, null)
-                    },
-                    onClick = {
-                        expanded = false
-                        a.navigate(if (section.title == "今日") "home" else section.title)
+    @Composable
+    private fun FloatingDock(active: Section?, modifier: Modifier) {
+        val space = MaterialTheme.spacing
+        val colors = MaterialTheme.colorScheme
+        // Reserve the measured height, including enlarged labels, above the gesture inset.
+        Surface(
+            modifier = modifier.padding(horizontal = space.sm, vertical = space.xs)
+                .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = if (a.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
+            shadowElevation = space.dockShadow,
+        ) {
+            Row(Modifier.selectableGroup().padding(space.xs),
+                verticalAlignment = Alignment.CenterVertically) {
+                sections.forEach { item ->
+                    val selected = item == active
+                    val fill by animateColorAsState(
+                        if (selected) colors.primary else Color.Transparent, label = "Dock 选中背景")
+                    val ink by animateColorAsState(
+                        if (selected) colors.onPrimary else colors.onSurfaceVariant, label = "Dock 图标")
+                    Column(
+                        Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
+                            .selectable(selected, role = Role.Tab) { openSection(item) }
+                            .heightIn(min = space.touch).padding(vertical = space.xs / 2),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(navIcons[sections.indexOf(item)], null, tint = ink)
+                        Text(item.title, color = ink, style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center)
                     }
-                )
+                }
             }
+        }
+    }
+
+    private fun openSection(item: Section) {
+        val route = when(item.title) { "今日" -> "home"; else -> item.title }
+        if (screen != route) a.navigate(route)
+    }
+
+    @Composable private fun Tab(item: Section, active: Section?, modifier: Modifier) {
+        val selected = item == active
+        val spacing = MaterialTheme.spacing
+        Column(modifier.selectable(selected,role = Role.Tab) {
+            openSection(item)
+        }.heightIn(min = spacing.touch).padding(vertical = spacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            val width by animateDpAsState(if(selected) spacing.xxl else spacing.lg,label="导航选中")
+            Box(Modifier.width(width).height(spacing.lg).background(
+                if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                MaterialTheme.shapes.extraLarge),contentAlignment=Alignment.Center) {
+                Icon(navIcons[sections.indexOf(item)],null,tint=if(selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(item.title,textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
+                color=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
