@@ -4,19 +4,12 @@ package im.irin.app
 import android.view.View
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Color
-import androidx.compose.animation.core.animateDpAsState
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -25,10 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import im.irin.app.ui.theme.*
 
@@ -38,8 +29,10 @@ internal val sections = listOf(
     Section("今日", mapOf("home" to "今日")),
     Section("记录", linkedMapOf("diary" to "日迹", "ledger" to "记账本", "notes" to "记事本")),
     Section("空间", linkedMapOf("drive" to "云盘", "pics" to "托管", "belongings" to "归物", "localsend" to "局域网互传", "share" to "文件导入")),
-    Section("工具", linkedMapOf("pomodoro" to "番茄钟", "countdown" to "倒数日", "subscriptions" to "订阅管理", "clock" to "翻页时钟")),
-    Section("智能", linkedMapOf("chat" to "AI 对话", "language" to "翻译", "lookup" to "查词")),
+    Section("工具", linkedMapOf(
+        "pomodoro" to "番茄钟", "countdown" to "倒数日", "subscriptions" to "订阅管理", "clock" to "翻页时钟",
+        "chat" to "AI 对话", "language" to "翻译", "lookup" to "查词", "settings" to "设置",
+    )),
 )
 
 internal fun destination(key: String) = sections.firstOrNull { key in it.routes || key == it.title }
@@ -151,7 +144,6 @@ class RinvoShell(private val a: MainActivity) {
             !signed -> a.finish()
             screen == "settings" -> a.navigate(a.beforeSettings)
             screen == "home" -> a.moveTaskToBack(true)
-            destination(screen)?.title=="记录" -> a.navigate("home")
             else -> a.navigate(destination(screen)?.title?.takeUnless { it == screen } ?: "home")
         }
     }
@@ -169,41 +161,26 @@ class RinvoShell(private val a: MainActivity) {
                     val atIndex = screen == section?.title
                     val login = !signed && screen != "share" && !detail
                     val nav = signed && !detail && screen != "settings" && screen != "pomodoro"
-                    val records = !detail && section?.title == "记录"
                     BackHandler(!login && (screen != "home" || detail)) { back() }
                     BoxWithConstraints(Modifier.safeDrawingPadding().imePadding()) {
                         val wide = maxWidth >= TabletWidth
                         val space = MaterialTheme.spacing
                         Row(Modifier.fillMaxSize()) {
-                            if (wide && nav) {
-                                Column(Modifier.width(RailWidth).verticalScroll(rememberScrollState())) {
-                                    sections.forEach { Tab(it, section, Modifier.fillMaxWidth()) }
-                                }
-                                VerticalDivider()
-                            }
                             Column(Modifier.weight(1f)) {
                                 if (!login) {
                                     Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        if ((screen != "home" && !records && !atIndex) || detail) TextButton(onClick = ::back) { Text("返回") }
-                                        Text(if(records) "记录" else if (screen == "home" && !detail) "Rinvo" else caption,
-                                            Modifier.weight(1f).semantics { heading() }, style = if (atIndex || records || screen == "home") MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
+                                        if (screen != "home" || detail) TextButton(onClick = ::back) { Text("返回") }
+                                        Text(if (screen == "home" && !detail) "Rinvo" else caption,
+                                            Modifier.weight(1f).semantics { heading() }, style = if (atIndex || screen == "home") MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
                                         if (screen == "drive" && !detail)
                                             TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
                                         if (nav && screen !in setOf("home","language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
-                                        if (nav && screen != "share") IconButton(onClick = { a.navigate("settings") }) { Icon(Icons.Outlined.Settings,"设置") }
-                                    }
-                                    if(records) {
-                                        val routes=sections[1].routes
-                                        Box(Modifier.padding(horizontal=space.sm,vertical=space.xs)) {
-                                            SwitchStrip(routes.values.toList(),routes.keys.indexOf(screen).coerceAtLeast(0)) {
-                                                a.navigate(routes.keys.elementAt(it))
-                                            }
-                                        }
+                                        if (nav) WorkspaceMenu(a)
                                     }
                                 }
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                                    val split = wide && !records && section != null && screen != "home" && !atIndex && nav
+                                    val split = wide && section != null && screen != "home" && !atIndex && nav
                                     if (split) {
                                         Directory(a,section!!,screen,Modifier.width(IndexWidth))
                                         VerticalDivider()
@@ -211,7 +188,6 @@ class RinvoShell(private val a: MainActivity) {
                                     Box(Modifier.weight(1f).fillMaxHeight()) { Content {
                                         when {
                                             login -> Login(a)
-                                            atIndex && records -> key(revision) { Journal(a) }
                                             atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
                                             !detail && screen == "settings" -> key(revision) { Preferences(a) }
                                             !detail && screen == "home" -> key(revision) { Today(a) }
@@ -231,9 +207,6 @@ class RinvoShell(private val a: MainActivity) {
                                         }
                                     } }
                                 }
-                                if (!wide && nav && !WindowInsets.isImeVisible) {
-                                    FloatingDock(section,Modifier.align(Alignment.CenterHorizontally))
-                                }
                             }
                         }
                     }
@@ -244,63 +217,31 @@ class RinvoShell(private val a: MainActivity) {
 
     }
 
-    @Composable
-    private fun FloatingDock(active: Section?, modifier: Modifier) {
-        val space = MaterialTheme.spacing
-        val colors = MaterialTheme.colorScheme
-        // Reserve the measured height, including enlarged labels, above the gesture inset.
-        Surface(
-            modifier = modifier.padding(horizontal = space.sm, vertical = space.xs)
-                .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = if (a.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
-            shadowElevation = space.dockShadow,
-        ) {
-            Row(Modifier.selectableGroup().padding(space.xs),
-                verticalAlignment = Alignment.CenterVertically) {
-                sections.forEach { item ->
-                    val selected = item == active
-                    val fill by animateColorAsState(
-                        if (selected) colors.primary else Color.Transparent, label = "Dock 选中背景")
-                    val ink by animateColorAsState(
-                        if (selected) colors.onPrimary else colors.onSurfaceVariant, label = "Dock 图标")
-                    Column(
-                        Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
-                            .selectable(selected, role = Role.Tab) { openSection(item) }
-                            .heightIn(min = space.touch).padding(vertical = space.xs / 2),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(navIcons[sections.indexOf(item)], null, tint = ink)
-                        Text(item.title, color = ink, style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun WorkspaceMenu(a: MainActivity) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) { Icon(Icons.Outlined.Menu, "导航菜单") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            sections.forEach { section ->
+                DropdownMenuItem(
+                    text = { Text(section.title) },
+                    leadingIcon = {
+                        Icon(when (section.title) {
+                            "今日" -> Icons.Outlined.Home
+                            "记录" -> Icons.Outlined.Book
+                            "空间" -> Icons.Outlined.Folder
+                            else -> Icons.Outlined.Widgets
+                        }, null)
+                    },
+                    onClick = {
+                        expanded = false
+                        a.navigate(if (section.title == "今日") "home" else section.title)
                     }
-                }
+                )
             }
-        }
-    }
-
-    private fun openSection(item: Section) {
-        val route = when(item.title) { "今日" -> "home"; "记录" -> "diary"; else -> item.title }
-        if (screen != route) a.navigate(route)
-    }
-
-    @Composable private fun Tab(item: Section, active: Section?, modifier: Modifier) {
-        val selected = item == active
-        val spacing = MaterialTheme.spacing
-        Column(modifier.selectable(selected,role = Role.Tab) {
-            openSection(item)
-        }.heightIn(min = spacing.touch).padding(vertical = spacing.xs),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            val width by animateDpAsState(if(selected) spacing.xxl else spacing.lg,label="导航选中")
-            Box(Modifier.width(width).height(spacing.lg).background(
-                if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                MaterialTheme.shapes.extraLarge),contentAlignment=Alignment.Center) {
-                Icon(navIcons[sections.indexOf(item)],null,tint=if(selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(item.title,textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
-                color=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -337,7 +278,14 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
         val s = MaterialTheme.spacing
         val c = MaterialTheme.colorScheme
         section.routes.forEach { (id, name) ->
+            if (id == "chat" || id == "settings") {
+                HorizontalDivider(Modifier.padding(vertical=s.xs),color=c.surfaceContainerHighest)
+            }
             val symbol = when(id) {
+                "settings" -> Icons.Outlined.Settings
+                "ledger" -> Icons.Outlined.Receipt
+                "notes" -> Icons.Outlined.Description
+                "lookup" -> Icons.Outlined.Search
                 "drive" -> Icons.Outlined.Cloud
                 "pics" -> Icons.Outlined.Image
                 "belongings" -> Icons.Outlined.Inventory2
