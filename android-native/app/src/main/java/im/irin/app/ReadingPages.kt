@@ -41,7 +41,7 @@ internal fun Preferences(a: MainActivity) {
             a.recreate()
         }
         Preference(a,Ui.t("字号"),"scale",arrayOf(Ui.t("标准"),Ui.t("大"),Ui.t("特大")))
-        Preference(a,Ui.t("切页振动"),"haptic",arrayOf(Ui.t("关闭"),Ui.t("轻"),Ui.t("中"),Ui.t("强")),2)
+        Preference(a,Ui.t("切页振动"),"haptic",arrayOf(Ui.t("关闭"),Ui.t("轻"),Ui.t("中"),Ui.t("强")))
         Title(Ui.t("存储"))
         Entry(Ui.t("下载中心")) { DriveDownloads.panel(a) }
         Entry(Ui.t("图片缓存上限"),used) { a.cacheLimit() }
@@ -60,14 +60,16 @@ internal fun Preferences(a: MainActivity) {
 }
 
 @Composable
-private fun Preference(a: MainActivity, title: String, key: String, labels: Array<String>, default: Int = 0) {
-    val prefs = a.prefs()
-    var index by remember { mutableIntStateOf(UiState.index(if(key=="haptic") NavigationSettings.level(a) else prefs.getInt(key,default),labels.size)) }
+private fun Preference(a: MainActivity, title: String, key: String, labels: Array<String>) {
+    var index by remember { mutableIntStateOf(UiState.index(NavigationSettings.get(a,key),labels.size)) }
     Entry(title,labels[index]) {
         a.sheet(title,labels) { value ->
-            if(key=="haptic") NavigationSettings.set(a,value) else prefs.edit().putInt(key,value).apply()
-            index = value
-            if (key == "haptic") a.pulse() else a.recreate()
+            NavigationSettings.set(a,key,value) {
+                if (!a.isDestroyed && !a.isFinishing) {
+                    index = value
+                    if (key == "haptic") a.pulse() else a.recreate()
+                }
+            }
         }
     }
 }

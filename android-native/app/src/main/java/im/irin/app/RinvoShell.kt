@@ -207,7 +207,7 @@ class RinvoShell(private val a: MainActivity) {
             val current = panel ?: return@setContent
             RinvoTheme(a.dark, a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
-                val scale = userScale(a.prefs().getInt("scale",0))
+                val scale = userScale(NavigationSettings.get(a,"scale"))
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
                     androidx.compose.ui.unit.Density(density.density, density.fontScale * scale)) {
                 Surface(Modifier.fillMaxSize()) {

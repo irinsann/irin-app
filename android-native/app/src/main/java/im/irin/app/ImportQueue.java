@@ -101,60 +101,6 @@ final class ImportQueue {
  }
  void upload(List<Inbox.Item> batch,String parent,boolean pics){
   if(a.uploading||a.staging||!a.api.loggedIn())return;
-  if(!pics){CloudUpload.enqueue(a,batch,parent);return;}
-  Api api=a.api;JSONObject session=api.token;
-  a.uploading=true;show();
-  a.run(()->{
-   List<String> failed=new ArrayList<>();
-   Map<Inbox.Item,Inbox.Item> pairs=pics?LivePhoto.pairs(batch,x->x.name):new HashMap<>();
-   pairs.entrySet().removeIf(e->!e.getKey().media.startsWith("image/")||!e.getValue().media.startsWith("video/"));
-   Set<Inbox.Item> movies=new HashSet<>(pairs.values());
-   Map<Inbox.Item,String> saved=new HashMap<>();
-   List<Inbox.Item> order=new ArrayList<>(batch);
-   order.sort(Comparator.comparingInt(x->movies.contains(x)?0:1));
-   for(Inbox.Item i:order){
-    if(session!=api.token||!api.loggedIn())throw new IOException("会话已更改，请重新登录后重试");
-    Signals.Upload report=new Signals.Upload(a,i.name,i.size);boolean ok=false;
-    try{
-     if(!i.file.isFile()||i.file.length()!=i.size)throw new IOException("本机副本不完整");
-     if(pics){
-      if(!media(i))throw new IOException("不支持的媒体");
-      MediaType type=MediaType.get(i.media);
-      Inbox.Item movie=pairs.get(i);
-      if(movie!=null&&!saved.containsKey(movie))throw new IOException("请重试上传配套视频");
-      okhttp3.RequestBody body=report.body(i.file,type);
-      if(movie!=null)body=new okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
-        .addFormDataPart("files",i.name,body).addFormDataPart("live_movie",saved.get(movie)).build();
-      JSONObject result=api.binary("POST","/pics/upload?filename="+Api.path(i.name),body);
-      if(movies.contains(i)){
-       String key=result.optString("md5");
-       if(!key.matches("[0-9a-f]{32}")||result.optString("url").isEmpty())throw new IOException("未取得动态视频标识");
-       saved.put(i,key);
-      }
-      if(movie!=null){
-       JSONObject live=Api.item(result,"image").optJSONObject("live");
-       if(live==null)throw new IOException("照片已保存，动态关联未完成");
-       if(!live.optString("url").contains(saved.get(movie)))throw new IOException("照片已有其他动态内容，请分开上传");
-       a.inbox.remove(movie);
-      }
-      if(result.optString("url").isEmpty())throw new IOException("托管未返回链接");
-     }else Inbox.upload(api,i,parent,report);
-     ok=true;if(!movies.contains(i))a.inbox.remove(i);
-    }catch(Api.Failure e){if(e.status==401)throw e;failed.add(i.name+" · "+MainActivity.message(e));}
-    catch(Exception e){failed.add(i.name+" · "+MainActivity.message(e));}
-    finally{report.finish(ok);}
-   }
-   return failed;
-  },failed->{
-   a.uploading=false;
-   if("share".equals(a.current)){
-    if(a.inbox.items().isEmpty()){
-     if(!pics){a.modules.folder=parent;a.modules.driveView="files";}
-     a.navigate(pics?"pics":"drive");
-    }else show();
-   }
-   if(!failed.isEmpty())a.alert("未完成的文件已保留",String.join("\n",failed));
-   else a.toast("已上传 "+batch.size()+" 个文件");
-  },()->{a.uploading=false;if("share".equals(a.current)&&a.api.loggedIn())show();});
+  CloudUpload.enqueue(a,batch,parent,pics);
  }
 }

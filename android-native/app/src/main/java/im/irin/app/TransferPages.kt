@@ -54,6 +54,7 @@ internal fun Imports(a: MainActivity) {
         Column(Modifier.padding(MaterialTheme.spacing.md)) {
             Text(a.shell.progress,Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             LinearProgressIndicator(Modifier.fillMaxWidth())
+            if(a.uploading) TextButton(onClick={CloudUpload.cancel(a);queue.show()}) { Text(Ui.t("取消")) }
         }
         return
     }

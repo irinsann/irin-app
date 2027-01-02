@@ -32,11 +32,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  interface Work<T>{T run()throws Exception;}
  interface Success<T>{void accept(T result)throws Exception;}
  @Override protected void attachBaseContext(Context base){
-  int mode=base.getSharedPreferences("irin",0).getInt("mode",0);
+  int mode=NavigationSettings.get(base,"mode");
   if(mode!=0){Configuration c=new Configuration(base.getResources().getConfiguration());c.uiMode=(c.uiMode&~Configuration.UI_MODE_NIGHT_MASK)|(mode==2?Configuration.UI_MODE_NIGHT_YES:Configuration.UI_MODE_NIGHT_NO);base=base.createConfigurationContext(c);}
   Configuration localized=new Configuration(base.getResources().getConfiguration());
   android.os.LocaleList locales=localized.getLocales();
-  Ui.language=Ui.resolve(base.getSharedPreferences("irin",0).getInt("language",0),
+  Ui.language=Ui.resolve(NavigationSettings.get(base,"language"),
       locales.isEmpty()?"":locales.get(0).getLanguage());
   localized.setLocale(java.util.Locale.forLanguageTag(Ui.language));
   super.attachBaseContext(base.createConfigurationContext(localized));
@@ -44,14 +44,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  @Override public void onCreate(Bundle b){super.onCreate(b);NativeRuntime.verify();NavigationSettings.load(this);api=new Api(this);inbox=new Inbox(this);modules=new Modules(this);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);build();shell.install();Signals.setup(this);CloudTransfer.restore(api);CloudUpload.restore(this);if(b==null)handle(getIntent());if(staging)return;if(!api.loggedIn())loginPage();else if(!inbox.items().isEmpty())sharePage();else navigate(b!=null?b.getString("page","home"):"home");}
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);}
  @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);}
- @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(dark==((c.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)||prefs().getInt("mode",0)!=0)return;build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
+ @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(dark==((c.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)||NavigationSettings.get(this,"mode")!=0)return;build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
  void returnToList(){navigate(current);}
  Typeface song;
  NoteEditor notebook;
  static final int RADIUS=ViewTokens.RADIUS;
  void theme(){
-  song=prefs().getInt("font",0)==1?Typeface.create(getResources().getFont(R.font.song),400,false):Typeface.DEFAULT;
-  int mode=prefs().getInt("mode",0);
+  song=NavigationSettings.get(this,"font")==1?Typeface.create(getResources().getFont(R.font.song),400,false):Typeface.DEFAULT;
+  int mode=NavigationSettings.get(this,"mode");
   dark=mode==2||mode==0&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
   shell.palette();
  }
@@ -64,7 +64,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   v.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),bg(c,radius,stroke),bg(Color.WHITE,radius,false)));
  }
  void pulse(){
-  int level=NavigationSettings.level(this);
+  int level=NavigationSettings.get(this,"haptic");
   if(level<=0||level>3||!root.isHapticFeedbackEnabled())return;
   try{
    if(android.provider.Settings.System.getInt(getContentResolver(),"haptic_feedback_enabled",1)==0)return;
