@@ -1,5 +1,8 @@
 package im.irin.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import android.app.AlarmManager
 import android.content.Intent
 import android.net.Uri
@@ -115,32 +118,34 @@ internal fun Today(a: MainActivity) {
     val gap = MaterialTheme.spacing
     LazyColumn(contentPadding = PaddingValues(horizontal = gap.md,vertical = gap.sm)) {
         item {
-            Text(DiaryTime.heading(DiaryTime.today()),style = MaterialTheme.typography.titleMedium,
-                modifier=Modifier.padding(bottom=gap.xs))
             Dashboard(a)
-            Title("当日安排")
-            Text(DiaryTime.heading(day.toString()),style=MaterialTheme.typography.titleSmall)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { select(day.minusDays(1)) }) { Text("前一天") }
-                TextButton(onClick = {
-                    android.app.DatePickerDialog(a,{ _,year,month,date -> select(LocalDate.of(year,month+1,date)) },
-                        day.year,day.monthValue-1,day.dayOfMonth).show()
-                }) { Text("选择日期") }
-                TextButton(onClick = { select(day.plusDays(1)) }) { Text("后一天") }
+            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                Text("当日安排",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
+                TextButton(onClick = { planner.choose(day) }) { Text("添加安排") }
+            }
+            Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    IconButton(onClick={select(day.minusDays(1))}) { Icon(Icons.Outlined.ChevronLeft,"前一天") }
+                    TextButton(modifier=Modifier.weight(1f),onClick = {
+                        android.app.DatePickerDialog(a,{ _,year,month,date -> select(LocalDate.of(year,month+1,date)) },
+                            day.year,day.monthValue-1,day.dayOfMonth).show()
+                    }) { Text(DiaryTime.heading(day.toString())) }
+                    IconButton(onClick={select(day.plusDays(1))}) { Icon(Icons.Outlined.ChevronRight,"后一天") }
+                }
             }
             if (day.toString()!=DiaryTime.today()) TextButton(onClick = { select(LocalDate.now(DiaryTime.ZONE)) }) { Text("回到今天") }
-            HorizontalDivider()
+            Spacer(Modifier.height(gap.xs))
             a.modules.restoreTimer()
             if (a.modules.timer.optString("id").isNotEmpty()) {
                 Entry(if (a.modules.timer.optBoolean("paused")) "计时已暂停" else "正在计时","查看番茄钟") { a.navigate("pomodoro") }
             }
-            OutlinedButton(onClick = { planner.choose(day) },modifier=Modifier.fillMaxWidth()) { Text("添加安排") }
             reader.Feedback { load() }
             if (reader.rows.isNotEmpty() && events.none { it.first == day }) Text("当天没有安排")
         }
         items(events.filter { it.first == day }) { (_,item) ->
             Entry(item.optString("title"),item.optString("note")) { planner.edit(item,item,false) }
         }
+        item { Recent(a) }
         if (events.any { it.first > day }) item { Title("接下来") }
         items(events.filter { it.first > day }) { (date,item) ->
             Entry(item.optString("title"),DiaryTime.heading(date.toString())) { planner.edit(item,item,false) }

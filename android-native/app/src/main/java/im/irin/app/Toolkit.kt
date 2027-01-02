@@ -59,17 +59,15 @@ private fun ShortcutTile(item:Shortcut,modifier:Modifier,compact:Boolean) {
     val scale by animateFloatAsState(if(pressed) PRESS_SCALE else 1f,label="快捷操作")
     val touch=modifier.graphicsLayer { scaleX=scale;scaleY=scale }.clip(MaterialTheme.shapes.medium)
         .clickable(interactionSource=source,indication=LocalIndication.current,role=Role.Button,onClick=item.action)
-    if(compact) Column(touch,horizontalAlignment=Alignment.CenterHorizontally) {
-        Box(Modifier.size(s.touch).background(if(item.label=="记一笔")c.tertiaryContainer else c.secondaryContainer,
-            MaterialTheme.shapes.large),contentAlignment=Alignment.Center) {
-            Icon(item.icon,null,tint=if(item.label=="记一笔")c.onTertiaryContainer else c.primary)
-        }
-        Text(item.label,Modifier.padding(top=s.xs),style=MaterialTheme.typography.labelMedium)
-    } else Row(touch.background(c.surfaceContainer).heightIn(min=s.touch).padding(horizontal=s.xs),
+    if(compact) Column(touch.heightIn(min=s.touch).padding(vertical=s.xs),
+        horizontalAlignment=Alignment.CenterHorizontally) {
+        Icon(item.icon,null,tint=c.primary)
+        Text(item.label,Modifier.padding(top=s.xs),style=MaterialTheme.typography.labelSmall,
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+    } else Row(touch.background(c.surfaceContainer).heightIn(min=s.touch).padding(horizontal=s.sm),
         horizontalArrangement=Arrangement.spacedBy(s.xs),verticalAlignment=Alignment.CenterVertically) {
         Icon(item.icon,null,tint=c.primary)
-        Text(item.label,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
-        Icon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
+        Text(item.label,style=MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -78,41 +76,47 @@ internal fun Dashboard(a:MainActivity) {
     val s=MaterialTheme.spacing
     val c=MaterialTheme.colorScheme
     val m=a.modules
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.secondaryContainer)
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(c.primary)
         .padding(horizontal=s.sm,vertical=s.xs)) {
-        Box(Modifier.fillMaxWidth().heightIn(min=s.touch).clickable(onClickLabel="智能记录") { QuickEntry(a).open("") },
-            contentAlignment=Alignment.CenterStart) { Text("记录这一刻…",color=c.onSecondaryContainer) }
+        Column(Modifier.fillMaxWidth().clickable(onClickLabel="智能记录") { QuickEntry(a).open("") }
+            .padding(vertical=s.xs)) {
+            Text(DiaryTime.heading(DiaryTime.today()),color=c.onPrimary,style=MaterialTheme.typography.labelMedium)
+            Text("记录这一刻…",Modifier.padding(top=s.xs),color=c.onPrimary,style=MaterialTheme.typography.headlineLarge)
+        }
         Row(verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick={QuickEntry(a).withImage()}) { Icon(Icons.Outlined.Image,"添加图片") }
-            IconButton(onClick={QuickEntry(a).open("")}) { Icon(Icons.Outlined.Edit,"文字输入") }
+            IconButton(onClick={QuickEntry(a).withImage()}) { Icon(Icons.Outlined.Image,"添加图片",tint=c.onPrimary) }
+            IconButton(onClick={QuickEntry(a).open("")}) { Icon(Icons.Outlined.Edit,"文字输入",tint=c.onPrimary) }
             Spacer(Modifier.weight(1f))
-            Button(onClick={QuickEntry(a).withVoice()}) { Icon(Icons.Outlined.Mic,null);Text("语音") }
+            Button(onClick={QuickEntry(a).withVoice()},colors=ButtonDefaults.buttonColors(
+                containerColor=c.onPrimary,contentColor=c.primary)) {
+                Icon(Icons.Outlined.Mic,null)
+                Text("语音",Modifier.padding(start=s.xs))
+            }
         }
     }
     Row(Modifier.fillMaxWidth().padding(top=s.sm)) {
         listOf(Shortcut("写日迹",Icons.Outlined.CalendarToday){m.diaryEdit(null)},
-            Shortcut("记一笔",Icons.Outlined.Edit){m.txEdit(null,null)},
+            Shortcut("记一笔",Icons.Outlined.Receipt){m.txEdit(null,null)},
             Shortcut("新建笔记",Icons.Outlined.Description){m.noteEdit(null)},
             Shortcut("上传",Icons.Outlined.CloudUpload){a.pick("*/*",true){a.stage(it,null)}})
             .forEach { ShortcutTile(it,Modifier.weight(1f),true) }
     }
-    Title("常用工具")
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=s.xs),
+        horizontalArrangement=Arrangement.spacedBy(s.xs)) {
     listOf(Shortcut("番茄钟",Icons.Outlined.Timer){a.navigate("pomodoro")},
         Shortcut("云盘",Icons.Outlined.Cloud){a.navigate("drive")},
         Shortcut("翻译",Icons.Outlined.Translate){a.navigate("language")},
-        Shortcut("倒数日",Icons.Outlined.Event){a.navigate("countdown")}).chunked(2).forEach { pair ->
-        Row(Modifier.padding(bottom=s.xs),horizontalArrangement=Arrangement.spacedBy(s.xs)) {
-            pair.forEach { ShortcutTile(it,Modifier.weight(1f),false) }
+        Shortcut("倒数日",Icons.Outlined.Event){a.navigate("countdown")}).forEach {
+            ShortcutTile(it,Modifier,false)
         }
     }
-    Recent(a)
 }
 
 private data class Latest(val stamp:String,val label:String,val icon:ImageVector,val action:()->Unit)
 private const val MAX_RECENT=3
 
 @Composable
-private fun Recent(a:MainActivity) {
+internal fun Recent(a:MainActivity) {
     val m=a.modules
     val diary=remember { Reader(a) }
     val notes=remember { Reader(a) }

@@ -3,10 +3,9 @@ package im.irin.app
 
 import android.view.View
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.animateColorAsState
@@ -186,9 +185,9 @@ class RinvoShell(private val a: MainActivity) {
                                 if (!login) {
                                     Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        if ((screen != "home" && !records) || detail) TextButton(onClick = ::back) { Text("返回") }
+                                        if ((screen != "home" && !records && !atIndex) || detail) TextButton(onClick = ::back) { Text("返回") }
                                         Text(if(records) "记录" else if (screen == "home" && !detail) "Rinvo" else caption,
-                                            Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                                            Modifier.weight(1f).semantics { heading() }, style = if (atIndex || records || screen == "home") MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
                                         if (screen == "drive" && !detail)
                                             TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
                                         if (nav && screen !in setOf("home","language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
@@ -253,7 +252,7 @@ class RinvoShell(private val a: MainActivity) {
         Surface(
             modifier = modifier.padding(horizontal = space.sm, vertical = space.xs)
                 .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
-            shape = CircleShape,
+            shape = MaterialTheme.shapes.extraLarge,
             color = if (a.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
             shadowElevation = space.dockShadow,
         ) {
@@ -262,11 +261,11 @@ class RinvoShell(private val a: MainActivity) {
                 sections.forEach { item ->
                     val selected = item == active
                     val fill by animateColorAsState(
-                        if (selected) colors.primaryContainer else Color.Transparent, label = "Dock 选中背景")
+                        if (selected) colors.primary else Color.Transparent, label = "Dock 选中背景")
                     val ink by animateColorAsState(
-                        if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, label = "Dock 图标")
+                        if (selected) colors.onPrimary else colors.onSurfaceVariant, label = "Dock 图标")
                     Column(
-                        Modifier.weight(1f).clip(CircleShape).background(fill)
+                        Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
                             .selectable(selected, role = Role.Tab) { openSection(item) }
                             .heightIn(min = space.touch).padding(vertical = space.xs / 2),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -308,22 +307,26 @@ class RinvoShell(private val a: MainActivity) {
 
 @Composable
 internal fun Entry(label: String, value: String = "", selected: Boolean = false, onClick: () -> Unit) {
-    TextButton(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(label, style = MaterialTheme.typography.titleMedium,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-            if (value.isNotBlank()) Text(value,style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val c = MaterialTheme.colorScheme
+    val s = MaterialTheme.spacing
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium, color = if (selected) c.secondaryContainer else Color.Transparent) {
+        Row(Modifier.heightIn(min=s.touch).padding(vertical=s.xs),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(horizontal=s.xs)) {
+                Text(label,style=MaterialTheme.typography.titleMedium,color=if(selected)c.primary else c.onSurface)
+                if(value.isNotBlank()) Text(value,style=MaterialTheme.typography.bodyMedium,color=c.onSurfaceVariant)
+            }
+            Icon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
         }
     }
-    HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerHighest)
+    HorizontalDivider(color=c.surfaceContainerHighest)
 }
 
 @Composable
 internal fun Title(text: String) {
     val space = MaterialTheme.spacing
     Text(text,Modifier.padding(top = space.md,bottom = space.sm).semantics { heading() },
-        style = MaterialTheme.typography.headlineMedium)
+        style = MaterialTheme.typography.headlineSmall)
 }
 
 @Composable
@@ -331,13 +334,34 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
         if (section.title != current) Title(section.title)
         else Spacer(Modifier.height(MaterialTheme.spacing.sm))
+        val s = MaterialTheme.spacing
+        val c = MaterialTheme.colorScheme
         section.routes.forEach { (id, name) ->
-            Entry(name,selected = current == id) {
-                when (id) {
-                    "clock" -> FlipClock(a)
-                    else -> a.navigate(id)
+            val symbol = when(id) {
+                "drive" -> Icons.Outlined.Cloud
+                "pics" -> Icons.Outlined.Image
+                "belongings" -> Icons.Outlined.Inventory2
+                "localsend" -> Icons.Outlined.Wifi
+                "share" -> Icons.Outlined.CloudUpload
+                "pomodoro" -> Icons.Outlined.Timer
+                "countdown" -> Icons.Outlined.Event
+                "subscriptions" -> Icons.Outlined.CreditCard
+                "clock" -> Icons.Outlined.Schedule
+                "chat" -> Icons.Outlined.AutoAwesome
+                "language" -> Icons.Outlined.Translate
+                else -> Icons.Outlined.Book
+            }
+            Surface(onClick={ if(id=="clock") FlipClock(a) else a.navigate(id) },
+                shape=MaterialTheme.shapes.large,
+                color=if(current==id)c.secondaryContainer else c.surfaceContainer) {
+                Row(Modifier.fillMaxWidth().heightIn(min=s.xxl).padding(horizontal=s.sm,vertical=s.xs),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.sm)) {
+                    Icon(symbol,null,tint=c.primary)
+                    Text(name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                    Icon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
                 }
             }
+            Spacer(Modifier.height(s.xs))
         }
     }
 }
