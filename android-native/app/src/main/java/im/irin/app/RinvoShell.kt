@@ -194,9 +194,7 @@ class RinvoShell(private val a: MainActivity) {
                         val wide = maxWidth >= TabletWidth
                         val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
                         val header = !login && !atIndex && (detail || screen != "home")
-                        val scrolling = !wide && !login && !detail && !atIndex &&
-                            screen !in setOf("settings","chat","language","lookup")
-                        val top = safeTop + if(header) Spacing.xxl else Spacing.none
+                        val immersiveHome = !wide && !login && !detail && screen == "home"
                         val space = MaterialTheme.spacing
                         Row(Modifier.fillMaxSize()) {
                             if (wide && nav) {
@@ -214,8 +212,21 @@ class RinvoShell(private val a: MainActivity) {
                                 val clearance = if (!wide && nav) with(densityNow) {
                                     (dockPixels - keyboard).coerceAtLeast(0).toDp()
                                 } else Spacing.none
-                                CompositionLocalProvider(LocalDockSpace provides clearance, LocalPageTop provides if(scrolling) top else Spacing.none) {
-                                    Column(Modifier.fillMaxSize().padding(top=if(scrolling) Spacing.none else top).semantics { paneTitle=if(detail) caption else Ui.t(caption) }) {
+                                CompositionLocalProvider(LocalDockSpace provides clearance, LocalPageTop provides if(immersiveHome) safeTop else Spacing.none) {
+                                    Column(Modifier.fillMaxSize().padding(top=if(immersiveHome) Spacing.none else safeTop).semantics { paneTitle=if(detail) caption else Ui.t(caption) }) {
+                                        if (header) {
+                                            Row(Modifier.fillMaxWidth().testTag("pageHeader")
+                                                .heightIn(min=space.touch+space.xs).padding(start=space.xs,end=space.gutter),
+                                                verticalAlignment=Alignment.CenterVertically) {
+                                                IconButton(onClick={back()}) {
+                                                    Icon(Icons.Outlined.ChevronLeft,Ui.t("返回"))
+                                                }
+                                                Text(if(detail) caption else Ui.t(caption),
+                                                    modifier=Modifier.weight(1f).semantics { heading() },
+                                                    maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                    style=MaterialTheme.typography.headlineSmall)
+                                            }
+                                        }
                                         Row(Modifier.weight(1f).fillMaxWidth()) {
                                             val split = wide && section != null && screen != "home" && !atIndex && nav
                                             if (split) {
@@ -246,19 +257,8 @@ class RinvoShell(private val a: MainActivity) {
                                         }
                                     }
                                 }
-                                Box(Modifier.fillMaxWidth().height(safeTop).background(MaterialTheme.colorScheme.panelGlass))
-                                if (header) {
-                                    Surface(Modifier.align(Alignment.TopCenter).padding(top=safeTop+space.xs)
-                                        .padding(horizontal=space.gutter).testTag("floatingHeader"),
-                                        shape=MaterialTheme.shapes.extraLarge, color=MaterialTheme.colorScheme.dockGlass,
-                                        border=MaterialTheme.colorScheme.glassEdge) {
-                                        Row(Modifier.height(space.touch),verticalAlignment=Alignment.CenterVertically) {
-                                            IconButton(onClick={back()}) { Icon(Icons.Outlined.ChevronLeft,Ui.t("返回")) }
-                                            Text(if(detail) caption else Ui.t(caption),Modifier.padding(end=space.sm),
-                                                maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                                style=MaterialTheme.typography.titleMedium)
-                                        }
-                                    }
+                                if (immersiveHome) {
+                                    Box(Modifier.fillMaxWidth().height(safeTop).background(MaterialTheme.colorScheme.panelGlass))
                                 }
                                 if (floating) {
                                     FloatingDock(section,Modifier.align(Alignment.BottomCenter)

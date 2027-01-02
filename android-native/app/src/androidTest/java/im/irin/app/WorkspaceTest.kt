@@ -124,6 +124,8 @@ class WorkspaceTest {
         app.onNodeWithText(Ui.t("翻译")).performScrollTo().performClick()
         fun bounds(tag:String)=app.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val pair=bounds("languagePair")
+        val header=bounds("pageHeader")
+        check(header.left==root.left && header.right==root.right && header.bottom<=pair.top)
         app.onNodeWithText(Ui.t("翻译")).assertIsDisplayed()
         app.onNodeWithContentDescription(Ui.t("收藏夹")).assertIsDisplayed()
         val composerBox=bounds("assistantComposer")
