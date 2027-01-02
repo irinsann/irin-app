@@ -25,7 +25,7 @@ private const val PIN_LENGTH = 12
 internal fun Transfers(a: MainActivity) {
     val lan = a.lan ?: return
     val transfer = lan.presentation
-    LazyColumn(contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.md)) {
+    LazyColumn(contentPadding = pageInsets()) {
         item {
             Title("局域网互传")
             Text(transfer.identity)
@@ -63,7 +63,7 @@ internal fun Imports(a: MainActivity) {
     val chosen = files.filterNot { it.file in excluded }
     val photos = chosen.filter { ImportQueue.media(it) }
     fun sync() { queue.excluded.clear();queue.excluded.addAll(excluded) }
-    LazyColumn(contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.sm)) {
+    LazyColumn(contentPadding = pageInsets()) {
         item {
             Commands(a,"添加文件" to { queue.appendFiles() },
                 (if(chosen.size==files.size) "取消全选" else "全选") to {
@@ -130,7 +130,7 @@ internal fun Assets(a: MainActivity) {
     choices.add("全局搜索" to { inventory.search() })
     choices.add("筛选与排序" to { inventory.filter(view.categories()) })
     choices.add("备份与同步" to { inventory.backup() })
-    LazyColumn(state=a.shell.list("inventory"+inventory.tab+filters),contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.sm)) {
+    LazyColumn(state=a.shell.list("inventory"+inventory.tab+filters),contentPadding = pageInsets()) {
         item {
             Commands(a,*choices.toTypedArray())
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {

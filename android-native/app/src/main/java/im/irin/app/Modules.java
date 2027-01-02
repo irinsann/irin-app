@@ -350,7 +350,7 @@ final class Modules {
   return values;
  }
  void bar(LinearLayout parent,long value,long total){
-  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,4,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,4,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total))));a.gap(parent,ViewTokens.CONTROL_GAP);
+  FrameLayout track=new FrameLayout(a);track.setBackground(a.bg(a.soft,ViewTokens.TRACK,false));parent.addView(track,-1,a.dp(6));View fill=new View(a);fill.setBackground(a.bg(a.accent,ViewTokens.TRACK,false));track.addView(fill,-1,-1);fill.setPivotX(0);fill.setScaleX(Math.min(1,Math.max(0,value/(float)Math.max(1,total))));a.gap(parent,ViewTokens.CONTROL_GAP);
  }
  void ledgerReport(JSONObject data){
   a.page("本月统计");JSONObject assets=item(data,"assets");LinearLayout c=a.banner("净资产",cash(assets,"net_worth_cents"));a.body.addView(c);a.gap(a.body,ViewTokens.GAP);
@@ -385,9 +385,9 @@ final class Modules {
    int offset=month.atDay(1).getDayOfWeek().getValue()-1;
    for(int i=0;i<42;i++){if(i%7==0){if(i>=offset+month.lengthOfMonth())break;a.gap(c,ViewTokens.TIGHT);row=a.row();c.addView(row);}int n=i-offset+1;if(n<1||n>month.lengthOfMonth()){LinearLayout.LayoutParams blank=new LinearLayout.LayoutParams(0,-2,1);blank.setMargins(a.dp(2),0,a.dp(2),0);row.addView(new Space(a),blank);continue;}
     String date=month.atDay(n).toString();int count=counts.optInt(date);boolean today=date.equals(DiaryTime.today());
-    TextView cell=a.text(String.valueOf(n),15,today?(a.dark?a.paper:Color.WHITE):count>0?a.accent:a.ink,count>0||today);
-    cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(a.dp(44));a.tap(cell,today?a.accent:count>0?a.soft:a.surface,ViewTokens.RADIUS,false);
-    if(count>0){android.graphics.drawable.GradientDrawable dot=a.bg(cell.getCurrentTextColor(),3,false);dot.setBounds(0,0,a.dp(4),a.dp(4));cell.setCompoundDrawables(null,null,null,dot);cell.setPadding(0,a.dp(4),0,0);}
+    TextView cell=a.text(String.valueOf(n),15,today?a.onAccent:count>0?a.accent:a.ink,count>0||today);
+    cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(a.dp(ViewTokens.TOUCH));a.tap(cell,today?a.accent:count>0?a.soft:a.surface,ViewTokens.RADIUS,false);
+    if(count>0){android.graphics.drawable.GradientDrawable dot=a.bg(cell.getCurrentTextColor(),ViewTokens.TRACK,false);dot.setBounds(0,0,a.dp(4),a.dp(4));cell.setCompoundDrawables(null,null,null,dot);cell.setPadding(0,a.dp(4),0,0);}
     cell.setContentDescription(date+" "+count+" 条");cell.setOnClickListener(v->{Arrays.fill(diaryFilters,"");diaryFilters[0]=date;diaryTrash=false;diaryQ="";refresh();});LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,-2,1);slot.setMargins(a.dp(2),0,a.dp(2),0);row.addView(cell,slot);}
    a.action(a.body,"查看今天",false,()->{Arrays.fill(diaryFilters,"");diaryFilters[0]=DiaryTime.today();diaryTrash=false;diaryQ="";refresh();});
   });

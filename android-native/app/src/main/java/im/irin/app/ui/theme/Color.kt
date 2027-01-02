@@ -115,7 +115,7 @@ private fun Color.contrast(other: Color): Float {
 }
 
 internal fun ColorScheme.withInk(system: ColorScheme): ColorScheme {
-    val papers = listOf(surface, surfaceDim, surfaceBright, surfaceContainerHighest)
+    val papers = listOf(surface, surfaceDim, surfaceBright, surfaceContainerLowest, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)
     if (papers.any { it.contrast(system.primary) < 4.5f } ||
         system.primary.contrast(system.onPrimary) < 4.5f ||
         system.primaryContainer.contrast(system.onPrimaryContainer) < 4.5f

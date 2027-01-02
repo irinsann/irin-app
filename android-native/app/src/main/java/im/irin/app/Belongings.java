@@ -174,8 +174,8 @@ final class Belongings {
   for(String name:keys){
    double value=totals.get(name);float part=sum==0?0:(float)(value/sum);
    LinearLayout box=a.card(a.body);a.line(box,name,17,true);a.line(box,yuan(value)+String.format(Locale.CHINA,"   %.1f%%",part*100),14,false);
-   LinearLayout bar=a.row();bar.setWeightSum(1);bar.setBackground(a.bg(a.soft,5,false));box.addView(bar,-1,a.dp(10));
-   View fill=new View(a);fill.setBackground(a.bg(a.accent,5,false));bar.addView(fill,new LinearLayout.LayoutParams(0,-1,part));
+   LinearLayout bar=a.row();bar.setWeightSum(1);bar.setBackground(a.bg(a.soft,ViewTokens.TRACK,false));box.addView(bar,-1,a.dp(10));
+   View fill=new View(a);fill.setBackground(a.bg(a.accent,ViewTokens.TRACK,false));bar.addView(fill,new LinearLayout.LayoutParams(0,-1,part));
    box.setOnClickListener(v->{reset();group=name;tab=0;render();});
   }
  }

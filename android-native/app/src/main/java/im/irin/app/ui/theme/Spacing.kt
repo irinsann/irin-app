@@ -20,8 +20,11 @@ object Spacing {
     val gutter = sm
     val touch = xl
     val dockMaxWidth = 424.dp
-    val dockShadow = xs
-    val elevation = 0.dp
+    val dockGap = sm
+    val dockInset = xs
+    val hairline = androidx.compose.ui.unit.Dp.Hairline
+    val none = 0.dp
+    val elevation = none
 }
 
 internal val LocalSpacing = staticCompositionLocalOf { Spacing }

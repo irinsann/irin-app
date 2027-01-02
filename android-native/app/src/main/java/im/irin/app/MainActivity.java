@@ -22,7 +22,7 @@ import java.text.SimpleDateFormat;
 public final class MainActivity extends androidx.activity.ComponentActivity {
  final RinvoShell shell=new RinvoShell(this);
  String beforeSettings="home";
- int onAccent;
+ int onAccent, danger;
  static final String[] KEYS={"diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend"};
  static final String[] TITLES={"日迹","记账本","番茄钟","倒数日","记事本","云盘","托管","订阅管理","归物","LocalSend"};
  Api api;Inbox inbox;Modules modules;LinearLayout root,body;
@@ -51,7 +51,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   shell.palette();
  }
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
- GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);if(stroke)b.setStroke(Math.max(1,dp(.65f)),border);return b;}
+ GradientDrawable bg(int color,int radius,boolean stroke){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(radius));if(stroke)b.setStroke(Math.max(1,dp(.65f)),border);return b;}
  void tap(View v,int c,int radius,boolean stroke){
 
   int tint=c==accent?(dark?Color.BLACK:Color.WHITE):accent;
@@ -82,9 +82,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void actions(LinearLayout l,String a,Runnable ra,String b,Runnable rb){if(l==body&&detail){shell.addAction(a,false,ra);shell.addAction(b,false,rb);return;}LinearLayout r=row();weight(r,button(a,l!=body||l.getChildCount()==0,ra));hgap(r,ViewTokens.CONTROL_GAP);weight(r,button(b,false,rb));l.addView(r);gap(l,ViewTokens.GAP);}
  LinearLayout card(LinearLayout parent){
   LinearLayout section=col();
-  section.setPadding(0,dp(ViewTokens.INSET),0,dp(ViewTokens.INSET));
+  section.setPadding(dp(ViewTokens.GAP),dp(ViewTokens.INSET),dp(ViewTokens.GAP),dp(ViewTokens.INSET));
   section.setMinimumHeight(dp(ViewTokens.TOUCH));
-  tap(section,Color.TRANSPARENT,0,false);
+  tap(section,Color.TRANSPARENT,ViewTokens.RADIUS,false);
   parent.addView(section,-1,-2);
   View rule=new View(this);rule.setBackgroundColor(border);parent.addView(rule,-1,1);
   return section;

@@ -1,6 +1,7 @@
 package im.irin.app
 
 import android.graphics.Bitmap
+import androidx.compose.ui.draw.clip
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -45,18 +46,21 @@ internal fun Gallery(shelf:MediaShelf) {
                     var image by remember(uri) { mutableStateOf<Bitmap?>(null) }
                     var failed by remember(uri) { mutableStateOf(false) }
                     LaunchedEffect(uri) { shelf.thumbnail(item) { image=it;failed=it==null } }
-                    Box(Modifier.aspectRatio(1f).semantics {
+                    Box(Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.medium).semantics {
                         contentDescription=item.name() ?: "媒体"
                         selected=index>=0
                     }.combinedClickable(enabled=shelf.dialog.enabled,
                         onClickLabel="选择",onClick={shelf.toggle(item)},onLongClickLabel="预览",onLongClick={shelf.preview(item)})) {
                         image?.let { Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }
                         if(failed) Text("无法预览")
-                        if(index>=0) Surface(Modifier.align(Alignment.TopEnd),color=MaterialTheme.colorScheme.primary) {
+                        if(index>=0) Surface(Modifier.align(Alignment.TopEnd).padding(space.xs),shape=MaterialTheme.shapes.small,color=MaterialTheme.colorScheme.primary) {
                             Text((index+1).toString(),Modifier.padding(space.xs))
                         }
                         if(item.video() || state.dynamic[uri]==true || shelf.links.containsKey(uri))
-                            Surface(Modifier.align(Alignment.BottomStart)) { Text(if(item.video())"视频" else "Live") }
+                            Surface(Modifier.align(Alignment.BottomStart).padding(space.xs),shape=MaterialTheme.shapes.small) {
+                                Text(if(item.video())"视频" else "Live",Modifier.padding(horizontal=space.xs,vertical=space.xs/2),
+                                    style=MaterialTheme.typography.labelSmall)
+                            }
                     }
                 }
             }

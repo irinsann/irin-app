@@ -33,15 +33,15 @@ internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
     val c=MaterialTheme.colorScheme
     val haptic=LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().selectableGroup().clip(MaterialTheme.shapes.large)
-        .background(c.secondaryContainer)) {
+        .background(c.surfaceContainerHigh).padding(MaterialTheme.spacing.xs)) {
         options.forEachIndexed { index,name ->
             val selected=index==active
-            val fill by animateColorAsState(if(selected)c.primary else c.secondaryContainer,label="选项")
-            Box(Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
+            val fill by animateColorAsState(if(selected)c.primary else Color.Transparent,label="选项")
+            Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(fill)
                 .selectable(selected,role=Role.Tab) {
                     if(!selected) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);select(index) }
                 }.heightIn(min=MaterialTheme.spacing.touch),contentAlignment=Alignment.Center) {
-                Text(name,color=if(selected)c.onPrimary else c.onSecondaryContainer,style=MaterialTheme.typography.labelLarge)
+                Text(name,color=if(selected)c.onPrimary else c.onSurfaceVariant,modifier=Modifier.padding(MaterialTheme.spacing.xs),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -77,17 +77,17 @@ internal fun Dashboard(a:MainActivity) {
     val c=MaterialTheme.colorScheme
     val m=a.modules
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(c.primary)
-        .padding(horizontal=s.sm,vertical=s.xs)) {
+        .padding(horizontal=s.icon,vertical=s.sm)) {
         Column(Modifier.fillMaxWidth().clickable(onClickLabel="智能记录") { QuickEntry(a).open("") }
             .padding(vertical=s.xs)) {
             Text(DiaryTime.heading(DiaryTime.today()),color=c.onPrimary,style=MaterialTheme.typography.labelMedium)
             Text("记录这一刻…",Modifier.padding(top=s.xs),color=c.onPrimary,style=MaterialTheme.typography.headlineLarge)
         }
-        Row(verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.padding(top=s.xs),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick={QuickEntry(a).withImage()}) { Icon(Icons.Outlined.Image,"添加图片",tint=c.onPrimary) }
             IconButton(onClick={QuickEntry(a).open("")}) { Icon(Icons.Outlined.Edit,"文字输入",tint=c.onPrimary) }
             Spacer(Modifier.weight(1f))
-            Button(onClick={QuickEntry(a).withVoice()},colors=ButtonDefaults.buttonColors(
+            Button(onClick={QuickEntry(a).withVoice()},contentPadding=PaddingValues(horizontal=s.sm,vertical=s.xs),colors=ButtonDefaults.buttonColors(
                 containerColor=c.onPrimary,contentColor=c.primary)) {
                 Icon(Icons.Outlined.Mic,null)
                 Text("语音",Modifier.padding(start=s.xs))
@@ -148,7 +148,7 @@ internal fun Recent(a:MainActivity) {
     when {
         sources.any { it.loading } -> LinearProgressIndicator(Modifier.fillMaxWidth())
         sources.any { it.failed } -> TextButton(onClick=::read){Text("部分记录读取失败，重试")}
-        rows.isEmpty() -> Text("暂无记录")
+        rows.isEmpty() -> Text("暂无记录",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 private const val YEAR_MONTH=7

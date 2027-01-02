@@ -37,7 +37,13 @@ for mode in ('light', 'dark'):
 assert all(int(x)%8==0 for x in re.findall(r'(\d+)\.dp',read('Spacing')))
 faces = re.findall(r'= face\((\d+),',read('Type'))
 assert len(faces)==15 and len(set(faces))<=7
-assert re.findall(r'RoundedCornerShape\((\d+).dp',read('Shape')) == ['4','8','12','16','24']
+radii = dict(re.findall(r'const val (\w+) = (\d+)',read('Shape')))
+roles = re.findall(r'RoundedCornerShape\(ShapeTokens\.(\w+)\.dp\)',read('Shape'))
+assert [radii[k] for k in roles] == ['4','8','12','16','24']
+for path in theme.parent.parent.glob('*.kt'):
+    assert 'RoundedCornerShape(' not in path.read_text(), path
+assert 'setCornerRadius(dp(radius))' in (theme.parent.parent/'MainActivity.java').read_text()
+assert 'dockShadow' not in read('Spacing')
 assert all(token in read('Color') for token in ('FF9C5052','FFECC2BF','FFFFF5E4'))
 assert 'FontFamily' in read('Type') and 'FastOutSlowInEasing' in read('Theme')
 assert all(x in read('Theme') for x in ('short1 = 50','short3 = 150'))

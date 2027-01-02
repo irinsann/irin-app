@@ -23,7 +23,7 @@ final class ReplyMarkdown {
   TextView t=a.text("",size,a.ink,bold);
   t.setTextIsSelectable(true);
   t.setLinkTextColor(a.accent);
-  t.setLineSpacing(a.dp(2),1.06f);
+  t.setLineSpacing(a.dp(ViewTokens.GAP/2),1.10f);
   t.setText(text);
   t.setPadding(0,a.dp(ViewTokens.TIGHT),0,a.dp(ViewTokens.TIGHT));
   return t;
@@ -36,16 +36,16 @@ final class ReplyMarkdown {
   }
   if(n instanceof FencedCodeBlock||n instanceof IndentedCodeBlock||n instanceof TableBlock){
    HorizontalScrollView hs=new HorizontalScrollView(a);
-   hs.setFillViewport(true);hs.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));parent.addView(hs,-1,-2);
+   hs.setFillViewport(true);hs.setClipToOutline(true);hs.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));parent.addView(hs,-1,-2);
    if(n instanceof TableBlock){
     TableLayout grid=new TableLayout(a);hs.addView(grid);
     for(Node section=n.getFirstChild();section!=null;section=section.getNext()){
      for(Node row=section.getFirstChild();row!=null;row=row.getNext()){
       TableRow tr=new TableRow(a);grid.addView(tr);
-      if(section instanceof TableHead)tr.setBackgroundColor(a.border);
+      if(section instanceof TableHead)tr.setBackgroundColor(a.surface);
       for(Node cell=row.getFirstChild();cell!=null;cell=cell.getNext()){
        TextView t=label(content(cell),14,section instanceof TableHead);
-       t.setMaxWidth(a.dp(240));t.setPadding(a.dp(10),a.dp(7),a.dp(10),a.dp(7));
+       t.setMaxWidth(a.dp(240));t.setPadding(a.dp(ViewTokens.INSET),a.dp(ViewTokens.GAP),a.dp(ViewTokens.INSET),a.dp(ViewTokens.GAP));
        tr.addView(t);
       }
      }
@@ -53,13 +53,13 @@ final class ReplyMarkdown {
    }else{
     String code=n instanceof FencedCodeBlock f?f.getLiteral():((IndentedCodeBlock)n).getLiteral();
     TextView t=label(code.replaceFirst("\\n$",""),14,false);
-    t.setTypeface(Typeface.MONOSPACE);t.setPadding(a.dp(12),a.dp(10),a.dp(12),a.dp(10));hs.addView(t);
+    t.setTypeface(Typeface.MONOSPACE);int inset=a.dp(ViewTokens.INSET);t.setPadding(inset,inset,inset,inset);t.setHorizontallyScrolling(true);hs.addView(t);
    }
    a.gap(parent,ViewTokens.CONTROL_GAP);return;
   }
   if(n instanceof BlockQuote){
    LinearLayout box=a.col();box.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));
-   box.setPadding(a.dp(12),a.dp(4),a.dp(8),a.dp(4));parent.addView(box);
+   int pad=a.dp(ViewTokens.INSET);box.setPadding(pad,0,pad,0);parent.addView(box);
    for(Node c=n.getFirstChild();c!=null;c=c.getNext())block(box,c,depth+1);
    return;
   }
@@ -70,14 +70,21 @@ final class ReplyMarkdown {
     Node first=item.getFirstChild();
     String bullet=n instanceof OrderedList?(number++)+". ":"•  ";
     if(first instanceof TaskListItemMarker task){bullet=task.isChecked()?"☑ ":"☐ ";first=first.getNext();}
-    TextView marker=label(bullet,16,true);marker.setTextColor(a.accent);r.addView(marker);
+    TextView marker=label(bullet,16,true);marker.setTextColor(a.accent);marker.setPadding(0,a.dp(ViewTokens.GAP/2),a.dp(ViewTokens.GAP/2),0);r.addView(marker);
     LinearLayout body=a.col();a.weight(r,body);
     for(Node c=first;c!=null;c=c.getNext())block(body,c,depth+1);
    }
    return;
   }
-  int size=n instanceof Heading h?Math.max(17,24-2*h.getLevel()):16;
-  parent.addView(label(content(n),size,n instanceof Heading));
+  boolean heading=n instanceof Heading;
+  int level=heading?((Heading)n).getLevel():0;
+  TextView line=label(content(n),level==1?28:level==2?21:17,heading);
+  int small=a.dp(ViewTokens.GAP/2);
+  if(heading){
+   line.setAccessibilityHeading(true);
+   line.setPadding(0,a.dp(ViewTokens.INSET),0,small);
+  }else if(n.getParent() instanceof ListItem)line.setPadding(0,small,0,small);
+  parent.addView(line);
  }
  private CharSequence content(Node n){
   SpannableStringBuilder out=new SpannableStringBuilder();inline(n,out,0);return out;
@@ -98,7 +105,7 @@ final class ReplyMarkdown {
   else if(n instanceof Strikethrough)span=new StrikethroughSpan();
   else if(n instanceof Code){
    span=new TypefaceSpan("monospace");
-   out.setSpan(new BackgroundColorSpan(a.soft),start,out.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   out.setSpan(new ForegroundColorSpan(a.accent),start,out.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }else if(n instanceof Link link&&link.getDestination().matches("(?i)https?://[^\\s]+"))
    span=new URLSpan(link.getDestination());
   if(span!=null)out.setSpan(span,start,out.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

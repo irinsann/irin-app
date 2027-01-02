@@ -1,6 +1,12 @@
 package im.irin.app
 
 import android.widget.EditText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -8,13 +14,13 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.viewinterop.AndroidView
 import im.irin.app.ui.theme.spacing
 import org.json.JSONArray
 import org.json.JSONObject
 
 private const val MESSAGE_LIMIT = 8000
+private const val BUBBLE_WIDTH = 0.84f
 private const val INPUT_LINES = 5
 
 internal class Conversation(private val host: MainActivity, val page: String) {
@@ -29,6 +35,7 @@ internal class Conversation(private val host: MainActivity, val page: String) {
     var stars by mutableStateOf(listOf<JSONObject>())
     var models by mutableStateOf(listOf<JSONObject>())
     var model by mutableStateOf<JSONObject?>(null)
+    var submitted by mutableStateOf("")
     var pending by mutableStateOf(false)
     var loading by mutableStateOf(true)
     var error by mutableStateOf("")
@@ -73,12 +80,20 @@ internal class Conversation(private val host: MainActivity, val page: String) {
         }
     }
 
+    // Invalidate only this request's callbacks. The draft stays editable.
+    fun stop() {
+        if (!pending) return
+        serial++
+        pending=false
+        error=""
+    }
+
     fun request(input: EditText) {
         val message=input.text.toString().trim()
         val chosen=model?.optString("id") ?: return
         if(pending)return
         if(message.isEmpty() || message.length>MESSAGE_LIMIT) { error="请输入 1–8000 字";return }
-        error="";pending=true
+        error="";submitted=message;pending=true
         val ticket=++serial
         val from=source
         val to=target
@@ -121,59 +136,118 @@ internal fun Assistant(a:MainActivity,page:String) {
             hint=when(page) { "chat" -> "输入问题"; "lookup" -> "输入单词或短语";else -> "输入原文" }
             contentDescription=hint;minLines=1;maxLines=INPUT_LINES
             setTextColor(a.ink);setHintTextColor(a.muted);setSelectAllOnFocus(false)
+            background=null
+            setPadding(0,0,0,0)
+            setTextSize(ViewTokens.size(17,a.prefs().getInt("scale",0)))
+            gravity=android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
             minimumHeight=a.dp(ViewTokens.TOUCH.toFloat())
         }
     }
-    val focus=LocalFocusManager.current
+    val colors=MaterialTheme.colorScheme
     val state=rememberLazyListState()
     var saved by remember { mutableStateOf(false) }
     LaunchedEffect(vm) { vm.load() }
-    LaunchedEffect(vm.turns,saved) { state.scrollToItem(0) }
+    LaunchedEffect(vm.turns,saved,vm.pending) {
+        if(vm.chat && (vm.turns.isNotEmpty() || vm.pending))
+            state.scrollToItem(if(vm.pending) vm.turns.size else vm.turns.lastIndex)
+        else state.scrollToItem(0)
+    }
     BackHandler(saved) { saved=false }
-    Column(Modifier.fillMaxSize().padding(horizontal=space.sm)) {
+    Column(Modifier.fillMaxSize().padding(horizontal=space.sm).padding(bottom=LocalDockSpace.current)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(enabled=!vm.pending && vm.models.isNotEmpty(),onClick={
                 a.sheet("选择模型",vm.models.map { it.optString("name") }.toTypedArray()) { vm.model=vm.models[it] }
-            },modifier=Modifier.weight(1f)) { Text(vm.model?.optString("name") ?: if(vm.loading)"加载模型…" else "无可用模型") }
+            },modifier=Modifier.weight(1f)) { Text(vm.model?.optString("name") ?: if(vm.loading)"加载模型…" else "无可用模型",maxLines=2,overflow=TextOverflow.Ellipsis) }
             TextButton(onClick={ if(vm.chat) vm.clear(input) else saved=!saved }) {
                 Text(if(vm.chat)"新对话" else if(saved)"返回原文" else "收藏夹")
             }
         }
         if(!vm.loading && vm.models.isEmpty()) Entry("重新加载模型") { vm.load() }
         if(!vm.chat && !saved) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            TextButton(onClick={LanguagePicker.open(a,true){vm.direction(it,vm.target)}},enabled=!vm.pending) { Text(vm.source) }
+            TextButton(modifier=Modifier.weight(1f),onClick={LanguagePicker.open(a,true){vm.direction(it,vm.target)}},enabled=!vm.pending) { Text(vm.source,maxLines=2,overflow=TextOverflow.Ellipsis) }
             TextButton(onClick={vm.direction(vm.target,vm.source)},enabled=!vm.pending && vm.source!=LanguagePicker.AUTO) { Text("交换") }
-            TextButton(onClick={LanguagePicker.open(a,false){vm.direction(vm.source,it)}},enabled=!vm.pending) { Text(vm.target) }
+            TextButton(modifier=Modifier.weight(1f),onClick={LanguagePicker.open(a,false){vm.direction(vm.source,it)}},enabled=!vm.pending) { Text(vm.target,maxLines=2,overflow=TextOverflow.Ellipsis) }
         }
-        val rows=when {saved -> vm.stars.asReversed();vm.chat -> vm.turns.asReversed();else -> vm.turns.takeLast(1)}
-        LazyColumn(Modifier.weight(1f),state=state) {
-            if(rows.isEmpty() && !vm.loading) item { Text(when {
-                saved -> "还没有收藏";vm.chat -> "最近 12 轮对话加密保存在本机";else -> "输入原文后可收藏结果"
-            },style=MaterialTheme.typography.bodyMedium) }
+        val rows=when {saved -> vm.stars.asReversed();vm.chat -> vm.turns;else -> vm.turns.takeLast(1)}
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=state,
+            contentPadding=PaddingValues(vertical=space.xs),verticalArrangement=Arrangement.spacedBy(space.sm)) {
             items(rows,key={ System.identityHashCode(it) }) { row ->
-                HorizontalDivider()
-                SelectionContainer { Text(row.optString("input"),Modifier.padding(vertical=space.sm)) }
+                Question(row.optString("input"))
                 Text(row.optString("model")+(if(vm.chat)"" else " · "+row.optString("source")+" → "+row.optString("target")),
-                    color=MaterialTheme.colorScheme.primary)
-                AndroidView(factory={ a.col().also { ReplyMarkdown(a).show(it,row.optString("text")) } },modifier=Modifier.fillMaxWidth())
-                if(row.optBoolean("truncated")) Text("已达到单次输出上限")
-                Row {
-                    TextButton(onClick={a.copy(row.optString("text"))}) { Text("复制") }
-                    if(!saved) TextButton(onClick={Intelligence.usage(a,vm.turns,row)}) { Text("用量") }
+                    Modifier.padding(top=space.sm,bottom=space.xs),style=MaterialTheme.typography.labelSmall,
+                    color=colors.onSurfaceVariant)
+                AndroidView(factory={ a.col().also { ReplyMarkdown(a).show(it,row.optString("text")) } },
+                    modifier=Modifier.fillMaxWidth())
+                if(row.optBoolean("truncated")) Text("已达到单次输出上限",style=MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(onClick={a.copy(row.optString("text"))}) { Icon(Icons.Outlined.ContentCopy,"复制") }
+                    if(!saved) IconButton(onClick={Intelligence.usage(a,vm.turns,row)}) {
+                        Icon(Icons.Outlined.BarChart,"用量")
+                    }
                     if(!vm.chat) TextButton(onClick={ vm.star(row,saved) }) { Text(if(saved)"移除" else "收藏") }
                 }
             }
-        }
-        if(vm.pending) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(vm.error.isNotBlank()) Text(vm.error,color=MaterialTheme.colorScheme.error)
-        if(!saved) {
-            AndroidView(factory={input},modifier=Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                TextButton(onClick={a.dictate(input)},enabled=!vm.pending) { Text("语音") }
-                Button(onClick={ input.clearFocus();focus.clearFocus();vm.request(input) },
-                    enabled=!vm.pending && vm.model!=null,shape=MaterialTheme.shapes.small) {
-                    Text(when { vm.pending -> "处理中…";vm.chat -> "发送";page=="lookup" -> "查词";else -> "翻译" })
+            if(vm.pending && !saved) item {
+                Question(vm.submitted)
+                Text("正在生成…",Modifier.padding(vertical=space.sm).semantics { liveRegion=LiveRegionMode.Polite },
+                    color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if(rows.isEmpty() && !vm.loading && !vm.pending && (saved || vm.models.isNotEmpty())) item {
+                Column(Modifier.fillMaxWidth().padding(vertical=space.lg),horizontalAlignment=Alignment.CenterHorizontally) {
+                    if(vm.chat) Text("想聊点什么？",style=MaterialTheme.typography.headlineMedium)
+                    Text(when {
+                        saved -> "还没有收藏";vm.chat -> "最近 12 轮对话加密保存在本机";else -> "输入原文后可收藏结果"
+                    },Modifier.padding(top=space.xs),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                 }
+            }
+        }
+        if(vm.error.isNotBlank()) Text(vm.error,Modifier.semantics { liveRegion=LiveRegionMode.Polite },
+            color=colors.error,style=MaterialTheme.typography.bodySmall)
+        if(!saved) Composer(a,vm,input)
+    }
+}
+
+@Composable
+private fun Question(message:String) {
+    val s=MaterialTheme.spacing
+    BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd) {
+        Surface(modifier=Modifier.widthIn(max=maxWidth*BUBBLE_WIDTH),
+            shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+            SelectionContainer {
+                Text(message,Modifier.padding(horizontal=s.sm,vertical=s.xs+s.xs/2),
+                    style=MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Composer(a:MainActivity,vm:Conversation,input:EditText) {
+    val s=MaterialTheme.spacing
+    var menu by remember { mutableStateOf(false) }
+    Surface(Modifier.fillMaxWidth().padding(vertical=s.xs).testTag("assistantComposer"),
+        shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.padding(s.xs),verticalAlignment=Alignment.Bottom) {
+            Box {
+                IconButton(enabled=!vm.pending,onClick={menu=true}) { Icon(Icons.Outlined.Add,"附加功能") }
+                DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                    DropdownMenuItem(text={Text("语音输入")},leadingIcon={Icon(Icons.Outlined.Mic,null)},
+                        onClick={menu=false;a.dictate(input)})
+                    DropdownMenuItem(text={Text("粘贴文本")},leadingIcon={Icon(Icons.Outlined.ContentPaste,null)},
+                        onClick={
+                            menu=false
+                            input.requestFocus()
+                            if(!input.onTextContextMenuItem(android.R.id.pasteAsPlainText)) a.toast("没有可粘贴的文本")
+                        })
+                }
+            }
+            AndroidView(factory={input},
+                modifier=Modifier.weight(1f).padding(horizontal=s.xs))
+            FilledIconButton(enabled=vm.pending || vm.model!=null,
+                onClick={ if(vm.pending) vm.stop() else vm.request(input) }) {
+                if(vm.pending) Icon(Icons.Outlined.Stop,"停止")
+                else Icon(Icons.Outlined.ArrowUpward,when(vm.page){"chat"->"发送";"lookup"->"查词";else->"翻译"})
             }
         }
     }

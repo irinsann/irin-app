@@ -50,7 +50,7 @@ internal fun Ledger(a: MainActivity) {
         totals.fetch("/ledger/bootstrap?month=$month","accounts", onPage = { m.ledgerData=it })
     }
     LaunchedEffect(url,LocalRefresh.current) { read() }
-    LazyColumn(state = a.shell.list("ledger"+url),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.sm)) {
+    LazyColumn(state = a.shell.list("ledger"+url),contentPadding = pageInsets()) {
         item {
             Commands(a,"新增流水" to { m.txEdit(null,null) },
                 "AI 记账" to { m.ledgerAi(false) }, "识图记账" to { m.ledgerAi(true) },
@@ -103,7 +103,7 @@ internal fun Members(a: MainActivity) {
         1 -> rows.sortedWith(compareBy(java.text.Collator.getInstance(Locale.CHINA)) { it.optString("name") })
         else -> rows.sortedByDescending { m.cost(it) }
     }
-    LazyColumn(state = a.shell.list("members"+m.memberQuery),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.sm)) {
+    LazyColumn(state = a.shell.list("members"+m.memberQuery),contentPadding = pageInsets()) {
         item {
             Commands(a,"新增会员" to { m.memberEdit(null) },
                 "搜索会员" to { m.search("会员名称或平台",m.memberQuery) { m.memberQuery=it;m.refresh() } },
@@ -154,7 +154,7 @@ internal fun FilesPage(a: MainActivity) {
     views.forEach { (value,title) -> commands.add(title to {
         m.driveView=value;m.driveQuery="";m.folder=null;m.folderHistory.clear();m.refresh()
     }) }
-    LazyColumn(state=a.shell.list(url),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.sm)) {
+    LazyColumn(state=a.shell.list(url),contentPadding = pageInsets()) {
         item {
             Commands(a,*commands.toTypedArray())
             if (a.inbox.items().isNotEmpty()) Entry("继续上传") { a.sharePage() }
@@ -206,7 +206,7 @@ internal fun Hosting(a: MainActivity) {
         reader.rows.filterNot { it.optString("url") in paired }
     }
     SideEffect { m.gallery = JSONArray(visible) }
-    LazyColumn(state=a.shell.list("pics"+query),contentPadding = PaddingValues(horizontal=MaterialTheme.spacing.sm)) {
+    LazyColumn(state=a.shell.list("pics"+query),contentPadding = pageInsets()) {
         item {
             Commands(a,"上传图片或视频" to { a.pick("irin/media",true) { a.stage(it,null) } },
                 "HTML 网站托管" to { SiteLibrary(a).open() }, "批量复制直链" to { m.copyImages(m.gallery) },
@@ -250,8 +250,7 @@ internal fun Journal(a: MainActivity) {
     fun load(offset:Int) = entries.fetch("/diary/entries?limit=30&offset=$offset$filters","entries",offset)
     LaunchedEffect(entries,LocalRefresh.current) { load(0);stats.fetch("/diary/me","unused") }
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(state=a.shell.list("diary"+filters),contentPadding=PaddingValues(start=MaterialTheme.spacing.sm,
-        end=MaterialTheme.spacing.sm,bottom=MaterialTheme.spacing.xxxl)) {
+    LazyColumn(state=a.shell.list("diary"+filters),contentPadding=pageInsets(extra=MaterialTheme.spacing.xxxl)) {
         item {
             Commands(a,"搜索" to { m.search("搜索日迹",m.diaryQ) { m.diaryQ=it;m.refresh() } },
                 "AI 回忆" to { m.recall() }, "日历" to { m.calendar(YearMonth.now(DiaryTime.ZONE)) },
@@ -284,7 +283,10 @@ internal fun Journal(a: MainActivity) {
         }
     }
     if(!m.diaryTrash) FloatingActionButton(onClick={m.diaryEdit(null)},
-        modifier=Modifier.align(Alignment.BottomEnd).padding(MaterialTheme.spacing.sm),
+        modifier=Modifier.align(Alignment.BottomEnd).padding(bottom=LocalDockSpace.current).padding(MaterialTheme.spacing.sm),
+        shape=MaterialTheme.shapes.large,
+        elevation=FloatingActionButtonDefaults.elevation(MaterialTheme.spacing.elevation,MaterialTheme.spacing.elevation,
+            MaterialTheme.spacing.elevation,MaterialTheme.spacing.elevation),
         containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary) {
         Icon(Icons.Outlined.Edit,"写日迹")
     }
@@ -315,7 +317,7 @@ internal fun Focus(a: MainActivity) {
         read(true);totals();m.tick()
         settings.fetch("/pomodoro/settings","unused")
     }
-    LazyColumn(state=a.shell.list("focus"+filters),contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.md)) {
+    LazyColumn(state=a.shell.list("focus"+filters),contentPadding = pageInsets()) {
         item {
             var seconds by remember { mutableLongStateOf(m.remaining()) }
             var paused by remember { mutableStateOf(m.timer.optBoolean("paused")) }

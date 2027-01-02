@@ -2,6 +2,10 @@
 package im.irin.app
 
 import android.view.View
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.background
@@ -46,8 +50,17 @@ internal val sections = listOf(
 
 internal fun destination(key: String) = sections.firstOrNull { key in it.routes || key == it.title }
 
+internal val LocalDockSpace = compositionLocalOf { Spacing.none }
+
+@Composable
+internal fun pageInsets(top: Dp = Spacing.none, extra: Dp = Spacing.none): PaddingValues {
+    val gutter = MaterialTheme.spacing.gutter
+    return PaddingValues(start=gutter, end=gutter, top=top, bottom=LocalDockSpace.current + extra)
+}
+
 internal val LocalRefresh = compositionLocalOf { 0 }
 
+private const val DOCK_LINE_ALPHA = 0.32f
 private const val MAX_HISTORY = 24
 
 class RinvoShell(private val a: MainActivity) {
@@ -126,7 +139,8 @@ class RinvoShell(private val a: MainActivity) {
         a.ink = colors.onSurface.toArgb()
         a.muted = colors.onSurfaceVariant.toArgb()
         a.accent = colors.primary.toArgb()
-        a.soft = colors.primaryContainer.toArgb()
+        a.soft = colors.surfaceContainerHigh.toArgb()
+        a.danger = colors.error.toArgb()
         a.border = colors.outlineVariant.toArgb()
         a.onAccent = colors.onPrimary.toArgb()
     }
@@ -171,7 +185,7 @@ class RinvoShell(private val a: MainActivity) {
                     val login = !signed && screen != "share" && !detail
                     val nav = signed && !detail && screen != "settings" && screen != "pomodoro"
                     BackHandler(!login && (screen != "home" || detail)) { back() }
-                    BoxWithConstraints(Modifier.safeDrawingPadding().imePadding()) {
+                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.mandatorySystemGestures))) {
                         val wide = maxWidth >= TabletWidth
                         val space = MaterialTheme.spacing
                         Row(Modifier.fillMaxSize()) {
@@ -181,48 +195,61 @@ class RinvoShell(private val a: MainActivity) {
                                 }
                                 VerticalDivider()
                             }
-                            Column(Modifier.weight(1f)) {
-                                if (!login && (detail || (screen != "home" && !atIndex))) {
-                                    Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton(onClick = ::back) { Text("返回") }
-                                        Text(caption, Modifier.weight(1f).semantics { heading() },
-                                            style = MaterialTheme.typography.titleLarge)
-                                        if (screen == "drive" && !detail)
-                                            TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
-                                        if (nav && screen !in setOf("home","language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
-                                    }
-                                }
-                                Row(Modifier.weight(1f).fillMaxWidth()) {
-                                    val split = wide && section != null && screen != "home" && !atIndex && nav
-                                    if (split) {
-                                        Directory(a,section!!,screen,Modifier.width(IndexWidth))
-                                        VerticalDivider()
-                                    }
-                                    Box(Modifier.weight(1f).fillMaxHeight()) { Content {
-                                        when {
-                                            login -> Login(a)
-                                            atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
-                                            !detail && screen == "settings" -> key(revision) { Preferences(a) }
-                                            !detail && screen == "home" -> key(revision) { Today(a) }
-                                            !detail && screen == "countdown" -> key(revision) { Dates(a) }
-                                            !detail && screen == "notes" -> key(revision) { Notes(a) }
-                                            !detail && screen == "ledger" -> key(revision) { Ledger(a) }
-                                            !detail && screen == "drive" -> key(revision) { FilesPage(a) }
-                                            !detail && screen == "subscriptions" -> key(revision) { Members(a) }
-                                            !detail && screen == "pics" -> key(revision) { Hosting(a) }
-                                            !detail && screen == "diary" -> key(revision) { Journal(a) }
-                                            !detail && screen == "pomodoro" -> key(revision) { Focus(a) }
-                                            !detail && screen == "share" -> key(revision) { Imports(a) }
-                                            !detail && screen == "localsend" -> key(revision) { Transfers(a) }
-                                            !detail && screen == "belongings" -> key(revision) { Assets(a) }
-                                            !detail && screen in setOf("language","chat","lookup") -> key(revision) { Assistant(a,screen) }
-                                            else -> key(current) { Document(current) }
+                            val floating = !wide && nav && !WindowInsets.isImeVisible
+                            val densityNow = LocalDensity.current
+                            var dockPixels by remember { mutableIntStateOf(0) }
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                // Consume only the part of the Dock not already displaced by the IME.
+                                val keyboard = WindowInsets.ime.exclude(WindowInsets.navigationBars).getBottom(densityNow)
+                                val clearance = if (!wide && nav) with(densityNow) {
+                                    (dockPixels - keyboard).coerceAtLeast(0).toDp()
+                                } else Spacing.none
+                                CompositionLocalProvider(LocalDockSpace provides clearance) {
+                                    Column(Modifier.fillMaxSize()) {
+                                        if (!login && (detail || (screen != "home" && !atIndex))) {
+                                            Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
+                                                verticalAlignment = Alignment.CenterVertically) {
+                                                TextButton(onClick = ::back) { Text("返回") }
+                                                Text(caption, Modifier.weight(1f).semantics { heading() },
+                                                    style = MaterialTheme.typography.titleLarge)
+                                                if (screen == "drive" && !detail)
+                                                    TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
+                                                if (nav && screen !in setOf("home","language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
+                                            }
                                         }
-                                    } }
+                                        Row(Modifier.weight(1f).fillMaxWidth()) {
+                                            val split = wide && section != null && screen != "home" && !atIndex && nav
+                                            if (split) {
+                                                Directory(a,section!!,screen,Modifier.width(IndexWidth))
+                                                VerticalDivider()
+                                            }
+                                            Box(Modifier.weight(1f).fillMaxHeight()) { Content {
+                                                when {
+                                                    login -> Login(a)
+                                                    atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
+                                                    !detail && screen == "settings" -> key(revision) { Preferences(a) }
+                                                    !detail && screen == "home" -> key(revision) { Today(a) }
+                                                    !detail && screen == "countdown" -> key(revision) { Dates(a) }
+                                                    !detail && screen == "notes" -> key(revision) { Notes(a) }
+                                                    !detail && screen == "ledger" -> key(revision) { Ledger(a) }
+                                                    !detail && screen == "drive" -> key(revision) { FilesPage(a) }
+                                                    !detail && screen == "subscriptions" -> key(revision) { Members(a) }
+                                                    !detail && screen == "pics" -> key(revision) { Hosting(a) }
+                                                    !detail && screen == "diary" -> key(revision) { Journal(a) }
+                                                    !detail && screen == "pomodoro" -> key(revision) { Focus(a) }
+                                                    !detail && screen == "share" -> key(revision) { Imports(a) }
+                                                    !detail && screen == "localsend" -> key(revision) { Transfers(a) }
+                                                    !detail && screen == "belongings" -> key(revision) { Assets(a) }
+                                                    !detail && screen in setOf("language","chat","lookup") -> key(revision) { Assistant(a,screen) }
+                                                    else -> key(current) { Document(current) }
+                                                }
+                                            } }
+                                        }
+                                    }
                                 }
-                                if (!wide && nav && !WindowInsets.isImeVisible) {
-                                    FloatingDock(section,Modifier.align(Alignment.CenterHorizontally))
+                                if (floating) {
+                                    FloatingDock(section,Modifier.align(Alignment.BottomCenter)
+                                        .onSizeChanged { dockPixels = it.height })
                                 }
                             }
                         }
@@ -240,13 +267,15 @@ class RinvoShell(private val a: MainActivity) {
         val colors = MaterialTheme.colorScheme
         // Reserve the measured height, including enlarged labels, above the gesture inset.
         Surface(
-            modifier = modifier.padding(horizontal = space.sm, vertical = space.xs)
+            modifier = modifier.padding(horizontal = space.sm, vertical = space.dockGap)
                 .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
             shape = MaterialTheme.shapes.extraLarge,
-            color = if (a.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
-            shadowElevation = space.dockShadow,
+            color = colors.surfaceContainerHigh,
+            border = BorderStroke(space.hairline, colors.outlineVariant.copy(alpha = DOCK_LINE_ALPHA)),
+            tonalElevation = space.elevation,
+            shadowElevation = space.elevation,
         ) {
-            Row(Modifier.selectableGroup().padding(space.xs),
+            Row(Modifier.selectableGroup().padding(space.dockInset),
                 verticalAlignment = Alignment.CenterVertically) {
                 sections.forEach { item ->
                     val selected = item == active
@@ -257,7 +286,7 @@ class RinvoShell(private val a: MainActivity) {
                     Column(
                         Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
                             .selectable(selected, role = Role.Tab) { openSection(item) }
-                            .heightIn(min = space.touch).padding(vertical = space.xs / 2),
+                            .heightIn(min = space.touch).padding(vertical = space.xs),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -302,7 +331,7 @@ internal fun Entry(label: String, value: String = "", selected: Boolean = false,
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium, color = if (selected) c.secondaryContainer else Color.Transparent) {
         Row(Modifier.heightIn(min=s.touch).padding(vertical=s.xs),verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(horizontal=s.xs)) {
+            Column(Modifier.weight(1f).padding(horizontal=s.xs,vertical=s.xs / 2)) {
                 Text(label,style=MaterialTheme.typography.titleMedium,color=if(selected)c.primary else c.onSurface)
                 if(value.isNotBlank()) Text(value,style=MaterialTheme.typography.bodyMedium,color=c.onSurfaceVariant)
             }
@@ -321,7 +350,7 @@ internal fun Title(text: String) {
 
 @Composable
 private fun Directory(a: MainActivity, section: Section, current: String, modifier: Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
+    Column(modifier.padding(bottom=LocalDockSpace.current).verticalScroll(rememberScrollState()).padding(horizontal=MaterialTheme.spacing.gutter)) {
         if (section.title != current) Title(section.title)
         else Spacer(Modifier.height(MaterialTheme.spacing.sm))
         val s = MaterialTheme.spacing

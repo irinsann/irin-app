@@ -97,7 +97,7 @@ internal fun Reader.Feedback(retry: () -> Unit) {
     when {
         loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         failed -> Entry("读取失败，点此重试",onClick = retry)
-        rows.isEmpty() -> Text("暂无记录",Modifier.padding(vertical = MaterialTheme.spacing.md))
+        rows.isEmpty() -> Text("暂无记录",Modifier.padding(vertical = MaterialTheme.spacing.md), color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -116,7 +116,7 @@ internal fun Today(a: MainActivity) {
         (if (recurring && target < day) target.plusYears(1) else target) to item
     }.filter { it.first >= day }.sortedBy { it.first }
     val gap = MaterialTheme.spacing
-    LazyColumn(contentPadding = PaddingValues(horizontal = gap.md,vertical = gap.sm)) {
+    LazyColumn(contentPadding = pageInsets(top=gap.sm, extra=gap.sm)) {
         item {
             Dashboard(a)
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -163,7 +163,7 @@ internal fun Dates(a: MainActivity) {
     val events = reader.rows.map { it to m.days(it.optString("target_date"),it.optString("repeat")=="yearly") }
         .filter { mode == 0 || (it.second >= 0) == (mode == 1) }
         .sortedByDescending { it.first.optInt("pinned") }
-    LazyColumn(state = a.shell.list(a.current),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
+    LazyColumn(state = a.shell.list(a.current),contentPadding = pageInsets()) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { a.sheet("显示事件",m.eventModes) { mode = it; m.mode = it } }) { Text(m.eventModes[mode]) }
@@ -189,7 +189,7 @@ internal fun Notes(a: MainActivity) {
         m.params(m.noteFilter,"tag")+(if (m.notesTrash) "&trashed=1" else "")+
         (if (m.notesQ.isEmpty()) "" else "&q="+Api.path(m.notesQ)),"notes",offset)
     LaunchedEffect(reader,LocalRefresh.current) { load(0) }
-    LazyColumn(state = a.shell.list(a.current),contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.md)) {
+    LazyColumn(state = a.shell.list(a.current),contentPadding = pageInsets()) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { m.noteEdit(null) }) { Text("新建") }

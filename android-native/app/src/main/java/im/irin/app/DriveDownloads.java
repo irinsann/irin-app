@@ -64,7 +64,7 @@ public final class DriveDownloads extends Service {
    LinearLayout buttons=a.row();card.addView(buttons,-1,-2);
    a.weight(buttons,action);a.hgap(buttons,ViewTokens.CONTROL_GAP);
    TextView remove=a.button("删除",false,()->askRemove(a,j));
-   remove.setTextColor(a.dark?0xffffafa5:0xffa83731);a.weight(buttons,remove);
+   remove.setTextColor(a.danger);a.weight(buttons,remove);
    new Runnable(){public void run(){
     if(epoch!=a.epoch||a.isDestroyed())return;
     boolean active=j.active();remove.setVisibility(active?View.GONE:View.VISIBLE);state.setText(j.state+"   "+MainActivity.bytes(j.bytes)+(active&&j.size>0?" / "+MainActivity.bytes(j.size):"")+(active?"  ·  "+j.percent()+"%  ·  "+j.speed.text():""));

@@ -29,7 +29,9 @@ class WorkspaceTest {
             app.onNode(hasText(title) and hasAnyAncestor(hasTestTag("floatingDock")))
                 .performClick().assertIsSelected()
         }
-        app.onNodeWithTag("floatingDock").assertIsDisplayed()
+        val dock=app.onNodeWithTag("floatingDock").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val root=app.onRoot().fetchSemanticsNode().boundsInRoot
+        check(dock.left>root.left && dock.right<root.right && dock.bottom<root.bottom)
         app.onNodeWithText("今日").assertIsSelected()
         app.onNodeWithText("智能").assertDoesNotExist()
         app.onNodeWithContentDescription("导航菜单").assertDoesNotExist()
@@ -47,7 +49,14 @@ class WorkspaceTest {
         app.onNodeWithText("云盘").assertExists()
         go("工具")
         app.onNodeWithText("翻页时钟").assertExists()
-        app.onNodeWithText("AI 对话").assertExists()
+        app.onNodeWithText("AI 对话").performScrollTo().performClick()
+        app.onNodeWithContentDescription("附加功能").performClick()
+        app.onNodeWithText("语音输入").assertIsDisplayed()
+        app.onNodeWithText("粘贴文本").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        val composer=app.onNodeWithTag("assistantComposer").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        check(composer.bottom<=app.onNodeWithTag("floatingDock").fetchSemanticsNode().boundsInRoot.top)
+        app.onNodeWithText("返回").performClick()
         app.onNodeWithText("查词").assertExists()
         app.onNodeWithText("设置").performScrollTo().performClick()
         app.onNodeWithText("壁纸强调色").assertExists()
