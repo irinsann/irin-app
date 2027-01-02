@@ -14,7 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateDpAsState
-import androidx.activity.compose.BackHandler
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
@@ -142,6 +142,10 @@ class RinvoShell(private val a: MainActivity) {
         a.border = colors.outlineVariant.toArgb()
         a.onAccent = colors.onPrimary.toArgb()
     }
+    private val pageBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = this@RinvoShell.back()
+    }
+
     fun display(title: String) {
         commands.clear()
         screen = a.current
@@ -149,6 +153,7 @@ class RinvoShell(private val a: MainActivity) {
         signed = a.api.loggedIn()
         if (!signed) { saved.clear(); positions.clear() }
         detail = a.detail
+        pageBack.isEnabled = (signed || screen == "share" || detail) && (screen != "home" || detail)
         panel = a.root
         refreshing=false;reads=0
         revision++
@@ -170,6 +175,7 @@ class RinvoShell(private val a: MainActivity) {
     }
     fun install() {
         a.enableEdgeToEdge()
+        a.onBackPressedDispatcher.addCallback(a, pageBack)
         a.setContent {
             val current = panel ?: return@setContent
             RinvoTheme(a.dark, a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) {
@@ -182,7 +188,6 @@ class RinvoShell(private val a: MainActivity) {
                     val atIndex = screen == section?.title
                     val login = !signed && screen != "share" && !detail
                     val nav = signed && !detail && screen != "settings" && screen != "pomodoro"
-                    BackHandler(!login && (screen != "home" || detail)) { back() }
                     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.mandatorySystemGestures))) {
                         val wide = maxWidth >= TabletWidth
                         val space = MaterialTheme.spacing

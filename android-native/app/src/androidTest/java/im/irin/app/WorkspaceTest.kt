@@ -32,14 +32,14 @@ class WorkspaceTest {
         fun systemBack(destination:String) {
             app.onNodeWithText("返回").assertDoesNotExist()
             app.onNodeWithText("速记").assertDoesNotExist()
-            val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("input keyevent KEYCODE_BACK")
-            ).use { it.readBytes() }
-            // Predictive back can finish after Compose has first reported idle.
+            app.runOnIdle {
+                val activity=app.activity
+                check(activity.onBackPressedDispatcher.hasEnabledCallbacks()) { "No return handler on ${activity.current}" }
+                activity.onBackPressedDispatcher.onBackPressed()
+                check(activity.current==destination) { "Expected $destination, reached ${activity.current}" }
+            }
             app.waitUntil(10000) {
-                app.activity.current==destination &&
-                    app.onAllNodesWithTag("floatingDock").fetchSemanticsNodes().isNotEmpty()
+                app.onAllNodesWithTag("floatingDock").fetchSemanticsNodes().isNotEmpty()
             }
             app.waitForIdle()
         }
