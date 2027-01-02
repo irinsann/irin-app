@@ -32,6 +32,17 @@ for mode in ('light', 'dark'):
         low,high = sorted(luminance(palette[x]) for x in (a,b))
         ratio = (high+.05)/(low+.05)
         assert ratio >= target,(mode,a,b,ratio)
+    # Check overlay text against the darkest and lightest possible content.
+    for token,base,inks in [('DOCK','surfaceContainerLow',['onSurfaceVariant']),
+                            ('SHEET','surface',['onSurface','primary','error']),
+                            ('PANEL','surfaceContainerHigh',['onSurface','onSurfaceVariant','primary']),
+                            ('TINT','primaryContainer',['onSurface'])]:
+        alpha=float(re.search(token+r'_OPACITY = ([0-9.]+)f',read('Color'))[1])
+        for backdrop in ((0,0,0),(255,255,255)) if token in ('DOCK','SHEET') else (bytes.fromhex(palette['surface']),):
+            rgb=''.join(f'{round(a*alpha+b*(1-alpha)):02X}' for a,b in zip(bytes.fromhex(palette[base]),backdrop))
+            for ink in inks:
+                lo,hi=sorted((luminance(rgb),luminance(palette[ink])))
+                assert (hi+.05)/(lo+.05)>=4.5,(mode,token,ink,rgb)
     print(mode, len(palette), 'roles',len(pairs),'pairs passed')
 
 assert all(int(x)%8==0 for x in re.findall(r'(\d+)\.dp',read('Spacing')))

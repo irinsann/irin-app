@@ -1,5 +1,8 @@
 package im.irin.app
 
+import im.irin.app.ui.theme.blush
+import im.irin.app.ui.theme.glassEdge
+import im.irin.app.ui.theme.panelGlass
 import android.widget.EditText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -217,7 +220,8 @@ private fun Question(message:String) {
     val s=MaterialTheme.spacing
     BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd) {
         Surface(modifier=Modifier.widthIn(max=maxWidth*BUBBLE_WIDTH),
-            shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+            shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.blush,
+            contentColor=MaterialTheme.colorScheme.onSurface) {
             SelectionContainer {
                 Text(message,Modifier.padding(horizontal=s.sm,vertical=s.xs+s.xs/2),
                     style=MaterialTheme.typography.bodyLarge)
@@ -231,7 +235,8 @@ private fun Composer(a:MainActivity,vm:Conversation,input:EditText) {
     val s=MaterialTheme.spacing
     var menu by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth().padding(vertical=s.xs).testTag("assistantComposer"),
-        shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+        shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.panelGlass,
+        contentColor=MaterialTheme.colorScheme.onSurface,border=MaterialTheme.colorScheme.glassEdge) {
         Row(Modifier.padding(s.xs),verticalAlignment=Alignment.Bottom) {
             Box {
                 IconButton(enabled=!vm.pending,onClick={menu=true}) { Icon(Icons.Outlined.Add,"附加功能") }

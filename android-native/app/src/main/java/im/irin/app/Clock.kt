@@ -44,7 +44,7 @@ internal class FlipClock(private val a:MainActivity) : ComponentDialog(a,android
     init {
         setContentView(ComposeView(a).apply {
             setContent {
-                RinvoTheme(a.dark,prefs.getBoolean("dynamicInk",false)) {
+                RinvoTheme(a.dark,prefs.getBoolean(WALLPAPER_OPT_IN,false)) {
                     BackHandler { if(settings) settings=false else dismiss() }
                     if(settings) Options() else Face()
                 }

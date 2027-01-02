@@ -1,5 +1,9 @@
 package im.irin.app
 
+import im.irin.app.ui.theme.WALLPAPER_OPT_IN
+
+import im.irin.app.ui.theme.sheetGlass
+import im.irin.app.ui.theme.glassEdge
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -39,11 +43,14 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
         if(compact) window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         setContentView(ComposeView(a).apply {
             setContent {
-                RinvoTheme(a.dark,a.prefs().getBoolean("dynamicInk",false)) {
+                RinvoTheme(a.dark,a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) {
                     val s=MaterialTheme.spacing
                     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.BottomCenter) {
                         val panel = if(compact) Modifier.fillMaxWidth().testTag("compactSheet") else Modifier.fillMaxSize()
-                        Surface(panel,shape=if(compact) MaterialTheme.shapes.extraLarge.copy(
+                        val colors=MaterialTheme.colorScheme
+                        Surface(panel,color=if(compact) colors.sheetGlass else colors.surface,
+                            contentColor=colors.onSurface,border=if(compact) colors.glassEdge else null,
+                            shape=if(compact) MaterialTheme.shapes.extraLarge.copy(
                             bottomStart=androidx.compose.foundation.shape.CornerSize(s.none),
                             bottomEnd=androidx.compose.foundation.shape.CornerSize(s.none))
                             else androidx.compose.ui.graphics.RectangleShape) {
@@ -56,7 +63,7 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
                                     Text(if(enabled)buttonLabel.ifEmpty { positive } else "处理中…")
                                 }
                             }
-                            HorizontalDivider()
+                            HorizontalDivider(color=colors.surfaceContainerHighest)
                             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
                             Box(Modifier.weight(1f, fill=!compact)) { body() }
                         }

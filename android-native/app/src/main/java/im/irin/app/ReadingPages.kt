@@ -1,5 +1,7 @@
 package im.irin.app
 
+import im.irin.app.ui.theme.WALLPAPER_OPT_IN
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -30,9 +32,9 @@ internal fun Preferences(a: MainActivity) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
         Title("外观与操作")
         Preference(a,"显示模式","mode",arrayOf("跟随系统","浅色","深色"))
-        val dynamic = preferences.getBoolean("dynamicInk",false)
-        Entry("壁纸强调色",if (dynamic) "已开启" else "已关闭") {
-            preferences.edit().putBoolean("dynamicInk",!dynamic).apply()
+        val dynamic = preferences.getBoolean(WALLPAPER_OPT_IN,false)
+        Entry("壁纸强调色",if (dynamic) "已开启" else "使用 Rinvo 图标配色") {
+            preferences.edit().putBoolean(WALLPAPER_OPT_IN,!dynamic).apply()
             a.recreate()
         }
         Preference(a,"字号","scale",arrayOf("标准","大","特大"))

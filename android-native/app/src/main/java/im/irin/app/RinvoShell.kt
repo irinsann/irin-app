@@ -2,7 +2,6 @@
 package im.irin.app
 
 import android.view.View
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -59,7 +58,6 @@ internal fun pageInsets(top: Dp = Spacing.none, extra: Dp = Spacing.none): Paddi
 
 internal val LocalRefresh = compositionLocalOf { 0 }
 
-private const val DOCK_LINE_ALPHA = 0.32f
 private const val MAX_HISTORY = 24
 
 class RinvoShell(private val a: MainActivity) {
@@ -131,7 +129,7 @@ class RinvoShell(private val a: MainActivity) {
     private val saved = mutableMapOf<String, Int>()
     fun palette() {
         val fixed = if (a.dark) darkPaper else lightPaper
-        val colors = if (!a.prefs().getBoolean("dynamicInk",false)) fixed else
+        val colors = if (!a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) fixed else
             fixed.withInk(if (a.dark) dynamicDarkColorScheme(a) else dynamicLightColorScheme(a))
         a.paper = colors.surface.toArgb()
         a.surface = colors.surfaceContainerLowest.toArgb()
@@ -173,7 +171,7 @@ class RinvoShell(private val a: MainActivity) {
         a.enableEdgeToEdge()
         a.setContent {
             val current = panel ?: return@setContent
-            RinvoTheme(a.dark, a.prefs().getBoolean("dynamicInk",false)) {
+            RinvoTheme(a.dark, a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val scale = userScale(a.prefs().getInt("scale",0))
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
@@ -269,8 +267,9 @@ class RinvoShell(private val a: MainActivity) {
             modifier = modifier.padding(horizontal = space.dockGap, vertical = space.dockGap)
                 .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
             shape = MaterialTheme.shapes.extraLarge,
-            color = colors.surfaceContainerHigh,
-            border = BorderStroke(space.hairline, colors.outlineVariant.copy(alpha = DOCK_LINE_ALPHA)),
+            color = colors.dockGlass,
+            contentColor = colors.onSurface,
+            border = colors.glassEdge,
             tonalElevation = space.elevation,
             shadowElevation = space.elevation,
         ) {
@@ -377,7 +376,7 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
             }
             Surface(onClick={ if(id=="clock") FlipClock(a) else a.navigate(id) },
                 shape=MaterialTheme.shapes.large,
-                color=if(current==id)c.secondaryContainer else c.surfaceContainer) {
+                contentColor=c.onSurface, color=if(current==id)c.blush else c.panelGlass) {
                 Row(Modifier.fillMaxWidth().heightIn(min=s.xxl).padding(horizontal=s.sm,vertical=s.xs),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.sm)) {
                     Icon(symbol,null,tint=c.primary)

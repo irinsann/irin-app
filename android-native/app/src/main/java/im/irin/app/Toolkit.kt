@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import im.irin.app.ui.theme.spacing
+import im.irin.app.ui.theme.panelGlass
 import kotlin.math.*
 
 internal val navIcons = listOf(Icons.Outlined.Home, Icons.Outlined.Book, Icons.Outlined.Folder,
@@ -33,7 +34,7 @@ internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
     val c=MaterialTheme.colorScheme
     val haptic=LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().selectableGroup().clip(MaterialTheme.shapes.large)
-        .background(c.surfaceContainerHigh).padding(MaterialTheme.spacing.xs)) {
+        .background(c.panelGlass).padding(MaterialTheme.spacing.xs)) {
         options.forEachIndexed { index,name ->
             val selected=index==active
             val fill by animateColorAsState(if(selected)c.primary else Color.Transparent,label="选项")
@@ -64,7 +65,7 @@ private fun ShortcutTile(item:Shortcut,modifier:Modifier,compact:Boolean) {
         Icon(item.icon,null,tint=c.primary)
         Text(item.label,Modifier.padding(top=s.xs),style=MaterialTheme.typography.labelSmall,
             textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-    } else Row(touch.background(c.surfaceContainer).heightIn(min=s.touch).padding(horizontal=s.sm),
+    } else Row(touch.background(c.panelGlass).heightIn(min=s.touch).padding(horizontal=s.sm),
         horizontalArrangement=Arrangement.spacedBy(s.xs),verticalAlignment=Alignment.CenterVertically) {
         Icon(item.icon,null,tint=c.primary)
         Text(item.label,style=MaterialTheme.typography.titleSmall)
