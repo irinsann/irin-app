@@ -208,6 +208,7 @@ class WorkspaceTest {
         app.onNodeWithText(Ui.t("关闭")).performClick()
         app.waitForIdle()
         val host=app.activity
+        val initialIntent=android.content.Intent(host.intent)
         val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
         fun shell(cmd:String)=android.os.ParcelFileDescriptor.AutoCloseInputStream(
             automation.executeShellCommand(cmd)
@@ -223,6 +224,7 @@ class WorkspaceTest {
                 error("Shortcut $page expected $targetPage, got ${host.current}, signed in=${host.api.loggedIn()}, result=$result, state=$state")
             }
             app.waitForIdle()
+            check(initialIntent.filterEquals(host.intent))
         }
         app.onNodeWithText(Ui.t("智能记录")).assertExists()
         app.onNodeWithText(Ui.t("关闭")).performClick()

@@ -49,7 +49,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   else navigate(b!=null?b.getString("page","home"):"home");
  }
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);state.putString("shortcut",pendingShortcut);}
- @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);if(pendingShortcut!=null){if(!api.loggedIn())loginPage();else if(!editing())openShortcut();}}
+ @Override public void onNewIntent(Intent i){
+  super.onNewIntent(i);
+  // A shortcut is a one-shot command. Preserve the running activity's launch identity.
+  if(ShortcutActivity.route(i)==null)setIntent(i);
+  handle(i);
+  if(pendingShortcut==null)return;
+  if(!api.loggedIn())loginPage();
+  else if(!editing())openShortcut();
+ }
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(dark==((c.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)||NavigationSettings.get(this,"mode")!=0)return;build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
  void returnToList(){navigate(current);}
  Typeface song;
@@ -353,7 +361,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void handle(Intent intent){
   pendingShortcut=ShortcutActivity.route(intent);
   if(pendingShortcut==null){imports.handle(intent);return;}
-  setIntent(new Intent(this,MainActivity.class));
+  if(intent==getIntent())setIntent(new Intent(this,MainActivity.class));
  }
  private boolean editing(){
   return (editor!=null&&editor.dialog.isShowing())||(notebook!=null&&notebook.dialog.isShowing())||
