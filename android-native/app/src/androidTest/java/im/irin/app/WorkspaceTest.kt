@@ -26,7 +26,7 @@ class WorkspaceTest {
         }
         app.onNodeWithText("记录这一刻…").assertExists()
         app.onNodeWithText("番茄钟").performScrollTo().performClick()
-        app.onNodeWithText("短休息").performClick().assertIsSelected()
+        app.onNode(hasText("短休息") and hasClickAction()).performClick().assertIsSelected()
         app.onNodeWithText("返回").performClick()
         app.onNodeWithText("记录").performClick()
         app.onNodeWithText("日迹").assertIsSelected()
