@@ -168,15 +168,15 @@ internal fun Assistant(a:MainActivity,page:String) {
             Spacer(Modifier.height(space.sm))
             Surface(Modifier.fillMaxWidth().testTag("languagePair"),shape=MaterialTheme.shapes.large,
                 color=colors.surfaceContainer,contentColor=colors.onSurface) {
-                Row(Modifier.padding(horizontal=space.xs),verticalAlignment=Alignment.CenterVertically) {
-                    LanguageChoice(Ui.t("原文"),vm.source,!vm.pending,Modifier.weight(1f).testTag("sourceChoice")) {
+                Row(Modifier.height(IntrinsicSize.Min).padding(horizontal=space.xs),verticalAlignment=Alignment.CenterVertically) {
+                    LanguageChoice(Ui.t("原文"),vm.source,!vm.pending,Modifier.weight(1f).fillMaxHeight().testTag("sourceChoice")) {
                         LanguagePicker.open(a,true){vm.direction(it,vm.target)}
                     }
                     IconButton(onClick={vm.direction(vm.target,vm.source)},
                         enabled=!vm.pending && vm.source!=LanguagePicker.AUTO) {
                         Icon(Icons.Outlined.SwapHoriz,Ui.t("交换语言"))
                     }
-                    LanguageChoice(if(page=="lookup")Ui.t("释义") else Ui.t("译文"),vm.target,!vm.pending,Modifier.weight(1f).testTag("targetChoice")) {
+                    LanguageChoice(if(page=="lookup")Ui.t("释义") else Ui.t("译文"),vm.target,!vm.pending,Modifier.weight(1f).fillMaxHeight().testTag("targetChoice")) {
                         LanguagePicker.open(a,false){vm.direction(vm.source,it)}
                     }
                 }
