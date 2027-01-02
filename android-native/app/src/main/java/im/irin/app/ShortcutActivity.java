@@ -20,7 +20,7 @@ public final class ShortcutActivity extends Activity {
  @Override protected void onCreate(Bundle state){
   super.onCreate(state);
   if(route(getIntent())!=null)startActivity(new Intent(this,MainActivity.class)
-    .setAction(getIntent().getAction()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    .setAction(getIntent().getAction()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
   finish();
  }
 }

@@ -207,14 +207,21 @@ class WorkspaceTest {
         check(out.left>=expense.left && income.right<=expense.right && out.bottom<=income.top)
         app.onNodeWithText(Ui.t("关闭")).performClick()
         app.waitForIdle()
+        val host=app.activity
+        val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun shell(cmd:String)=android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand(cmd)
+        ).bufferedReader().use { it.readText() }
         for (page in listOf("countdown","pomodoro","chat","quick")) {
-            app.runOnIdle {
-                val host=app.activity
-                host.startActivity(android.content.Intent(host,ShortcutActivity::class.java)
-                    .setAction("im.irin.app.shortcut.$page")
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            val result=shell("am start -W -f 0x10008000 -n im.irin.app/.ShortcutActivity -a im.irin.app.shortcut.$page")
+            val targetPage=if(page=="quick") "home" else page
+            try {
+                app.waitUntil(10000) { host.current == targetPage }
+            } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+                val state=shell("dumpsys activity activities").lineSequence()
+                    .filter { "mResumedActivity" in it || "im.irin.app/" in it }.take(12).joinToString()
+                error("Shortcut $page expected $targetPage, got ${host.current}, signed in=${host.api.loggedIn()}, result=$result, state=$state")
             }
-            app.waitUntil(10000) { app.activity.current == (if(page=="quick") "home" else page) }
             app.waitForIdle()
         }
         app.onNodeWithText(Ui.t("智能记录")).assertExists()

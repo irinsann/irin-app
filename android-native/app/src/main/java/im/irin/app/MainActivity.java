@@ -49,7 +49,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   else navigate(b!=null?b.getString("page","home"):"home");
  }
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);state.putString("shortcut",pendingShortcut);}
- @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);if(pendingShortcut!=null){if(!api.loggedIn())loginPage();else if(hasWindowFocus())openShortcut();}}
+ @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);if(pendingShortcut!=null){if(!api.loggedIn())loginPage();else if(!editing())openShortcut();}}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(dark==((c.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)||NavigationSettings.get(this,"mode")!=0)return;build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
  void returnToList(){navigate(current);}
  Typeface song;
@@ -355,9 +355,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   if(pendingShortcut==null){imports.handle(intent);return;}
   setIntent(new Intent(this,MainActivity.class));
  }
+ private boolean editing(){
+  return (editor!=null&&editor.dialog.isShowing())||(notebook!=null&&notebook.dialog.isShowing())||
+   (shelf!=null&&shelf.dialog.isShowing());
+ }
  @Override public void onWindowFocusChanged(boolean focused){
   super.onWindowFocusChanged(focused);
-  if(focused&&pendingShortcut!=null&&api!=null&&api.loggedIn())openShortcut();
+  if(focused&&pendingShortcut!=null&&api!=null&&api.loggedIn()&&!editing())openShortcut();
  }
  private void openShortcut(){
   if(isFinishing()||isDestroyed()||pendingShortcut==null)return;
