@@ -26,8 +26,8 @@ android {
         externalNativeBuild { ndkBuild { abiFilters irinAbi } }
 
         targetSdk 35
-        versionCode 60100000
-        versionName '6.1.0'
+        versionCode 60100001
+        versionName '6.1.1'
         if(project.hasProperty('releaseCode')) versionCode project.releaseCode.toInteger()
         if(project.hasProperty('releaseName')) versionName project.releaseName
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()

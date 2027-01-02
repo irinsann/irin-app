@@ -25,7 +25,12 @@ class WorkspaceTest {
             a.navigate("home")
         }
         app.onNodeWithText("记录这一刻…").assertExists()
+        val dock = app.onNodeWithTag("floatingDock").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val root = app.onRoot().fetchSemanticsNode().boundsInRoot
+        check(dock.left > root.left && dock.right < root.right && dock.bottom < root.bottom)
+        app.onNodeWithText("今日").assertIsSelected()
         app.onNodeWithText("番茄钟").performScrollTo().performClick()
+        app.onNodeWithTag("floatingDock").assertDoesNotExist()
         app.onNode(hasText("短休息") and hasClickAction()).performClick().assertIsSelected()
         app.onNodeWithText("返回").performClick()
         app.onNodeWithText("记录").performClick()
@@ -34,6 +39,7 @@ class WorkspaceTest {
         app.onNodeWithText("日迹").performClick()
         app.onNodeWithContentDescription("写日迹").assertExists()
         app.onNodeWithText("空间").performClick()
+        app.onNodeWithText("空间").assertIsSelected()
         app.onNodeWithText("云盘").assertExists()
         app.onNodeWithText("工具").performClick()
         app.onNodeWithText("翻页时钟").assertExists()

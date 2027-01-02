@@ -19,6 +19,8 @@ object Spacing {
     val xxxxl = 128.dp
     val gutter = sm
     val touch = xl
+    val dockMaxWidth = 424.dp
+    val dockShadow = xs
     val elevation = 0.dp
 }
 

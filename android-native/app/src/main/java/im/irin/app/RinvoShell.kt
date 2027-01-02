@@ -5,6 +5,12 @@ import android.view.View
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateDpAsState
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -227,10 +233,7 @@ class RinvoShell(private val a: MainActivity) {
                                     } }
                                 }
                                 if (!wide && nav && !WindowInsets.isImeVisible) {
-                                    HorizontalDivider()
-                                    Row(Modifier.fillMaxWidth()) {
-                                        sections.forEach { Tab(it,section,Modifier.weight(1f)) }
-                                    }
+                                    FloatingDock(section,Modifier.align(Alignment.CenterHorizontally))
                                 }
                             }
                         }
@@ -242,11 +245,52 @@ class RinvoShell(private val a: MainActivity) {
 
     }
 
+    @Composable
+    private fun FloatingDock(active: Section?, modifier: Modifier) {
+        val space = MaterialTheme.spacing
+        val colors = MaterialTheme.colorScheme
+        // Reserve the measured height, including enlarged labels, above the gesture inset.
+        Surface(
+            modifier = modifier.padding(horizontal = space.sm, vertical = space.xs)
+                .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
+            shape = CircleShape,
+            color = if (a.dark) colors.surfaceContainerHigh else colors.surfaceContainerLowest,
+            shadowElevation = space.dockShadow,
+        ) {
+            Row(Modifier.selectableGroup().padding(space.xs),
+                verticalAlignment = Alignment.CenterVertically) {
+                sections.forEach { item ->
+                    val selected = item == active
+                    val fill by animateColorAsState(
+                        if (selected) colors.primaryContainer else Color.Transparent, label = "Dock 选中背景")
+                    val ink by animateColorAsState(
+                        if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant, label = "Dock 图标")
+                    Column(
+                        Modifier.weight(1f).clip(CircleShape).background(fill)
+                            .selectable(selected, role = Role.Tab) { openSection(item) }
+                            .heightIn(min = space.touch).padding(vertical = space.xs / 2),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(navIcons[sections.indexOf(item)], null, tint = ink)
+                        Text(item.title, color = ink, style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openSection(item: Section) {
+        val route = when(item.title) { "今日" -> "home"; "记录" -> "diary"; else -> item.title }
+        if (screen != route) a.navigate(route)
+    }
+
     @Composable private fun Tab(item: Section, active: Section?, modifier: Modifier) {
         val selected = item == active
         val spacing = MaterialTheme.spacing
         Column(modifier.selectable(selected,role = Role.Tab) {
-            a.navigate(when(item.title) { "今日" -> "home"; "记录" -> "diary";else -> item.title })
+            openSection(item)
         }.heightIn(min = spacing.touch).padding(vertical = spacing.xs),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             val width by animateDpAsState(if(selected) spacing.xxl else spacing.lg,label="导航选中")
