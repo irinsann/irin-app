@@ -13,25 +13,29 @@ class WorkspaceTest {
     @get:Rule val app = createAndroidComposeRule<MainActivity>()
 
     @Test fun loginValidationAndPreferences() {
-        app.onNodeWithText("登录 Rinvo").assertExists()
+        check(Ui.resolve(0,null)=="en" && Ui.resolve(0,"es")=="en")
+        check(Ui.resolve(0,"ko")=="ko" && Ui.resolve(0,"ja")=="ja" && Ui.resolve(1,"en")=="zh")
+        check(Api.location(org.json.JSONObject("""{"location":null}""")).isEmpty())
+        check(Api.location(org.json.JSONObject("""{"location":" null "}""")).isEmpty())
+        app.onNodeWithText(Ui.t("登录 Rinvo")).assertExists()
         app.onNode(hasSetTextAction()).performTextReplacement("http://example.invalid")
-        app.onNodeWithText("登录 Rinvo").performClick()
+        app.onNodeWithText(Ui.t("登录 Rinvo")).performClick()
         app.waitForIdle()
         app.runOnIdle { check(!app.activity.api.loggedIn()) }
     }
 
     @Test fun sectionsAndEditors() {
-        app.waitUntil(15000) { runCatching { app.onNodeWithText("登录 Rinvo").assertExists() }.isSuccess }
+        app.waitUntil(15000) { runCatching { app.onNodeWithText(Ui.t("登录 Rinvo")).assertExists() }.isSuccess }
         app.runOnIdle {
             val a=app.activity
             check(a.api.ORIGIN=="https://app.example.invalid")
             a.api.token=Api.obj("access_token","synthetic","expires_at",Long.MAX_VALUE)
             a.navigate("home")
         }
-        app.onNodeWithText("记录这一刻…").assertExists()
+        app.onNodeWithText(Ui.t("记录这一刻…")).assertExists()
         fun systemBack(destination:String) {
-            app.onNodeWithText("返回").assertDoesNotExist()
-            app.onNodeWithText("速记").assertDoesNotExist()
+            app.onNodeWithText(Ui.t("返回")).assertDoesNotExist()
+            app.onNodeWithText(Ui.t("速记")).assertDoesNotExist()
             app.runOnIdle {
                 val activity=app.activity
                 check(activity.onBackPressedDispatcher.hasEnabledCallbacks()) { "No return handler on ${activity.current}" }
@@ -59,55 +63,55 @@ class WorkspaceTest {
             app.waitForIdle()
         }
         fun go(title: String) {
-            app.onNode(hasContentDescription(title) and hasAnyAncestor(hasTestTag("floatingDock")))
+            app.onNode(hasContentDescription(Ui.t(title)) and hasAnyAncestor(hasTestTag("floatingDock")))
                 .performClick().assertIsSelected()
         }
         val dock=app.onNodeWithTag("floatingDock").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val root=app.onRoot().fetchSemanticsNode().boundsInRoot
         check(dock.left>root.left && dock.right<root.right && dock.bottom<root.bottom)
-        app.onNodeWithText("今日").assertDoesNotExist()
-        app.onNodeWithText("记录").assertDoesNotExist()
-        val today=app.onNodeWithContentDescription("今日").assertIsSelected().fetchSemanticsNode().boundsInRoot
-        val records=app.onNodeWithContentDescription("记录").fetchSemanticsNode().boundsInRoot
+        app.onNodeWithText(Ui.t("今日")).assertDoesNotExist()
+        app.onNodeWithText(Ui.t("记录")).assertDoesNotExist()
+        val today=app.onNodeWithContentDescription(Ui.t("今日")).assertIsSelected().fetchSemanticsNode().boundsInRoot
+        val records=app.onNodeWithContentDescription(Ui.t("记录")).fetchSemanticsNode().boundsInRoot
         check(records.left > today.right && today.left > dock.left && today.top > dock.top)
-        app.onNodeWithText("智能").assertDoesNotExist()
-        app.onNodeWithContentDescription("导航菜单").assertDoesNotExist()
-        app.onNodeWithContentDescription("设置").assertDoesNotExist()
-        app.onNodeWithText("番茄钟").performScrollTo().performClick()
+        app.onNodeWithText(Ui.t("智能")).assertDoesNotExist()
+        app.onNodeWithContentDescription(Ui.t("导航菜单")).assertDoesNotExist()
+        app.onNodeWithContentDescription(Ui.t("设置")).assertDoesNotExist()
+        app.onNodeWithText(Ui.t("番茄钟")).performScrollTo().performClick()
         app.onNodeWithTag("floatingDock").assertDoesNotExist()
-        app.onNode(hasText("短休息") and hasClickAction()).performClick().assertIsSelected()
+        app.onNode(hasText(Ui.t("短休息")) and hasClickAction()).performClick().assertIsSelected()
         systemBack("工具")
         go("记录")
-        app.onNodeWithText("记事本").performClick()
+        app.onNodeWithText(Ui.t("记事")).performClick()
         systemBack("记录")
-        app.onNodeWithText("日迹").performClick()
-        app.onNodeWithContentDescription("写日迹").assertExists()
-        app.onNodeWithText("搜索日迹").assertIsDisplayed()
-        app.onNodeWithContentDescription("日历").assertIsDisplayed()
-        app.onNodeWithText("日迹").assertDoesNotExist()
+        app.onNodeWithText(Ui.t("日迹")).performClick()
+        app.onNodeWithContentDescription(Ui.t("写日迹")).assertExists()
+        app.onNodeWithText(Ui.t("搜索日迹")).assertIsDisplayed()
+        app.onNodeWithContentDescription(Ui.t("日历")).assertIsDisplayed()
+        app.onNodeWithText(Ui.t("日迹")).assertIsDisplayed()
         go("空间")
-        app.onNodeWithText("云盘").assertExists()
+        app.onNodeWithText(Ui.t("云盘")).assertExists()
         go("工具")
-        app.onNodeWithText("翻页时钟").assertExists()
-        app.onNodeWithText("AI 对话").performScrollTo().performClick()
-        app.onNodeWithContentDescription("附加功能").performClick()
-        app.onNodeWithText("语音输入").assertIsDisplayed()
-        app.onNodeWithText("粘贴文本").assertIsDisplayed()
+        app.onNodeWithText(Ui.t("翻页时钟")).assertExists()
+        app.onNodeWithText(Ui.t("AI 对话")).performScrollTo().performClick()
+        app.onNodeWithContentDescription(Ui.t("附加功能")).performClick()
+        app.onNodeWithText(Ui.t("语音输入")).assertIsDisplayed()
+        app.onNodeWithText(Ui.t("粘贴文本")).assertIsDisplayed()
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
             .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         app.waitForIdle()
         val composer=app.onNodeWithTag("assistantComposer").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         check(composer.bottom<=app.onNodeWithTag("floatingDock").fetchSemanticsNode().boundsInRoot.top)
         systemBack("工具")
-        app.onNodeWithText("查词").assertExists()
-        app.onNodeWithText("设置").performScrollTo().performClick()
-        app.onNodeWithText("壁纸强调色").assertExists()
+        app.onNodeWithText(Ui.t("查词")).assertExists()
+        app.onNodeWithText(Ui.t("设置")).performScrollTo().performClick()
+        app.onNodeWithText(Ui.t("壁纸强调色")).assertExists()
         systemBack("工具")
-        app.onNodeWithText("翻译").performScrollTo().performClick()
+        app.onNodeWithText(Ui.t("翻译")).performScrollTo().performClick()
         fun bounds(tag:String)=app.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val pair=bounds("languagePair")
-        app.onNodeWithText("翻译").assertDoesNotExist()
-        app.onNodeWithContentDescription("收藏夹").assertIsDisplayed()
+        app.onNodeWithText(Ui.t("翻译")).assertIsDisplayed()
+        app.onNodeWithContentDescription(Ui.t("收藏夹")).assertIsDisplayed()
         val composerBox=bounds("assistantComposer")
         val dockBox=bounds("floatingDock")
         check(pair.left==composerBox.left && pair.right==composerBox.right)
@@ -115,13 +119,13 @@ class WorkspaceTest {
         val source=bounds("sourceChoice")
         val target=bounds("targetChoice")
         check(source.top==target.top && kotlin.math.abs(source.width-target.width)<=1f)
-        app.onNodeWithContentDescription("交换语言").assertIsDisplayed()
+        app.onNodeWithContentDescription(Ui.t("交换语言")).assertIsDisplayed()
         systemBack("工具")
         app.runOnIdle { app.activity.modules.diaryEdit(null) }
-        app.onNodeWithText("保存").assertExists()
+        app.onNodeWithText(Ui.t("保存")).assertExists()
         val sheet=app.onNodeWithTag("compactSheet").fetchSemanticsNode().boundsInRoot
         check(sheet.height < root.height && sheet.top > 0f)
-        app.onNodeWithText("关闭").performClick()
+        app.onNodeWithText(Ui.t("关闭")).performClick()
         app.waitForIdle()
         app.runOnIdle {
             val a=app.activity
@@ -141,11 +145,11 @@ class WorkspaceTest {
         val left=app.onNodeWithTag("videoSlot").fetchSemanticsNode().boundsInRoot
         val right=app.onNodeWithTag("liveSlot").fetchSemanticsNode().boundsInRoot
         check(left.right<=right.left && right.right<=root.right && kotlin.math.abs(left.height-right.height)<=1f)
-        app.onNodeWithText("关闭").performClick()
+        app.onNodeWithText(Ui.t("关闭")).performClick()
         app.waitForIdle()
         app.runOnIdle { app.activity.modules.noteEdit(null) }
-        app.onNodeWithText("预览").assertExists()
-        app.onNodeWithText("关闭").performClick()
+        app.onNodeWithText(Ui.t("预览")).assertExists()
+        app.onNodeWithText(Ui.t("关闭")).performClick()
         app.waitForIdle()
     }
 }

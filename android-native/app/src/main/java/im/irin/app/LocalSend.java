@@ -208,7 +208,7 @@ final class LocalSend {
    String detail=host+" 发来 "+files.length()+" 个文件，共 "+MainActivity.bytes(total)+"\n"+names;
    ui(()->{
     if(decision.isDone()||!a.hasWindowFocus()){decision.complete(false);return;}
-    prompt=new AlertDialog.Builder(a).setTitle("接收局域网文件？").setMessage(detail)
+    prompt=a.roundedAlert().setTitle("接收局域网文件？").setMessage(detail)
      .setPositiveButton("接收",(d,i)->decision.complete(true)).setNegativeButton("拒绝",(d,i)->decision.complete(false))
      .setOnCancelListener(d->decision.complete(false)).show();
    });
@@ -297,8 +297,8 @@ final class LocalSend {
    if(closed)return;
    StringBuilder details=new StringBuilder(p.host()+"\n指纹 "+p.pin()+"\n");
    for(Source f:files)details.append("\n").append(f.name()).append(" · ").append(MainActivity.bytes(f.size()));
-   new AlertDialog.Builder(a).setTitle("发送至 "+p.alias()+"？").setMessage(details)
-    .setNegativeButton("取消",null).setPositiveButton("发送",(d,i)->send(p,files,"")).show();
+   a.roundedAlert().setTitle("发送至 "+p.alias()+"？").setMessage(details)
+    .setNegativeButton(Ui.t("取消"),null).setPositiveButton(Ui.t("发送"),(d,i)->send(p,files,"")).show();
   });
  }
  void send(Peer p,List<Source> files,String pin){
@@ -344,7 +344,7 @@ final class LocalSend {
         while((n=in.read(buf))!=-1){
          if(closed||stopped||n>f.size()-written)throw new InterruptedIOException();
          sink.write(buf,0,n);written+=n;long now=SystemClock.elapsedRealtime();
-         if(now-last>250){last=now;progress("发送",f.name(),written,f.size());}
+         if(now-last>250){last=now;progress(Ui.t("发送"),f.name(),written,f.size());}
         }
         if(written!=f.size())throw new IOException("文件大小已变化");
        }
@@ -371,7 +371,7 @@ final class LocalSend {
     if(needPin&&!stopped)ui(()->{
      MainActivity.Form form=a.new Form();EditText input=form.field("接收设备显示的 PIN","",false);
      input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-     form.show("输入接收码","继续",()->obj("pin",input.getText().toString()),j->send(p,files,j.optString("pin")));
+     form.show("输入接收码",Ui.t("继续"),()->obj("pin",input.getText().toString()),j->send(p,files,j.optString("pin")));
     });
    }
   });

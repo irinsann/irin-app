@@ -33,16 +33,16 @@ final class NoteEditor {
   m=modules;a=m.a;note=old;noteId=old==null?m.uid():str(old,"id");creation=m.uid();
   JSONObject j=old==null?new JSONObject():old;
   dialog=new EditorialDialog(a);
-  title=field("标题",str(j,"title"),21,false);
+  title=field(Ui.t("标题"),str(j,"title"),21,false);
   title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
   tags=field("标签，用逗号分隔",m.join(array(j,"tags")).replace(" · ",","),15,false);
-  pin=new CheckBox(a);pin.setText("置顶");pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);
+  pin=new CheckBox(a);pin.setText(Ui.t("置顶"));pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);
   pin.setMinHeight(a.dp(ViewTokens.TOUCH));
-  content=field("开始写 Markdown…",str(j,"content"),17,true);
+  content=field(Ui.t("开始写 Markdown…"),str(j,"content"),17,true);
   content.setGravity(Gravity.TOP|Gravity.START);content.setBackgroundColor(a.paper);
   content.setLineSpacing(0,1.55f);
   preview=new BrowserPane(a,false);
-  insert("标题","## ","");insert("粗体","**","**");insert("斜体","*","*");insert("引用","> ","");insert("列表","- ","");insert("任务","- [ ] ","");insert("链接","[","](https://)");insert("删除线","~~","~~");insert("代码","\n```\n","\n```\n");insert("表格","\n| 列一 | 列二 |\n| --- | --- |\n|  |  |\n","");
+  insert(Ui.t("标题"),"## ","");insert(Ui.t("粗体"),"**","**");insert(Ui.t("斜体"),"*","*");insert(Ui.t("引用"),"> ","");insert(Ui.t("列表"),"- ","");insert(Ui.t("任务"),"- [ ] ","");insert(Ui.t("链接"),"[","](https://)");insert(Ui.t("删除线"),"~~","~~");insert(Ui.t("代码"),"\n```\n","\n```\n");insert(Ui.t("表格"),"\n| 列一 | 列二 |\n| --- | --- |\n|  |  |\n","");
   dialog.notebook(this);
   dialog.setOnExit(this::exit);
   dialog.setOnDismissListener(d->{revision++;preview.destroy();if(a.notebook==this)a.notebook=null;});
@@ -75,7 +75,7 @@ final class NoteEditor {
   a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(title.getWindowToken(),0);
   String source=content.getText().toString();
   String css=String.format(Locale.ROOT,"body{background:#%06x;color:#%06x;font:17px/1.55 sans-serif;overflow-wrap:anywhere}a{color:#%06x}img{max-width:100%%;height:auto}pre,code{font-family:monospace}pre{padding:16px;overflow:auto}blockquote{margin:16px 0;padding-left:16px;border-left:2px solid currentColor}table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid currentColor;padding:8px}h1,h2,h3{font-family:serif;line-height:1.15}",a.paper&0xffffff,a.ink&0xffffff,a.accent&0xffffff);
-  a.run(()->Markdown.render(source),html->{if(revision==gen&&dialog.isShowing())preview.html("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline';font-src https://notes.invalid;img-src https://assets.irin.im\"><style>"+css+"</style>"+html);});
+  a.run(()->Markdown.render(source),html->{if(revision==gen&&dialog.isShowing())preview.html("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline';font-src https://notes.invalid;img-src https://assets.irin.im\"><style>"+(a.song==android.graphics.Typeface.SERIF?css.replace("sans-serif","serif"):css)+"</style>"+html);});
  }
  JSONObject payload(){
   return obj("id",noteId,"mutation_id",note==null?creation:m.uid(),"base_version",note==null?1:note.optInt("version"),"title",m.value(title),"content",content.getText().toString(),"tags",m.tags(m.value(tags)),"is_pinned",pin.isChecked()?1:0);
@@ -107,6 +107,6 @@ final class NoteEditor {
   if(busy)return;
   JSONObject j=note==null?new JSONObject():note;
   if(content.getText().toString().equals(str(j,"content"))&&m.value(title).equals(str(j,"title"))&&pin.isChecked()==(j.optInt("is_pinned")==1)&&m.tags(m.value(tags)).toString().equals(array(j,"tags").toString()))dialog.dismiss();
-  else a.confirm("放弃未保存的修改？已上传的附件会保留。",dialog::dismiss);
+  else a.confirm(Ui.t("放弃未保存的修改？已上传的附件会保留。"),dialog::dismiss);
  }
 }

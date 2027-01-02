@@ -37,7 +37,7 @@ internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
         .background(c.panelGlass).padding(MaterialTheme.spacing.xs)) {
         options.forEachIndexed { index,name ->
             val selected=index==active
-            val fill by animateColorAsState(if(selected)c.primary else Color.Transparent,label="选项")
+            val fill by animateColorAsState(if(selected)c.primary else Color.Transparent,label=Ui.t("选项"))
             Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(fill)
                 .selectable(selected,role=Role.Tab) {
                     if(!selected) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);select(index) }
@@ -79,35 +79,35 @@ internal fun Dashboard(a:MainActivity) {
     val m=a.modules
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(c.primary)
         .padding(horizontal=s.icon,vertical=s.sm)) {
-        Column(Modifier.fillMaxWidth().clickable(onClickLabel="智能记录") { QuickEntry(a).open("") }
+        Column(Modifier.fillMaxWidth().clickable(onClickLabel=Ui.t("智能记录")) { QuickEntry(a).open("") }
             .padding(vertical=s.xs)) {
-            Text(DiaryTime.heading(DiaryTime.today()),color=c.onPrimary,style=MaterialTheme.typography.labelMedium)
-            Text("记录这一刻…",Modifier.padding(top=s.xs),color=c.onPrimary,style=MaterialTheme.typography.headlineLarge)
+            Text(Ui.date(DiaryTime.today()),color=c.onPrimary,style=MaterialTheme.typography.labelMedium)
+            Text(Ui.t("记录这一刻…"),Modifier.padding(top=s.xs),color=c.onPrimary,style=MaterialTheme.typography.headlineLarge)
         }
         Row(Modifier.padding(top=s.xs),verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick={QuickEntry(a).withImage()}) { Icon(Icons.Outlined.Image,"添加图片",tint=c.onPrimary) }
-            IconButton(onClick={QuickEntry(a).open("")}) { Icon(Icons.Outlined.Edit,"文字输入",tint=c.onPrimary) }
+            IconButton(onClick={QuickEntry(a).withImage()}) { Icon(Icons.Outlined.Image,Ui.t("添加图片"),tint=c.onPrimary) }
+            IconButton(onClick={QuickEntry(a).open("")}) { Icon(Icons.Outlined.Edit,Ui.t("文字输入"),tint=c.onPrimary) }
             Spacer(Modifier.weight(1f))
             Button(onClick={QuickEntry(a).withVoice()},contentPadding=PaddingValues(horizontal=s.sm,vertical=s.xs),colors=ButtonDefaults.buttonColors(
                 containerColor=c.onPrimary,contentColor=c.primary)) {
                 Icon(Icons.Outlined.Mic,null)
-                Text("语音",Modifier.padding(start=s.xs))
+                Text(Ui.t("语音"),Modifier.padding(start=s.xs))
             }
         }
     }
     Row(Modifier.fillMaxWidth().padding(top=s.sm)) {
-        listOf(Shortcut("写日迹",Icons.Outlined.CalendarToday){m.diaryEdit(null)},
-            Shortcut("记一笔",Icons.Outlined.Receipt){m.txEdit(null,null)},
-            Shortcut("新建笔记",Icons.Outlined.Description){m.noteEdit(null)},
-            Shortcut("上传",Icons.Outlined.CloudUpload){a.pick("*/*",true){a.stage(it,null)}})
+        listOf(Shortcut(Ui.t("写日迹"),Icons.Outlined.CalendarToday){m.diaryEdit(null)},
+            Shortcut(Ui.t("记一笔"),Icons.Outlined.Receipt){m.txEdit(null,null)},
+            Shortcut(Ui.t("新建笔记"),Icons.Outlined.Description){m.noteEdit(null)},
+            Shortcut(Ui.t("上传"),Icons.Outlined.CloudUpload){a.pick("*/*",true){a.stage(it,null)}})
             .forEach { ShortcutTile(it,Modifier.weight(1f),true) }
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=s.xs),
         horizontalArrangement=Arrangement.spacedBy(s.xs)) {
-    listOf(Shortcut("番茄钟",Icons.Outlined.Timer){a.navigate("pomodoro")},
-        Shortcut("云盘",Icons.Outlined.Cloud){a.navigate("drive")},
-        Shortcut("翻译",Icons.Outlined.Translate){a.navigate("language")},
-        Shortcut("倒数日",Icons.Outlined.Event){a.navigate("countdown")}).forEach {
+    listOf(Shortcut(Ui.t("番茄钟"),Icons.Outlined.Timer){a.navigate("pomodoro")},
+        Shortcut(Ui.t("云盘"),Icons.Outlined.Cloud){a.navigate("drive")},
+        Shortcut(Ui.t("翻译"),Icons.Outlined.Translate){a.navigate("language")},
+        Shortcut(Ui.t("倒数日"),Icons.Outlined.Event){a.navigate("countdown")}).forEach {
             ShortcutTile(it,Modifier,false)
         }
     }
@@ -129,13 +129,13 @@ internal fun Recent(a:MainActivity) {
     }
     LaunchedEffect(diary,LocalRefresh.current) { read() }
     val rows=diary.rows.map { j -> Latest(m.first(j,"created_at","entry_date"),
-        m.first(j,"title","content","excerpt").ifBlank{"日迹"},Icons.Outlined.Book){m.diaryDetail(j)} } +
+        m.first(j,"title","content","excerpt").ifBlank{Ui.t("日迹")},Icons.Outlined.Book){m.diaryDetail(j)} } +
         notes.rows.map { j -> Latest(m.first(j,"updated_at","created_at"),
-            m.first(j,"display_title","title").ifBlank{"记事本"},Icons.Outlined.Description){
+            m.first(j,"display_title","title").ifBlank{Ui.t("记事")},Icons.Outlined.Description){
             a.pageRead({a.api.get("/notes/notes/"+m.id(j))},{m.noteDetail(Api.item(it,"note"))}) } } +
         ledger.rows.map { j -> Latest(m.first(j,"created_at","occurred_at"),
             m.first(j,"title","category_name")+"  "+m.cash(j,"amount_cents"),Icons.Outlined.Receipt){m.txDetail(j)} }
-    Title("最近记录")
+    Title(Ui.t("最近记录"))
     rows.sortedByDescending { it.stamp }.take(MAX_RECENT).forEach { entry ->
         Row(Modifier.fillMaxWidth().heightIn(min=MaterialTheme.spacing.touch).clickable(onClick=entry.action),
             horizontalArrangement=Arrangement.spacedBy(MaterialTheme.spacing.xs),verticalAlignment=Alignment.CenterVertically) {
@@ -148,8 +148,8 @@ internal fun Recent(a:MainActivity) {
     val sources=listOf(diary,notes,ledger)
     when {
         sources.any { it.loading } -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        sources.any { it.failed } -> TextButton(onClick=::read){Text("部分记录读取失败，重试")}
-        rows.isEmpty() -> Text("暂无记录",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        sources.any { it.failed } -> TextButton(onClick=::read){Text(Ui.t("部分记录读取失败，重试"))}
+        rows.isEmpty() -> Text(Ui.t("暂无记录"),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 private const val YEAR_MONTH=7

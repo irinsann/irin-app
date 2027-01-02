@@ -24,7 +24,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  String beforeSettings="home";
  int onAccent, danger;
  static final String[] KEYS={"diary","ledger","pomodoro","countdown","notes","drive","pics","subscriptions","belongings","localsend"};
- static final String[] TITLES={"日迹","记账本","番茄钟","倒数日","记事本","云盘","托管","订阅管理","归物","LocalSend"};
+ static final String[] TITLES={"日迹","记账","番茄钟","倒数日","记事","云盘","托管","订阅管理","归物","LocalSend"};
  Api api;Inbox inbox;Modules modules;LinearLayout root,body;
  final ExecutorService pool=Executors.newFixedThreadPool(3); final Handler handler=new Handler(Looper.getMainLooper());
  int paper,surface,ink,muted,border,accent,soft;boolean dark;String current="home";volatile int epoch=0;boolean staging,uploading;
@@ -34,7 +34,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  @Override protected void attachBaseContext(Context base){
   int mode=base.getSharedPreferences("irin",0).getInt("mode",0);
   if(mode!=0){Configuration c=new Configuration(base.getResources().getConfiguration());c.uiMode=(c.uiMode&~Configuration.UI_MODE_NIGHT_MASK)|(mode==2?Configuration.UI_MODE_NIGHT_YES:Configuration.UI_MODE_NIGHT_NO);base=base.createConfigurationContext(c);}
-  super.attachBaseContext(base);
+  Configuration localized=new Configuration(base.getResources().getConfiguration());
+  android.os.LocaleList locales=localized.getLocales();
+  Ui.language=Ui.resolve(base.getSharedPreferences("irin",0).getInt("language",0),
+      locales.isEmpty()?"":locales.get(0).getLanguage());
+  localized.setLocale(java.util.Locale.forLanguageTag(Ui.language));
+  super.attachBaseContext(base.createConfigurationContext(localized));
  }
  @Override public void onCreate(Bundle b){super.onCreate(b);NativeRuntime.verify();api=new Api(this);inbox=new Inbox(this);modules=new Modules(this);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);build();shell.install();Signals.setup(this);if(b==null)handle(getIntent());if(staging)return;if(!api.loggedIn())loginPage();else if(!inbox.items().isEmpty())sharePage();else navigate(b!=null?b.getString("page","home"):"home");}
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);}
@@ -45,7 +50,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  NoteEditor notebook;
  static final int RADIUS=ViewTokens.RADIUS;
  void theme(){
-  song=Typeface.DEFAULT;
+  song=prefs().getInt("font",0)==1?Typeface.SERIF:Typeface.DEFAULT;
   int mode=prefs().getInt("mode",0);
   dark=mode==2||mode==0&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
   shell.palette();
@@ -95,7 +100,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void listItem(LinearLayout l,String label,String detailText,Runnable click){
   LinearLayout c=card(l),r=row(),copy=col();c.addView(r);
   weight(r,copy);
-  TextView title=text(label.isEmpty()?"未命名":label,16,ink,true);title.setMaxLines(3);title.setEllipsize(android.text.TextUtils.TruncateAt.END);copy.addView(title);
+  TextView title=text(label.isEmpty()?Ui.t("未命名"):label,16,ink,true);title.setMaxLines(3);title.setEllipsize(android.text.TextUtils.TruncateAt.END);copy.addView(title);
   if(!detailText.trim().isEmpty()){gap(copy,ViewTokens.TIGHT);TextView desc=text(detailText,13,muted,false);desc.setMaxLines(3);desc.setEllipsize(android.text.TextUtils.TruncateAt.END);copy.addView(desc);}
   c.setOnClickListener(v->click.run());c.setFocusable(true);
  }
@@ -197,8 +202,22 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
    @Override public View getDropDownView(int i,View old,ViewGroup parent){return item(i,true);}
   };
  }
+ AlertDialog.Builder roundedAlert(){
+  return new AlertDialog.Builder(this){
+   @Override public AlertDialog create(){
+    AlertDialog dialog=super.create();
+    roundWindow(dialog.getWindow());
+    return dialog;
+   }
+  };
+ }
+ void roundWindow(Window w){
+  w.setBackgroundDrawable(bg(paper,ViewTokens.PILL,false));
+  w.setElevation(0);
+  w.getDecorView().setClipToOutline(true);
+ }
  void styleSheet(Dialog dialog){
-  Window w=dialog.getWindow();w.setWindowAnimations(0);w.setGravity(Gravity.BOTTOM);w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(paper));
+  Window w=dialog.getWindow();w.setWindowAnimations(0);w.setGravity(Gravity.BOTTOM);roundWindow(w);
   w.setLayout(Math.min(dp(560),getResources().getDisplayMetrics().widthPixels-2*dp(ViewTokens.EDGE)),-2);
   WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(8);lp.dimAmount=.32f;w.setAttributes(lp);
  }
@@ -250,7 +269,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     getResources().getConfiguration().fontScale*ViewTokens.size(14,prefs().getInt("scale",0))/15f);
  }
  void cacheLimit(){
-  sheet("图片缓存上限",new String[]{"256 MB","512 MB","1 GB","2 GB"},i->{
+  sheet(Ui.t("图片缓存上限"),new String[]{"256 MB","512 MB","1 GB","2 GB"},i->{
    long cap=new long[]{256000000L,512000000L,1000000000L,2000000000L}[i];
    run(()->{modules.originals.resize(cap);return true;},ok->{prefs().edit().putLong("limit",cap).apply();navigate("settings");});
   });
@@ -270,8 +289,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   LinearLayout wrap=col();wrap.setBackgroundColor(paper);
   wrap.setOnApplyWindowInsetsListener((v,in)->{var b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(b.left,b.top,b.right,b.bottom);return in;});
   BrowserPane pane=new BrowserPane(this,true);browser=pane;
-  LinearLayout r=row();weight(r,button("返回",false,()->{if(!pane.back())window.dismiss();}));
-  weight(r,button("关闭",false,window::dismiss));wrap.addView(r);wrap.addView(pane,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout r=row();weight(r,button(Ui.t("返回"),false,()->{if(!pane.back())window.dismiss();}));
+  weight(r,button(Ui.t("关闭"),false,window::dismiss));wrap.addView(r);wrap.addView(pane,new LinearLayout.LayoutParams(-1,0,1));
   window.setContentView(wrap);window.setOnKeyListener((d,key,e)->key==KeyEvent.KEYCODE_BACK&&e.getAction()==KeyEvent.ACTION_UP&&pane.back());
   window.setOnDismissListener(d->{pane.destroy();if(browser==pane)browser=null;if(window==loginDialog){loginCancel.set(true);loginDialog=null;loginCancel=null;}});
   window.show();pane.load(url);return window;
@@ -330,7 +349,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void stage(List<Uri> uris,String txt){imports.stage(uris,txt);}
  void sharePage(){imports.show();}
  void progress(String label,long n,long total){long now=SystemClock.elapsedRealtime();if(n!=total&&now-lastProgress<150)return;lastProgress=now;final int pct=total>0?(int)Math.min(100,n*100.0/total):0;handler.post(()->{if("share".equals(current))shell.setProgress(label+"  "+(total>0?pct+"%":bytes(n)));});}
- void chooseFolder(String parent,String name,java.util.function.BiConsumer<String,String> selected){run(()->api.get("/drive/list?sort=name"+(parent==null?"":"&parent="+Api.path(parent))),d->{ArrayList<String> labels=new ArrayList<>(),ids=new ArrayList<>();labels.add("保存到 "+name);ids.add(parent);JSONArray items=Api.array(d,"items");for(int i=0;i<items.length();i++){JSONObject n=items.optJSONObject(i);if(n!=null&&"folder".equals(Api.str(n,"kind"))){labels.add("文件夹 · "+Api.str(n,"name"));ids.add(Api.str(n,"id"));}}new AlertDialog.Builder(this).setTitle("选择保存位置").setItems(labels.toArray(new String[0]),(dialog,n)->{if(n==0)selected.accept(parent,name);else chooseFolder(ids.get(n),labels.get(n).substring(6),selected);}).setNegativeButton("取消",null).show();});}
+ void chooseFolder(String parent,String name,java.util.function.BiConsumer<String,String> selected){run(()->api.get("/drive/list?sort=name"+(parent==null?"":"&parent="+Api.path(parent))),d->{ArrayList<String> labels=new ArrayList<>(),ids=new ArrayList<>();labels.add("保存到 "+name);ids.add(parent);JSONArray items=Api.array(d,"items");for(int i=0;i<items.length();i++){JSONObject n=items.optJSONObject(i);if(n!=null&&"folder".equals(Api.str(n,"kind"))){labels.add("文件夹 · "+Api.str(n,"name"));ids.add(Api.str(n,"id"));}}roundedAlert().setTitle("选择保存位置").setItems(labels.toArray(new String[0]),(dialog,n)->{if(n==0)selected.accept(parent,name);else chooseFolder(ids.get(n),labels.get(n).substring(6),selected);}).setNegativeButton(Ui.t("取消"),null).show();});}
  MediaShelf shelf;
  void media(boolean videos,boolean multi,boolean live,java.util.function.Consumer<List<Uri>> callback){
   if(shelf!=null)return;
@@ -339,7 +358,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void pick(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){
   if("irin/media".equals(mime)){media(true,multi,true,on);return;}
   if(mime.startsWith("image/")){media(false,multi,false,on);return;}
-  if("*/*".equals(mime)&&multi){sheet("添加文件",new String[]{"图片或视频","其他文件"},i->{if(i==0)media(true,true,false,on);else document(mime,multi,on);});return;}
+  if("*/*".equals(mime)&&multi){sheet(Ui.t("添加文件"),new String[]{"图片或视频","其他文件"},i->{if(i==0)media(true,true,false,on);else document(mime,multi,on);});return;}
   document(mime,multi,on);
  }
  void document(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){picker=on;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);startActivityForResult(i,41);}
@@ -378,7 +397,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     handler.post(()->{
      if(isFinishing()||isDestroyed()||!UiState.current(owner,session,api,api.token))return;
      if(page!=null&&page!=epoch)return;
-     try{s.accept(result);}catch(Exception e){failed.run();alert("操作失败",message(e));}
+     try{s.accept(result);}catch(Exception e){failed.run();alert(Ui.t("操作失败"),message(e));}
     });
    }catch(Exception e){handler.post(()->{
     if(isFinishing()||isDestroyed()||!UiState.current(owner,session,api,api.token))return;
@@ -386,7 +405,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     failed.run();
     if(e instanceof Api.Failure error&&error.status==401&&owner.expire(session)){
      loginPage();alert("需要重新登录","会话已过期，请重新登录");
-    }else alert("操作失败",message(e));
+    }else alert(Ui.t("操作失败"),message(e));
    });}
   });
  }
@@ -419,15 +438,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }catch(Exception e){
    if(e instanceof Api.Failure&&((Api.Failure)e).status==401&&api.expire(session)){loginPage();}
 
-   else{line(body,message(e),14,false);action(body,"重试",false,()->navigate(current));}
+   else{line(body,message(e),14,false);action(body,Ui.t("重试"),false,()->navigate(current));}
   }finally{if(gen==epoch)requests--;}
  }
  static String message(Exception e){String m=e.getMessage();return m==null||m.isEmpty()?"暂时无法完成，请重试":m.length()>220?m.substring(0,220):m;}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
- void alert(String title,String s){new AlertDialog.Builder(this).setTitle(title).setMessage(s).setPositiveButton("好",null).show();}
- void confirm(String msg,Runnable r){new AlertDialog.Builder(this).setTitle(msg).setNegativeButton("取消",null).setPositiveButton("确认",(d,n)->r.run()).show();}
- void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Rinvo",s));toast("已复制");}
- void shareText(String s){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,s);startActivity(Intent.createChooser(i,"分享"));}
+ void alert(String title,String s){roundedAlert().setTitle(title).setMessage(s).setPositiveButton(Ui.t("好"),null).show();}
+ void confirm(String msg,Runnable r){roundedAlert().setTitle(msg).setNegativeButton(Ui.t("取消"),null).setPositiveButton(Ui.t("确认"),(d,n)->r.run()).show();}
+ void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Rinvo",s));toast(Ui.t("已复制"));}
+ void shareText(String s){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,s);startActivity(Intent.createChooser(i,Ui.t("分享")));}
  static String today(){return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());}
  static String bytes(long n){if(n<1024)return n+" B";if(n<1024*1024)return String.format(Locale.US,"%.1f KB",n/1024.0);if(n<1024L*1024*1024)return String.format(Locale.US,"%.1f MB",n/(1024.0*1024));return String.format(Locale.US,"%.2f GB",n/(1024.0*1024*1024));}
  static String date(long n){return n<=0?"":new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date(n));}

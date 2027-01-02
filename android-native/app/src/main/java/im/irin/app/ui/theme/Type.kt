@@ -15,7 +15,10 @@ val codeFamily = FontFamily(Font(R.font.jetbrains_mono))
 private fun face(size: Int, line: Int, family: FontFamily, weight: FontWeight) =
     TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
-internal val compactType = Typography(
+internal val compactType = typeScale(headline,body)
+internal val songType = typeScale(FontFamily.Serif,FontFamily.Serif)
+
+private fun typeScale(headline: FontFamily, body: FontFamily) = Typography(
     displayLarge = face(56, 60, headline, FontWeight.Normal),
     displayMedium = face(40, 42, headline, FontWeight.Normal),
     displaySmall = face(28, 30, headline, FontWeight.Normal),

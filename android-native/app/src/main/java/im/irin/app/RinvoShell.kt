@@ -40,7 +40,7 @@ internal data class Section(val title: String, val routes: Map<String,String>)
 
 internal val sections = listOf(
     Section("今日", mapOf("home" to "今日")),
-    Section("记录", linkedMapOf("diary" to "日迹", "ledger" to "记账本", "notes" to "记事本")),
+    Section("记录", linkedMapOf("diary" to "日迹", "ledger" to "记账", "notes" to "记事")),
     Section("空间", linkedMapOf("drive" to "云盘", "pics" to "托管", "belongings" to "归物", "localsend" to "局域网互传", "share" to "文件导入")),
     Section("工具", linkedMapOf(
         "pomodoro" to "番茄钟", "countdown" to "倒数日", "subscriptions" to "订阅管理", "clock" to "翻页时钟",
@@ -50,12 +50,13 @@ internal val sections = listOf(
 
 internal fun destination(key: String) = sections.firstOrNull { key in it.routes || key == it.title }
 
+private val LocalPageTop = compositionLocalOf { Spacing.none }
 internal val LocalDockSpace = compositionLocalOf { Spacing.none }
 
 @Composable
 internal fun pageInsets(top: Dp = Spacing.none, extra: Dp = Spacing.none): PaddingValues {
     val gutter = MaterialTheme.spacing.gutter
-    return PaddingValues(start=gutter, end=gutter, top=top, bottom=LocalDockSpace.current + extra)
+    return PaddingValues(start=gutter, end=gutter, top=top+LocalPageTop.current, bottom=LocalDockSpace.current + extra)
 }
 
 internal val LocalRefresh = compositionLocalOf { 0 }
@@ -109,8 +110,8 @@ class RinvoShell(private val a: MainActivity) {
                     } else if (commands.size>2) {
                         TextButton(onClick={
                             val remaining=commands.drop(1)
-                            a.sheet("更多操作",remaining.map { it.first }.toTypedArray()) { remaining[it].second() }
-                        }) { Text("更多操作") }
+                            a.sheet(Ui.t("更多操作"),remaining.map { it.first }.toTypedArray()) { remaining[it].second() }
+                        }) { Text(Ui.t("更多操作")) }
                     }
                 }
             }
@@ -131,7 +132,7 @@ class RinvoShell(private val a: MainActivity) {
     private val saved = mutableMapOf<String, Int>()
     fun palette() {
         val fixed = if (a.dark) darkPaper else lightPaper
-        val colors = if (!a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) fixed else
+        val colors = if (!a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) fixed.personal(a,a.dark) else
             fixed.withInk(if (a.dark) dynamicDarkColorScheme(a) else dynamicLightColorScheme(a))
         a.paper = colors.surface.toArgb()
         a.surface = colors.surfaceContainerLowest.toArgb()
@@ -189,12 +190,17 @@ class RinvoShell(private val a: MainActivity) {
                     val atIndex = screen == section?.title
                     val login = !signed && screen != "share" && !detail
                     val nav = signed && !detail && screen != "settings" && screen != "pomodoro"
-                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.mandatorySystemGestures))) {
+                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.mandatorySystemGestures).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
                         val wide = maxWidth >= TabletWidth
+                        val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+                        val header = !login && !atIndex && (detail || screen != "home")
+                        val scrolling = !wide && !login && !detail && !atIndex &&
+                            screen !in setOf("settings","chat","language","lookup")
+                        val top = safeTop + if(header) Spacing.xxl else Spacing.none
                         val space = MaterialTheme.spacing
                         Row(Modifier.fillMaxSize()) {
                             if (wide && nav) {
-                                Column(Modifier.width(RailWidth).verticalScroll(rememberScrollState())) {
+                                Column(Modifier.width(RailWidth).padding(top=safeTop).verticalScroll(rememberScrollState())) {
                                     sections.forEach { Tab(it, section, Modifier.fillMaxWidth()) }
                                 }
                                 VerticalDivider()
@@ -208,8 +214,8 @@ class RinvoShell(private val a: MainActivity) {
                                 val clearance = if (!wide && nav) with(densityNow) {
                                     (dockPixels - keyboard).coerceAtLeast(0).toDp()
                                 } else Spacing.none
-                                CompositionLocalProvider(LocalDockSpace provides clearance) {
-                                    Column(Modifier.fillMaxSize().semantics { paneTitle=caption }) {
+                                CompositionLocalProvider(LocalDockSpace provides clearance, LocalPageTop provides if(scrolling) top else Spacing.none) {
+                                    Column(Modifier.fillMaxSize().padding(top=if(scrolling) Spacing.none else top).semantics { paneTitle=if(detail) caption else Ui.t(caption) }) {
                                         Row(Modifier.weight(1f).fillMaxWidth()) {
                                             val split = wide && section != null && screen != "home" && !atIndex && nav
                                             if (split) {
@@ -237,6 +243,20 @@ class RinvoShell(private val a: MainActivity) {
                                                     else -> key(current) { Document(current) }
                                                 }
                                             } }
+                                        }
+                                    }
+                                }
+                                Box(Modifier.fillMaxWidth().height(safeTop).background(MaterialTheme.colorScheme.panelGlass))
+                                if (header) {
+                                    Surface(Modifier.align(Alignment.TopCenter).padding(top=safeTop+space.xs)
+                                        .padding(horizontal=space.gutter).testTag("floatingHeader"),
+                                        shape=MaterialTheme.shapes.extraLarge, color=MaterialTheme.colorScheme.dockGlass,
+                                        border=MaterialTheme.colorScheme.glassEdge) {
+                                        Row(Modifier.height(space.touch),verticalAlignment=Alignment.CenterVertically) {
+                                            IconButton(onClick={back()}) { Icon(Icons.Outlined.ChevronLeft,Ui.t("返回")) }
+                                            Text(if(detail) caption else Ui.t(caption),Modifier.padding(end=space.sm),
+                                                maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                style=MaterialTheme.typography.titleMedium)
                                         }
                                     }
                                 }
@@ -283,7 +303,7 @@ class RinvoShell(private val a: MainActivity) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(navIcons[sections.indexOf(item)], item.title, modifier=Modifier.size(space.icon), tint=ink)
+                        Icon(navIcons[sections.indexOf(item)], Ui.t(item.title), modifier=Modifier.size(space.icon), tint=ink)
                     }
                 }
             }
@@ -309,7 +329,7 @@ class RinvoShell(private val a: MainActivity) {
                 Icon(navIcons[sections.indexOf(item)],null,tint=if(selected) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(item.title,textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
+            Text(Ui.t(item.title),textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
                 color=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -386,7 +406,7 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
                 Row(Modifier.fillMaxWidth().heightIn(min=s.xxl).padding(horizontal=s.sm,vertical=s.xs),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.sm)) {
                     Icon(symbol,null,tint=c.primary)
-                    Text(name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                    Text(Ui.t(name),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                     Icon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
                 }
             }
@@ -405,13 +425,13 @@ private fun Login(a: MainActivity) {
         AndroidView(factory = { android.widget.ImageView(it).apply { setImageResource(R.mipmap.ic_launcher) } },
             modifier = Modifier.size(space.xxl))
         Text("Rinvo", style = MaterialTheme.typography.displayMedium)
-        Text("连接工作台",style = MaterialTheme.typography.headlineSmall)
+        Text(Ui.t("连接工作台"),style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(server, { server = it; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("服务器地址") },isError = error.isNotEmpty(),
-            supportingText = { Text(error.ifEmpty { "使用 HTTPS 和 Cloudflare Access 登录" }) })
+            label = { Text(Ui.t("服务器地址")) },isError = error.isNotEmpty(),
+            supportingText = { Text(error.ifEmpty { Ui.t("使用 HTTPS 和 Cloudflare Access 登录") }) })
         Button(onClick = { error = a.connect(server) },modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small) { Text("登录 Rinvo") }
-        if (a.inbox.items().isNotEmpty()) Text("导入文件保留在本机，登录后可继续上传。")
-        TextButton(onClick = { a.updates.check() }) { Text("检查更新 · "+BuildConfig.VERSION_NAME) }
+            shape = MaterialTheme.shapes.small) { Text(Ui.t("登录 Rinvo")) }
+        if (a.inbox.items().isNotEmpty()) Text(Ui.t("导入文件保留在本机，登录后可继续上传。"))
+        TextButton(onClick = { a.updates.check() }) { Text(Ui.t("检查更新")+" · "+BuildConfig.VERSION_NAME) }
     }
 }

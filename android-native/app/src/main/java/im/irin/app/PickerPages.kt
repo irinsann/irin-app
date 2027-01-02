@@ -20,8 +20,8 @@ import im.irin.app.ui.theme.spacing
 import java.util.function.Consumer
 
 internal class GalleryState {
-    var status by mutableStateOf("正在加载…")
-    var album by mutableStateOf("全部相册")
+    var status by mutableStateOf(Ui.t("正在加载…"))
+    var album by mutableStateOf(Ui.t("全部相册"))
     var visible by mutableStateOf(listOf<MediaShelf.Asset>())
     var selection by mutableStateOf(listOf<Uri>())
     val dynamic = mutableStateMapOf<Uri,Boolean>()
@@ -34,7 +34,7 @@ internal fun Gallery(shelf:MediaShelf) {
     Column {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(onClick=shelf::albums,enabled=shelf.dialog.enabled,modifier=Modifier.weight(1f)) { Text(state.album) }
-            TextButton(onClick=shelf::request,enabled=shelf.dialog.enabled) { Text("访问权限") }
+            TextButton(onClick=shelf::request,enabled=shelf.dialog.enabled) { Text(Ui.t("访问权限")) }
         }
         Text(state.status,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.padding(vertical=space.xs))
         key(state.album) {
@@ -47,18 +47,18 @@ internal fun Gallery(shelf:MediaShelf) {
                     var failed by remember(uri) { mutableStateOf(false) }
                     LaunchedEffect(uri) { shelf.thumbnail(item) { image=it;failed=it==null } }
                     Box(Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.medium).semantics {
-                        contentDescription=item.name() ?: "媒体"
+                        contentDescription=item.name() ?: Ui.t("媒体")
                         selected=index>=0
                     }.combinedClickable(enabled=shelf.dialog.enabled,
-                        onClickLabel="选择",onClick={shelf.toggle(item)},onLongClickLabel="预览",onLongClick={shelf.preview(item)})) {
+                        onClickLabel=Ui.t("选择"),onClick={shelf.toggle(item)},onLongClickLabel=Ui.t("预览"),onLongClick={shelf.preview(item)})) {
                         image?.let { Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }
-                        if(failed) Text("无法预览")
+                        if(failed) Text(Ui.t("无法预览"))
                         if(index>=0) Surface(Modifier.align(Alignment.TopEnd).padding(space.xs),shape=MaterialTheme.shapes.small,color=MaterialTheme.colorScheme.primary) {
                             Text((index+1).toString(),Modifier.padding(space.xs))
                         }
                         if(item.video() || state.dynamic[uri]==true || shelf.links.containsKey(uri))
                             Surface(Modifier.align(Alignment.BottomStart).padding(space.xs),shape=MaterialTheme.shapes.small) {
-                                Text(if(item.video())"视频" else "Live",Modifier.padding(horizontal=space.xs,vertical=space.xs/2),
+                                Text(if(item.video())Ui.t("视频") else "Live",Modifier.padding(horizontal=space.xs,vertical=space.xs/2),
                                     style=MaterialTheme.typography.labelSmall)
                             }
                     }
@@ -78,7 +78,7 @@ internal fun Languages(dialog:EditorialDialog,names:Set<String>,lookup:Map<Strin
         (source || name!=LanguagePicker.AUTO)
     Column {
         OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,
-            label={Text("搜索语言或输入语言代码")},isError=name.isNotBlank() && !valid)
+            label={Text(Ui.t("搜索语言或输入语言代码"))},isError=name.isNotBlank() && !valid)
         if(valid && name !in matches) Entry("使用「$name」") { dialog.dismiss();choose.accept(name) }
         LazyColumn {
             items(matches) { label -> Entry(label) { dialog.dismiss();choose.accept(label) } }

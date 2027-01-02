@@ -25,8 +25,8 @@ fun RinvoTheme(
     val context = LocalContext.current
     val scheme = if (dynamic) {
         paper.withInk(if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context))
-    } else paper
+    } else paper.personal(context,dark)
     CompositionLocalProvider(LocalSpacing provides Spacing) {
-        MaterialTheme(colorScheme = scheme, typography = compactType, shapes = compactShapes, content = content)
+        MaterialTheme(colorScheme = scheme, typography = if (context.getSharedPreferences("irin",0).getInt("font",0)==1) songType else compactType, shapes = compactShapes, content = content)
     }
 }

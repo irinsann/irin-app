@@ -61,7 +61,7 @@ final class MediaShelf {
   int g=++generation;
   all.clear();visible.clear();links.clear();clips.clear();checked.clear();cache.evictAll();
   screen.setAlbum("全部相册 ▾");
-  selected.clear();screen.setSelection(List.of());screen.setVisible(List.of());screen.getDynamic().clear();dialog.setActionEnabled(false);dialog.setButtonLabel("完成");screen.setStatus("正在加载…");
+  selected.clear();screen.setSelection(List.of());screen.setVisible(List.of());screen.getDynamic().clear();dialog.setActionEnabled(false);dialog.setButtonLabel(Ui.t("完成"));screen.setStatus(Ui.t("正在加载…"));
   a.run(()->{
    ArrayList<Asset> rows=new ArrayList<>();
    Uri source=MediaStore.Files.getContentUri("external");
@@ -86,7 +86,7 @@ final class MediaShelf {
  record Result(List<Asset> rows,Map<Asset,Asset> pairs){}
  void albums(){
   LinkedHashSet<String> dirs=new LinkedHashSet<>();dirs.add("");for(Asset x:all)dirs.add(x.folder());
-  String[] keys=dirs.toArray(new String[0]),labels=keys.clone();labels[0]="全部相册";
+  String[] keys=dirs.toArray(new String[0]),labels=keys.clone();labels[0]=Ui.t("全部相册");
   a.sheet("相册",labels,i->filter(keys[i]));
  }
  void filter(String dir){
@@ -105,7 +105,7 @@ final class MediaShelf {
  }
  void lockSelection(boolean lock){
   dialog.setEnabled(!lock);dialog.setActionEnabled(!lock&&!selected.isEmpty());
-  dialog.setButtonLabel(lock?"处理中…":"完成 · "+selected.size());
+  dialog.setButtonLabel(lock?Ui.t("处理中…"):"完成 · "+selected.size());
  }
  void finish(){
   if(selected.isEmpty())return;
@@ -135,11 +135,11 @@ final class MediaShelf {
    boolean[] keep=new boolean[dynamic.size()];Arrays.fill(keep,true);
    String[] names=new String[dynamic.size()];
    for(int i=0;i<names.length;i++)names[i]=photos.get(dynamic.get(i)).name();
-   AlertDialog modes=new AlertDialog.Builder(a).setTitle("勾选保留 Live 和原声，取消勾选转静态")
+   AlertDialog modes=a.roundedAlert().setTitle("勾选保留 Live 和原声，取消勾选转静态")
     .setMultiChoiceItems(names,keep,(v,i,on)->keep[i]=on)
-    .setNegativeButton("取消",null)
+    .setNegativeButton(Ui.t("取消"),null)
     .setNeutralButton("全部静态", (v,n)->convert(g,chosen,paired,new HashSet<>(dynamic)))
-    .setPositiveButton("确认", (v,n)->{
+    .setPositiveButton(Ui.t("确认"), (v,n)->{
      Set<Uri> stills=new HashSet<>();
      for(int i=0;i<keep.length;i++)if(!keep[i])stills.add(dynamic.get(i));
      convert(g,chosen,paired,stills);

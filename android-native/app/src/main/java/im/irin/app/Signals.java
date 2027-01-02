@@ -14,7 +14,7 @@ public final class Signals extends BroadcastReceiver {
  static final AtomicInteger ids=new AtomicInteger(1000);
  static void setup(MainActivity a){
   NotificationManager nm=a.getSystemService(NotificationManager.class);
-  for(String channel:new String[]{TRANSFER,CLOCK,END})nm.createNotificationChannel(new NotificationChannel(channel,channel.equals(TRANSFER)?"文件传输":channel.equals(CLOCK)?"番茄钟":"计时结束",channel.equals(END)?NotificationManager.IMPORTANCE_HIGH:NotificationManager.IMPORTANCE_LOW));
+  for(String channel:new String[]{TRANSFER,CLOCK,END})nm.createNotificationChannel(new NotificationChannel(channel,channel.equals(TRANSFER)?"文件传输":channel.equals(CLOCK)?Ui.t("番茄钟"):"计时结束",channel.equals(END)?NotificationManager.IMPORTANCE_HIGH:NotificationManager.IMPORTANCE_LOW));
   if(!nm.areNotificationsEnabled()&&!a.prefs().getBoolean("asked",false)){
    a.prefs().edit().putBoolean("asked",true).apply();
    a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},91);
@@ -34,7 +34,7 @@ public final class Signals extends BroadcastReceiver {
   String id=Api.str(m.timer,"id");
   a.prefs().edit().remove("until").apply();
   if(id.isEmpty())return;
-  String label="focus".equals(Api.str(m.timer,"type"))?"专注":"休息";
+  String label="focus".equals(Api.str(m.timer,"type"))?Ui.t("专注"):"休息";
   long seconds=m.remaining(),end=System.currentTimeMillis()+seconds*1000;
   boolean paused=m.timer.optBoolean("paused");
   Notification.Builder n=notice(a,CLOCK,label+(paused?" · 已暂停":"进行中")).setOngoing(true).setOnlyAlertOnce(true);
@@ -51,7 +51,7 @@ public final class Signals extends BroadcastReceiver {
   SharedPreferences p=c.getSharedPreferences("irin",0);
   long end=p.getLong("until",0);if(end==0||end>System.currentTimeMillis()+1000)return;
   p.edit().remove("until").apply();c.getSystemService(NotificationManager.class).cancel(71);
-  send(c,72,notice(c,END,p.getString("phase","计时")+"结束").setAutoCancel(true));
+  send(c,72,notice(c,END,p.getString("phase","计时")+Ui.t("结束")).setAutoCancel(true));
  }
  public void onReceive(Context c,Intent intent){finished(c);}
  static final class Speed{
@@ -69,7 +69,7 @@ public final class Signals extends BroadcastReceiver {
     LinearLayout box=a.col();box.setPadding(a.dp(20),a.dp(16),a.dp(20),a.dp(16));
     value=a.text("准备上传",14,a.ink,false);bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
     box.addView(value);box.addView(bar,-1,a.dp(20));
-    dialog=new AlertDialog.Builder(a).setTitle(name).setView(box).setNegativeButton("收起",null).create();dialog.show();a.styleSheet(dialog);
+    dialog=a.roundedAlert().setTitle(name).setView(box).setNegativeButton("收起",null).create();dialog.show();a.styleSheet(dialog);
    });
    update(file,0,length);
   }

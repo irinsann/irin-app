@@ -29,6 +29,10 @@ final class Api {
  static JSONObject obj(Object... a){JSONObject o=new JSONObject();try{for(int i=0;i<a.length;i+=2)o.put((String)a[i],a[i+1]==null?JSONObject.NULL:a[i+1]);}catch(JSONException e){throw new IllegalArgumentException(e);}return o;}
  static JSONArray array(JSONObject o,String k){JSONArray a=o.optJSONArray(k);return a==null?new JSONArray():a;}
  static JSONObject item(JSONObject o,String k){JSONObject a=o.optJSONObject(k);return a==null?new JSONObject():a;}
+ static String location(JSONObject o){
+  String place=str(o,"location").trim();
+  return "null".equalsIgnoreCase(place)?"":place;
+ }
  static String str(JSONObject o,String k){return o.isNull(k)?"":o.optString(k,"");}
  static String path(String s){return Uri.encode(s);}
  static class Failure extends IOException{final int status;Failure(int s,String m){super(m);status=s;}}

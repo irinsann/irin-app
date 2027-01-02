@@ -25,34 +25,37 @@ import java.time.LocalDate
 internal fun Preferences(a: MainActivity) {
     val preferences = a.prefs()
     val cache = a.modules.originals
-    var used by remember { mutableStateOf("正在计算…") }
+    var used by remember { mutableStateOf(Ui.t("正在计算…")) }
     LaunchedEffect(cache) {
         a.pageRead({ cache.used() }, { used = MainActivity.cacheSize(it) + " / " + MainActivity.cacheSize(cache.limit) })
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
-        Title("外观与操作")
-        Preference(a,"显示模式","mode",arrayOf("跟随系统","浅色","深色"))
+        Title(Ui.t("外观与操作"))
+        Preference(a,Ui.t("显示模式"),"mode",arrayOf(Ui.t("跟随系统"),Ui.t("浅色"),Ui.t("深色")))
+        Preference(a,Ui.t("语言"),"language",arrayOf(Ui.t("跟随系统"),"中文","English","日本語","한국어"))
+        Preference(a,Ui.t("字体"),"font",arrayOf(Ui.t("系统默认"),Ui.t("宋体")))
+        PalettePicker(a)
         val dynamic = preferences.getBoolean(WALLPAPER_OPT_IN,false)
-        Entry("壁纸强调色",if (dynamic) "已开启" else "使用 Rinvo 图标配色") {
-            preferences.edit().putBoolean(WALLPAPER_OPT_IN,!dynamic).apply()
+        Entry(Ui.t("壁纸强调色"),if (dynamic) Ui.t("已开启") else Ui.t("关闭")) {
+            preferences.edit().putBoolean(WALLPAPER_OPT_IN,!dynamic).putInt("palette",0).apply()
             a.recreate()
         }
-        Preference(a,"字号","scale",arrayOf("标准","大","特大"))
-        Preference(a,"切页振动","haptic",arrayOf("关闭","轻","中","强"),2)
-        Title("存储")
-        Entry("下载中心") { DriveDownloads.panel(a) }
-        Entry("图片缓存上限",used) { a.cacheLimit() }
-        Entry("清理缓存") { a.clearLocalCache() }
-        Title("通知与提醒")
-        Entry("通知权限") {
+        Preference(a,Ui.t("字号"),"scale",arrayOf(Ui.t("标准"),Ui.t("大"),Ui.t("特大")))
+        Preference(a,Ui.t("切页振动"),"haptic",arrayOf(Ui.t("关闭"),Ui.t("轻"),Ui.t("中"),Ui.t("强")),2)
+        Title(Ui.t("存储"))
+        Entry(Ui.t("下载中心")) { DriveDownloads.panel(a) }
+        Entry(Ui.t("图片缓存上限"),used) { a.cacheLimit() }
+        Entry(Ui.t("清理缓存")) { a.clearLocalCache() }
+        Title(Ui.t("通知与提醒"))
+        Entry(Ui.t("通知权限")) {
             a.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,a.packageName))
         }
-        Entry("准时提醒",if (a.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) "已开启" else "前往授权") {
+        Entry(Ui.t("准时提醒"),if (a.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) Ui.t("已开启") else Ui.t("前往授权")) {
             a.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:"+a.packageName)))
         }
-        Title("账户与版本")
-        Entry("检查更新","Rinvo "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE) { a.updates.check() }
-        Entry("退出登录",a.api.ORIGIN) { a.confirm("退出当前账号？") { a.api.logout(); a.loginPage() } }
+        Title(Ui.t("账户与版本"))
+        Entry(Ui.t("检查更新"),"Rinvo "+BuildConfig.VERSION_NAME+" · "+BuildConfig.CORE) { a.updates.check() }
+        Entry(Ui.t("退出登录"),a.api.ORIGIN) { a.confirm(Ui.t("退出当前账号？")) { a.api.logout(); a.loginPage() } }
     }
 }
 
@@ -98,8 +101,8 @@ internal class Reader(private val a: MainActivity) {
 internal fun Reader.Feedback(retry: () -> Unit) {
     when {
         loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        failed -> Entry("读取失败，点此重试",onClick = retry)
-        rows.isEmpty() -> Text("暂无记录",Modifier.padding(vertical = MaterialTheme.spacing.md), color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodyMedium)
+        failed -> Entry(Ui.t("读取失败，点此重试"),onClick = retry)
+        rows.isEmpty() -> Text(Ui.t("暂无记录"),Modifier.padding(vertical = MaterialTheme.spacing.md), color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -122,35 +125,35 @@ internal fun Today(a: MainActivity) {
         item {
             Dashboard(a)
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                Text("当日安排",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
-                EdgeAction("添加安排",end=true) { planner.choose(day) }
+                Text(Ui.t("当日安排"),Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
+                EdgeAction(Ui.t("添加安排"),end=true) { planner.choose(day) }
             }
             Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(onClick={select(day.minusDays(1))}) { Icon(Icons.Outlined.ChevronLeft,"前一天") }
+                    IconButton(onClick={select(day.minusDays(1))}) { Icon(Icons.Outlined.ChevronLeft,Ui.t("前一天")) }
                     TextButton(modifier=Modifier.weight(1f),onClick = {
                         android.app.DatePickerDialog(a,{ _,year,month,date -> select(LocalDate.of(year,month+1,date)) },
                             day.year,day.monthValue-1,day.dayOfMonth).show()
-                    }) { Text(DiaryTime.heading(day.toString())) }
-                    IconButton(onClick={select(day.plusDays(1))}) { Icon(Icons.Outlined.ChevronRight,"后一天") }
+                    }) { Text(Ui.date(day.toString())) }
+                    IconButton(onClick={select(day.plusDays(1))}) { Icon(Icons.Outlined.ChevronRight,Ui.t("后一天")) }
                 }
             }
-            if (day.toString()!=DiaryTime.today()) TextButton(onClick = { select(LocalDate.now(DiaryTime.ZONE)) }) { Text("回到今天") }
+            if (day.toString()!=DiaryTime.today()) TextButton(onClick = { select(LocalDate.now(DiaryTime.ZONE)) }) { Text(Ui.t("回到今天")) }
             Spacer(Modifier.height(gap.xs))
             a.modules.restoreTimer()
             if (a.modules.timer.optString("id").isNotEmpty()) {
-                Entry(if (a.modules.timer.optBoolean("paused")) "计时已暂停" else "正在计时","查看番茄钟") { a.navigate("pomodoro") }
+                Entry(if (a.modules.timer.optBoolean("paused")) Ui.t("计时已暂停") else Ui.t("正在计时"),Ui.t("查看番茄钟")) { a.navigate("pomodoro") }
             }
             reader.Feedback { load() }
-            if (reader.rows.isNotEmpty() && events.none { it.first == day }) Text("当天没有安排")
+            if (reader.rows.isNotEmpty() && events.none { it.first == day }) Text(Ui.t("当天没有安排"))
         }
         items(events.filter { it.first == day }) { (_,item) ->
             Entry(item.optString("title"),item.optString("note")) { planner.edit(item,item,false) }
         }
         item { Recent(a) }
-        if (events.any { it.first > day }) item { Title("接下来") }
+        if (events.any { it.first > day }) item { Title(Ui.t("接下来")) }
         items(events.filter { it.first > day }) { (date,item) ->
-            Entry(item.optString("title"),DiaryTime.heading(date.toString())) { planner.edit(item,item,false) }
+            Entry(item.optString("title"),Ui.date(date.toString())) { planner.edit(item,item,false) }
         }
     }
 }
@@ -168,16 +171,16 @@ internal fun Dates(a: MainActivity) {
     LazyColumn(state = a.shell.list(a.current),contentPadding = pageInsets()) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                EdgeAction(m.eventModes[mode],Modifier.weight(1f)) { a.sheet("显示事件",m.eventModes) { mode = it; m.mode = it } }
-                EdgeAction("添加倒数日",end=true) { m.eventEdit(null) }
+                EdgeAction(m.eventModes[mode],Modifier.weight(1f)) { a.sheet(Ui.t("显示事件"),m.eventModes) { mode = it; m.mode = it } }
+                EdgeAction(Ui.t("添加倒数日"),end=true) { m.eventEdit(null) }
             }
             reader.Feedback { load() }
-            if (events.isEmpty() && reader.rows.isNotEmpty()) Text("当前筛选没有结果")
+            if (events.isEmpty() && reader.rows.isNotEmpty()) Text(Ui.t("当前筛选没有结果"))
         }
         items(events) { (event,days) ->
-            val title = (if (event.optInt("pinned")==1) "置顶 · " else "") + event.optString("title")
-            val repeat = if (event.optString("repeat")=="yearly") " · 每年" else ""
-            val label = when { days == 0L -> "今天"; days > 0 -> "还有 $days 天"; else -> "已过 "+(-days)+" 天" }
+            val title = (if (event.optInt("pinned")==1) Ui.t("置顶")+" · " else "") + event.optString("title")
+            val repeat = if (event.optString("repeat")=="yearly") " · "+Ui.t("每年") else ""
+            val label = when { days == 0L -> Ui.t("今天"); days > 0 -> Ui.days(days); else -> Ui.t("已过")+" "+(-days)+" "+Ui.t("天") }
             Entry(title,label+" · "+event.optString("target_date")+repeat+" "+event.optString("note")) { m.eventDetail(event) }
         }
     }
@@ -194,29 +197,62 @@ internal fun Notes(a: MainActivity) {
     LazyColumn(state = a.shell.list(a.current),contentPadding = pageInsets()) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                EdgeAction("新建") { m.noteEdit(null) }
-                TextButton(onClick = { m.search("搜索笔记",m.notesQ) { m.notesQ = it; m.refresh() } }) { Text("搜索") }
-                EdgeAction("更多",end=true) { a.sheet("笔记",arrayOf("标签筛选",if (m.notesTrash) "返回笔记" else "回收站","导出")) {
+                EdgeAction(Ui.t("新建")) { m.noteEdit(null) }
+                TextButton(onClick = { m.search(Ui.t("搜索笔记"),m.notesQ) { m.notesQ = it; m.refresh() } }) { Text(Ui.t("搜索")) }
+                EdgeAction(Ui.t("更多"),end=true) { a.sheet(Ui.t("笔记"),arrayOf(Ui.t("标签筛选"),if (m.notesTrash) Ui.t("返回笔记") else Ui.t("回收站"),Ui.t("导出"))) {
                     when (it) {
-                        0 -> m.fields("笔记",m.noteFilter,arrayOf("标签"))
+                        0 -> m.fields(Ui.t("笔记"),m.noteFilter,arrayOf(Ui.t("标签")))
                         1 -> { m.notesTrash = !m.notesTrash; m.refresh() }
                         else -> m.export("notes")
                     }
                 } }
             }
-            if (m.notesTrash) Title("回收站")
+            if (m.notesTrash) Title(Ui.t("回收站"))
             val filters = listOf(m.notesQ,m.noteFilter.first()).filter(String::isNotEmpty)
-            if (filters.isNotEmpty()) Entry(filters.joinToString(),"清除筛选") { m.notesQ = ""; m.noteFilter[0] = ""; m.refresh() }
+            if (filters.isNotEmpty()) Entry(filters.joinToString(),Ui.t("清除筛选")) { m.notesQ = ""; m.noteFilter[0] = ""; m.refresh() }
         }
         items(reader.rows) { note ->
-            val title = (if (note.optInt("is_pinned")==1) "置顶 · " else "") + m.first(note,"display_title","title")
-            Entry(title.ifBlank { "未命名" },m.date(note,"updated_at")+" "+m.brief(m.first(note,"excerpt","preview","content"))+" "+m.join(Api.array(note,"tags"))) {
+            val title = (if (note.optInt("is_pinned")==1) Ui.t("置顶")+" · " else "") + m.first(note,"display_title","title")
+            Entry(title.ifBlank { Ui.t("未命名") },m.date(note,"updated_at")+" "+m.brief(m.first(note,"excerpt","preview","content"))+" "+m.join(Api.array(note,"tags"))) {
                 a.pageRead({ a.api.get("/notes/notes/"+m.id(note)) }, { m.noteDetail(Api.item(it,"note")) })
             }
         }
         item {
             reader.Feedback { load(reader.next.coerceAtLeast(0)) }
-            if (!reader.loading && !reader.failed && reader.next>0) Entry("加载更多") { load(reader.next) }
+            if (!reader.loading && !reader.failed && reader.next>0) Entry(Ui.t("加载更多")) { load(reader.next) }
         }
+    }
+}
+
+@Composable
+private fun PalettePicker(a: MainActivity) {
+    val prefs = a.prefs()
+    val options = arrayOf(Ui.t("图标原色"),Ui.t("马卡龙"),Ui.t("莫兰迪"),Ui.t("自定义"))
+    var editing by remember { mutableStateOf(false) }
+    var hex by remember { mutableStateOf(String.format(java.util.Locale.ROOT,"#%06X",
+        prefs.getInt("seed",a.accent) and android.graphics.Color.WHITE.ushr(java.lang.Byte.SIZE))) }
+    fun applyColor(index: Int, seed: Int? = null) {
+        val change = prefs.edit().putInt("palette",index).putBoolean(WALLPAPER_OPT_IN,false)
+        if (seed != null) change.putInt("seed",seed)
+        change.apply()
+        a.recreate()
+    }
+    val index = UiState.index(prefs.getInt("palette",0),options.size)
+    Entry(Ui.t("配色"),if(prefs.getBoolean(WALLPAPER_OPT_IN,false)) Ui.t("壁纸强调色") else options[index]) {
+        a.sheet(Ui.t("配色"),options) { if(it==options.lastIndex) editing=true else applyColor(it) }
+    }
+    if(editing) {
+        val valid = hex.matches(Regex("#[0-9a-fA-F]{6}"))
+        AlertDialog(onDismissRequest={editing=false},shape=MaterialTheme.shapes.extraLarge,
+            title={Text(Ui.t("自定义配色"))},
+            text={
+                OutlinedTextField(hex,{hex=it.trim()},singleLine=true,label={Text("#RRGGBB")},
+                    shape=MaterialTheme.shapes.medium,isError=!valid,
+                    leadingIcon={ if(valid) Surface(Modifier.size(MaterialTheme.spacing.icon),
+                        shape=MaterialTheme.shapes.small,
+                        color=androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex))) {} })
+            },
+            confirmButton={TextButton(enabled=valid,onClick={applyColor(options.lastIndex,android.graphics.Color.parseColor(hex))}) {Text(Ui.t("应用"))} },
+            dismissButton={TextButton(onClick={editing=false}) {Text(Ui.t("取消"))} })
     }
 }

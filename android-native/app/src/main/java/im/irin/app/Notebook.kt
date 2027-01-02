@@ -24,12 +24,12 @@ internal fun WritingPage(editor:NoteEditor) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             if(!state.reading) {
-                TextButton(onClick={state.metadata=!state.metadata}) { Text("标签与置顶") }
+                TextButton(onClick={state.metadata=!state.metadata}) { Text(Ui.t("标签与置顶")) }
             }
-            if(state.album) TextButton(onClick={editor.photos()}) { Text("查看图片") }
+            if(state.album) TextButton(onClick={editor.photos()}) { Text(Ui.t("查看图片")) }
             Spacer(Modifier.weight(1f))
             if(!editor.m.notesTrash) TextButton(onClick={editor.toggle(!state.reading)},enabled=!state.busy) {
-                Text(if(state.reading)"继续编辑" else "预览")
+                Text(if(state.reading)Ui.t("继续编辑") else Ui.t("预览"))
             }
         }
         if(state.metadata && !state.reading) Row(verticalAlignment=Alignment.CenterVertically) {
@@ -43,8 +43,8 @@ internal fun WritingPage(editor:NoteEditor) {
             AndroidView(factory={editor.content},modifier=Modifier.weight(1f).fillMaxWidth())
             HorizontalDivider()
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=space.xs)) {
-                TextButton(onClick={editor.a.dictate(editor.content)},enabled=!state.busy) { Text("语音") }
-                TextButton(onClick={editor.picture()},enabled=!state.busy) { Text("图片") }
+                TextButton(onClick={editor.a.dictate(editor.content)},enabled=!state.busy) { Text(Ui.t("语音")) }
+                TextButton(onClick={editor.picture()},enabled=!state.busy) { Text(Ui.t("图片")) }
                 editor.commands.forEach { command ->
                     TextButton(onClick={command.action().run()},enabled=!state.busy) { Text(command.name()) }
                 }

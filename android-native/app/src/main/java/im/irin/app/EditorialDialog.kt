@@ -46,20 +46,18 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
                 RinvoTheme(a.dark,a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) {
                     val s=MaterialTheme.spacing
                     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.BottomCenter) {
-                        val panel = if(compact) Modifier.fillMaxWidth().testTag("compactSheet") else Modifier.fillMaxSize()
+                        val panel = if(compact) Modifier.padding(s.xs).fillMaxWidth().testTag("compactSheet") else Modifier.fillMaxSize()
                         val colors=MaterialTheme.colorScheme
                         Surface(panel,color=if(compact) colors.sheetGlass else colors.surface,
                             contentColor=colors.onSurface,border=if(compact) colors.glassEdge else null,
-                            shape=if(compact) MaterialTheme.shapes.extraLarge.copy(
-                            bottomStart=androidx.compose.foundation.shape.CornerSize(s.none),
-                            bottomEnd=androidx.compose.foundation.shape.CornerSize(s.none))
+                            shape=if(compact) MaterialTheme.shapes.extraLarge
                             else androidx.compose.ui.graphics.RectangleShape) {
                         BackHandler { if(enabled) leave() }
                         Column(Modifier.padding(horizontal=s.sm,vertical=if(compact) s.xs else s.none)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                EdgeAction("关闭",enabled=enabled) { leave() }
+                                EdgeAction(Ui.t("关闭"),enabled=enabled) { leave() }
                                 Text(title,Modifier.weight(1f).padding(horizontal=s.xs),style=MaterialTheme.typography.headlineSmall)
-                                if(positive.isNotEmpty()) EdgeAction(if(enabled)buttonLabel.ifEmpty { positive } else "处理中…",
+                                if(positive.isNotEmpty()) EdgeAction(if(enabled)buttonLabel.ifEmpty { positive } else Ui.t("处理中…"),
                                     end=true,enabled=enabled && actionEnabled) { action.run() }
                             }
                             HorizontalDivider(color=colors.surfaceContainerHighest)
@@ -84,17 +82,17 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
 
     @JvmName("notebook")
     internal fun notebookBody(editor:NoteEditor) {
-        mount("记事本",if(editor.m.notesTrash) "" else "保存",Runnable {editor.saveNote()}) { WritingPage(editor) }
+        mount(Ui.t("记事"),if(editor.m.notesTrash) "" else Ui.t("保存"),Runnable {editor.saveNote()}) { WritingPage(editor) }
     }
 
 
     @JvmName("media")
     internal fun mediaBody(shelf:MediaShelf) {
-        mount("选择媒体","完成",Runnable { shelf.finish() }) { Gallery(shelf) }
+        mount(Ui.t("选择媒体"),Ui.t("完成"),Runnable { shelf.finish() }) { Gallery(shelf) }
     }
 
     fun language(names:Set<String>,lookup:Map<String,String>,source:Boolean,choose:java.util.function.Consumer<String>) {
-        mount(if(source)"源语言" else "目标语言","",Runnable {}) { Languages(this,names,lookup,source,choose) }
+        mount(if(source)Ui.t("源语言") else Ui.t("目标语言"),"",Runnable {}) { Languages(this,names,lookup,source,choose) }
         show()
     }
 

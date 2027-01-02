@@ -11,7 +11,7 @@ adb shell am start -W -n im.irin.app/.MainActivity -a android.intent.action.SEND
 for i in $(seq 1 12); do
   adb shell uiautomator dump /sdcard/irin-ui.xml >/dev/null || true
   adb pull /sdcard/irin-ui.xml /tmp/irin-ui.xml >/dev/null 2>&1 || true
-  if grep -Fq '分享文本.txt' /tmp/irin-ui.xml && grep -Fq '登录后继续' /tmp/irin-ui.xml; then
+  if grep -Fq '分享文本.txt' /tmp/irin-ui.xml && grep -Eq '登录后继续|Sign in to continue|ログインして続行|로그인 후 계속' /tmp/irin-ui.xml; then
     echo "PASS: Android share intent received; private local inbox queued shared text and requires authentication before upload"
     adb shell am force-stop im.irin.app
     adb shell pm clear im.irin.app >/dev/null

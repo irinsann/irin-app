@@ -59,7 +59,7 @@ internal class FlipClock(private val a:MainActivity) : ComponentDialog(a,android
             }
         }
         awake()
-        a.toast("轻触时钟可以调整显示")
+        a.toast(Ui.t("轻触时钟可以调整显示"))
     }
 
     private fun awake() {
@@ -77,11 +77,11 @@ internal class FlipClock(private val a:MainActivity) : ComponentDialog(a,android
         val ink=when(mode) {1->palette.surface;2->palette.primary;ACCENT_BACKGROUND->palette.onPrimary;else->palette.onSurface}
         val format=(if(hours)"HH:mm" else "hh:mm")+(if(seconds)":ss" else "")
         val text=time.format(DateTimeFormatter.ofPattern(format,Locale.ROOT))
-        Surface(Modifier.fillMaxSize().clickable(onClickLabel="时钟设置") {settings=true},color=background,contentColor=ink) {
+        Surface(Modifier.fillMaxSize().clickable(onClickLabel=Ui.t("时钟设置")) {settings=true},color=background,contentColor=ink) {
             BoxWithConstraints(Modifier.safeDrawingPadding(),contentAlignment=Alignment.Center) {
                 val stacked=maxWidth<maxHeight && maxHeight>=TabletWidth/2f
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                    if(!hours) Text(if(time.hour<NOON)"上午" else "下午")
+                    if(!hours) Text(if(time.hour<NOON)Ui.t("上午") else Ui.t("下午"))
                     val parts=if(stacked)text.split(":") else listOf(text)
                     parts.forEach { part ->
                         AnimatedContent(part,transitionSpec={
@@ -114,18 +114,18 @@ internal class FlipClock(private val a:MainActivity) : ComponentDialog(a,android
     @Composable private fun Options() {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(MaterialTheme.spacing.md)) {
-                Title("翻页时钟")
-                Entry("配色",styles[mode]) {
+                Title(Ui.t("翻页时钟"))
+                Entry(Ui.t("配色"),styles[mode]) {
                     mode=(mode+1)%styles.size
                     prefs.edit().putInt("flipTheme",mode).apply()
                 }
-                Option("显示秒钟","flipSeconds",seconds) {seconds=it}
-                Option("24 小时制","flip24",hours) {hours=it}
-                Option("日期","flipDate",date) {date=it}
-                Option("切换淡入","flipAnimate",animate) {animate=it}
-                Option("常亮","flipKeep",keep) {keep=it;awake()}
-                Entry("返回时钟") {settings=false}
-                Entry("退出时钟") {dismiss()}
+                Option(Ui.t("显示秒钟"),"flipSeconds",seconds) {seconds=it}
+                Option(Ui.t("24 小时制"),"flip24",hours) {hours=it}
+                Option(Ui.t("日期"),"flipDate",date) {date=it}
+                Option(Ui.t("切换淡入"),"flipAnimate",animate) {animate=it}
+                Option(Ui.t("常亮"),"flipKeep",keep) {keep=it;awake()}
+                Entry(Ui.t("返回时钟")) {settings=false}
+                Entry(Ui.t("退出时钟")) {dismiss()}
             }
         }
     }
@@ -141,6 +141,6 @@ internal class FlipClock(private val a:MainActivity) : ComponentDialog(a,android
 
     private companion object {
         const val NOON=12
-        val styles=arrayOf("纸面","反白","强调数字","强调底色")
+        val styles get()=arrayOf(Ui.t("纸面"),Ui.t("反白"),Ui.t("强调数字"),Ui.t("强调底色"))
     }
 }

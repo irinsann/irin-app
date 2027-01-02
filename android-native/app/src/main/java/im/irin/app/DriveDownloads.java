@@ -43,7 +43,7 @@ public final class DriveDownloads extends Service {
  }
  static void logout(){for(Job j:jobs)if(j.active())j.cancel();jobs.clear();}
  static void panel(MainActivity a){
-  a.page("下载中心");a.line(a.body,"下载 / Rinvo",14,false);
+  a.page(Ui.t("下载中心"));a.line(a.body,"下载 / Rinvo",14,false);
   if(jobs.isEmpty()){a.empty(a.body,"暂无下载");return;}
   int epoch=a.epoch;
   for(Job j:jobs){
@@ -63,13 +63,13 @@ public final class DriveDownloads extends Service {
    a.gap(card,ViewTokens.CONTROL_GAP);
    LinearLayout buttons=a.row();card.addView(buttons,-1,-2);
    a.weight(buttons,action);a.hgap(buttons,ViewTokens.CONTROL_GAP);
-   TextView remove=a.button("删除",false,()->askRemove(a,j));
+   TextView remove=a.button(Ui.t("删除"),false,()->askRemove(a,j));
    remove.setTextColor(a.danger);a.weight(buttons,remove);
    new Runnable(){public void run(){
     if(epoch!=a.epoch||a.isDestroyed())return;
     boolean active=j.active();remove.setVisibility(active?View.GONE:View.VISIBLE);state.setText(j.state+"   "+MainActivity.bytes(j.bytes)+(active&&j.size>0?" / "+MainActivity.bytes(j.size):"")+(active?"  ·  "+j.percent()+"%  ·  "+j.speed.text():""));
     progress.setProgress((int)Math.min(1000,j.bytes*1000/Math.max(1,j.size)));progress.setVisibility(active?View.VISIBLE:View.GONE);
-    action.setText(active?"取消":j.apk!=null?"安装更新":j.saved!=null?"打开文件":"重新下载");
+    action.setText(active?Ui.t("取消"):j.apk!=null?"安装更新":j.saved!=null?"打开文件":"重新下载");
     if(active)a.handler.postDelayed(this,350);
    }}.run();
   }
@@ -83,9 +83,9 @@ public final class DriveDownloads extends Service {
   String cloud="将云盘源文件移至回收站";
   String[] choices=local?new String[]{"同时删除本机已下载文件",cloud}:new String[]{cloud};
   boolean[] checked=new boolean[choices.length];
-  new AlertDialog.Builder(a).setTitle("删除下载记录？\n"+j.name)
+  a.roundedAlert().setTitle("删除下载记录？\n"+j.name)
    .setMultiChoiceItems(choices,checked,(d,i,on)->checked[i]=on)
-   .setNegativeButton("取消",null).setPositiveButton("删除",(d,i)->{
+   .setNegativeButton(Ui.t("取消"),null).setPositiveButton(Ui.t("删除"),(d,i)->{
     boolean trash=checked[choices.length-1],disk=local&&checked[0];
     Runnable proceed=()->remove(a,j,disk,trash);
     if(trash)a.confirm("确认将云盘中的「"+j.name+"」移至回收站？"+(disk?"本机文件也将删除。":""),proceed);

@@ -36,25 +36,25 @@ final class DiaryEditor {
   LinearLayout date=a.col();a.weight(meta,date);
   day=form.field(date,"",old==null?DiaryTime.today():str(j,"entry_date"),false);
   day.setHint("日记日期");
-  pin=new CheckBox(a);pin.setText("置顶");pin.setTypeface(a.song);pin.setTextColor(a.ink);
+  pin=new CheckBox(a);pin.setText(Ui.t("置顶"));pin.setTypeface(a.song);pin.setTextColor(a.ink);
   pin.setChecked(j.optInt("pinned")==1||j.optBoolean("pinned"));pin.setMinHeight(a.dp(ViewTokens.TOUCH));
   a.hgap(meta,ViewTokens.CONTROL_GAP);meta.addView(pin);
-  body=form.field("",str(j,"content"),true);body.setHint("写下此刻…");body.setMinLines(3);
+  body=form.field("",str(j,"content"),true);body.setHint(Ui.t("写下此刻…"));body.setMinLines(3);
   LinearLayout tools=a.row();form.content.addView(tools,-1,-2);a.gap(form.content,ViewTokens.GAP);
-  a.weight(tools,a.button("语音",false,()->a.dictate(body)));a.hgap(tools,ViewTokens.CONTROL_GAP);
-  a.weight(tools,a.button(a.paired()?"图片/视频":"媒体",false,this::pick));a.hgap(tools,ViewTokens.CONTROL_GAP);
-  a.weight(tools,a.button("定位",false,this::locate));
-  place=form.field("",str(j,"location"),false);place.setHint("地点（可选）");
+  a.weight(tools,a.button(Ui.t("语音"),false,()->a.dictate(body)));a.hgap(tools,ViewTokens.CONTROL_GAP);
+  a.weight(tools,a.button(a.paired()?Ui.t("图片/视频"):Ui.t("媒体"),false,this::pick));a.hgap(tools,ViewTokens.CONTROL_GAP);
+  a.weight(tools,a.button(Ui.t("定位"),false,this::locate));
+  place=form.field("",Api.location(j),false);place.setHint(Ui.t("地点（可选）"));
   status=a.text("",13,a.accent,false);status.setVisibility(View.GONE);form.content.addView(status);
   attachments=a.col();form.content.addView(attachments);
   JSONArray media=array(j,"media");for(int i=0;i<media.length();i++)if(media.optJSONObject(i)!=null)kept.add(media.optJSONObject(i));
   dialog=new EditorialDialog(a);
   form.heightLimit=0;
-  dialog.editor(old==null?"写日迹":"编辑日迹",form.scroll,"保存",this::save);
+  dialog.editor(old==null?Ui.t("写日迹"):"编辑日迹",form.scroll,Ui.t("保存"),this::save);
   dialog.setOnExit(()->{
    if(saving)return;
    if(!body.getText().toString().equals(str(j,"content"))||!local.isEmpty()||kept.size()!=media.length()
-       ||!place.getText().toString().equals(str(j,"location"))||pin.isChecked()!=(j.optInt("pinned")==1||j.optBoolean("pinned"))
+       ||!place.getText().toString().equals(Api.location(j))||pin.isChecked()!=(j.optInt("pinned")==1||j.optBoolean("pinned"))
        ||!day.getText().toString().equals(old==null?DiaryTime.today():str(j,"entry_date")))
     a.confirm("放弃未保存的日迹修改？",dialog::dismiss);
    else dialog.dismiss();
@@ -93,7 +93,7 @@ final class DiaryEditor {
   label.setText(label.getText()+" · ◎ LIVE");
  }
  ImageView row(int number,Runnable remove){
-  LinearLayout r=a.row();attachments.addView(r);a.gap(attachments,ViewTokens.CONTROL_GAP);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));iv.setClipToOutline(true);r.addView(iv,a.dp(64),a.dp(64));a.hgap(r,ViewTokens.CONTROL_GAP);a.weight(r,a.text("附件 "+number,14,a.ink,false));r.addView(a.button("移除",false,()->{if(!saving)remove.run();}));return iv;
+  LinearLayout r=a.row();attachments.addView(r);a.gap(attachments,ViewTokens.CONTROL_GAP);ImageView iv=new ImageView(a);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));iv.setClipToOutline(true);r.addView(iv,a.dp(64),a.dp(64));a.hgap(r,ViewTokens.CONTROL_GAP);a.weight(r,a.text("附件 "+number,14,a.ink,false));r.addView(a.button(Ui.t("移除"),false,()->{if(!saving)remove.run();}));return iv;
  }
  boolean granted(String key){return a.checkSelfPermission(key)==PackageManager.PERMISSION_GRANTED;}
  void locate(){

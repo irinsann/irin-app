@@ -142,3 +142,31 @@ internal val ColorScheme.sheetGlass get() = surface.copy(alpha = SHEET_OPACITY)
 internal val ColorScheme.panelGlass get() = surfaceContainerHigh.copy(alpha = PANEL_OPACITY)
 internal val ColorScheme.blush get() = primaryContainer.copy(alpha = TINT_OPACITY)
 internal val ColorScheme.glassEdge get() = BorderStroke(Spacing.hairline,primary.copy(alpha = EDGE_OPACITY))
+
+internal fun ColorScheme.personal(context: android.content.Context, dark: Boolean): ColorScheme {
+    val prefs = context.getSharedPreferences("irin",0)
+    val seed = when (prefs.getInt("palette",0)) {
+        1 -> Color(0xFFA48BEF)
+        2 -> Color(0xFF77928B)
+        3 -> Color(prefs.getInt("seed",android.graphics.Color.GRAY))
+        else -> return this
+    }
+    val ink = if (dark) Color.White else Color.Black
+    val paper = if (dark) Color.Black else Color.White
+    fun tint(amount: Float) = androidx.compose.ui.graphics.lerp(paper,seed,amount)
+    val highest = tint(if (dark) 0.25f else 0.13f)
+    var accent = seed
+    while (accent.contrast(highest) < 4.5f || accent.contrast(paper) < 4.5f) {
+        accent = androidx.compose.ui.graphics.lerp(accent,ink,0.08f)
+    }
+    val base = tint(if (dark) 0.10f else 0.025f)
+    val strong = tint(if (dark) 0.38f else 0.24f)
+    return copy(primary=accent,onPrimary=paper,surfaceTint=accent,primaryContainer=strong,
+        onPrimaryContainer=ink,surface=base,background=base,surfaceDim=highest,
+        surfaceBright=if(dark) highest else paper,surfaceVariant=highest,
+        surfaceContainerLowest=if(dark) tint(0.06f) else paper,
+        surfaceContainerLow=tint(if(dark) 0.13f else 0.04f),
+        surfaceContainer=tint(if(dark) 0.16f else 0.07f),
+        surfaceContainerHigh=tint(if(dark) 0.21f else 0.10f),
+        surfaceContainerHighest=highest,secondaryContainer=highest,onSecondaryContainer=ink)
+}
