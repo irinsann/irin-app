@@ -41,7 +41,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   localized.setLocale(java.util.Locale.forLanguageTag(Ui.language));
   super.attachBaseContext(base.createConfigurationContext(localized));
  }
- @Override public void onCreate(Bundle b){super.onCreate(b);NativeRuntime.verify();api=new Api(this);inbox=new Inbox(this);modules=new Modules(this);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);build();shell.install();Signals.setup(this);if(b==null)handle(getIntent());if(staging)return;if(!api.loggedIn())loginPage();else if(!inbox.items().isEmpty())sharePage();else navigate(b!=null?b.getString("page","home"):"home");}
+ @Override public void onCreate(Bundle b){super.onCreate(b);NativeRuntime.verify();NavigationSettings.load(this);api=new Api(this);inbox=new Inbox(this);modules=new Modules(this);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);build();shell.install();Signals.setup(this);if(b==null)handle(getIntent());if(staging)return;if(!api.loggedIn())loginPage();else if(!inbox.items().isEmpty())sharePage();else navigate(b!=null?b.getString("page","home"):"home");}
  @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);}
  @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(dark==((c.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)||prefs().getInt("mode",0)!=0)return;build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
@@ -64,7 +64,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   v.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),bg(c,radius,stroke),bg(Color.WHITE,radius,false)));
  }
  void pulse(){
-  int level=prefs().getInt("haptic",2);
+  int level=NavigationSettings.level(this);
   if(level<=0||level>3||!root.isHapticFeedbackEnabled())return;
   try{
    if(android.provider.Settings.System.getInt(getContentResolver(),"haptic_feedback_enabled",1)==0)return;
@@ -277,7 +277,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void clearLocalCache(){
   confirm("清理图片和页面缓存？登录、服务器设置与下载文件将保留。",()->run(()->{
    modules.originals.clear();return true;
-  },ok->{BrowserPane.clearResources(this);api.invalidate();modules.thumbs.evictAll();navigate("settings");}));
+  },ok->{BrowserPane.clearResources(this);OfflineStore.clear(api.context,api.scope());api.invalidate();modules.thumbs.evictAll();navigate("settings");}));
  }
  private java.util.concurrent.atomic.AtomicBoolean loginCancel;
  private Dialog loginDialog;

@@ -24,7 +24,9 @@ final class Api {
  final Vault vault;
  volatile JSONObject token;
  final OkHttpClient relayHttp=http.newBuilder().callTimeout(70,TimeUnit.SECONDS).readTimeout(65,TimeUnit.SECONDS).build();
- Api(Context c){ORIGIN=c.getSharedPreferences("irin",0).getString("origin",BuildConfig.IRIN_ORIGIN);
+ final Context context;
+ String scope(){JSONObject t=token;return t==null?"":OfflineStore.hash(ORIGIN+" "+str(t,"access_token"));}
+ Api(Context c){context=c.getApplicationContext();ORIGIN=c.getSharedPreferences("irin",0).getString("origin",BuildConfig.IRIN_ORIGIN);
   vault=new Vault(c);token=vault.get(sessionKey());vault.delete("token");vault.delete("pending");vault.delete("client");}
  static JSONObject obj(Object... a){JSONObject o=new JSONObject();try{for(int i=0;i<a.length;i+=2)o.put((String)a[i],a[i+1]==null?JSONObject.NULL:a[i+1]);}catch(JSONException e){throw new IllegalArgumentException(e);}return o;}
  static JSONArray array(JSONObject o,String k){JSONArray a=o.optJSONArray(k);return a==null?new JSONArray():a;}
@@ -37,7 +39,7 @@ final class Api {
  static String path(String s){return Uri.encode(s);}
  static class Failure extends IOException{final int status;Failure(int s,String m){super(m);status=s;}}
  boolean loggedIn(){JSONObject t=token;return t!=null&&!str(t,"access_token").isEmpty()&&t.optLong("expires_at")>System.currentTimeMillis();}
- synchronized void clear(){invalidate();token=null;vault.delete(sessionKey());}
+ synchronized void clear(){if(token!=null)OfflineStore.clear(context,scope());invalidate();token=null;vault.delete(sessionKey());}
  private JSONObject raw(Request r)throws Exception {
   try(Response res=http.newCall(r).execute()){
    String body=res.body()==null?"":res.body().string(); JSONObject o;
@@ -157,7 +159,7 @@ final class Api {
   if(hit!=null&&android.os.SystemClock.elapsedRealtime()-hit.optLong("time")<90000)return hit.getJSONObject("value");
   java.util.concurrent.FutureTask<JSONObject> task=new java.util.concurrent.FutureTask<>(()->{
    JSONObject r=call("GET",p,null);
-   synchronized(this){if(gen==generation)recent.put(key,obj("time",android.os.SystemClock.elapsedRealtime(),"value",r));}
+   synchronized(this){if(gen==generation){recent.put(key,obj("time",android.os.SystemClock.elapsedRealtime(),"value",r));OfflineStore.save(this,p,r);}}
    return r;
   });
   var prior=active.putIfAbsent(key,task);
@@ -183,7 +185,7 @@ final class Api {
  static class Vault{
   final SharedPreferences prefs; final String alias="irin_native_oauth_v2";
   Vault(Context c){prefs=c.getSharedPreferences("irin_oauth_secure",Context.MODE_PRIVATE);}
-  private SecretKey key()throws Exception{KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);if(!ks.containsAlias(alias)){KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");kg.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());kg.generateKey();}return (SecretKey)ks.getKey(alias,null);}
+  SecretKey key()throws Exception{KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);if(!ks.containsAlias(alias)){KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");kg.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());kg.generateKey();}return (SecretKey)ks.getKey(alias,null);}
   synchronized JSONObject get(String n){try{String s=prefs.getString(n,null);if(s==null)return null;String[] v=s.split(":",2);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(v[0],Base64.NO_WRAP)));return new JSONObject(new String(c.doFinal(Base64.decode(v[1],Base64.NO_WRAP)),StandardCharsets.UTF_8));}catch(Exception e){delete(n);return null;}}
   synchronized void put(String n,JSONObject o)throws Exception{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());String s=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(o.toString().getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);if(!prefs.edit().putString(n,s).commit())throw new IOException("无法安全保存登录");}
   synchronized void delete(String n){prefs.edit().remove(n).apply();}

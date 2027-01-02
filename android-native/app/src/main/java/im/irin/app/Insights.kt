@@ -1,0 +1,49 @@
+package im.irin.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import com.patrykandpatrick.vico.compose.cartesian.*
+import com.patrykandpatrick.vico.compose.cartesian.layer.*
+import com.patrykandpatrick.vico.core.cartesian.data.*
+import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
+import com.patrykandpatrick.vico.compose.common.fill
+import im.irin.app.ui.theme.spacing
+import org.json.JSONObject
+
+@Composable
+internal fun ActivityChart(rows: List<JSONObject>, focus: Boolean) {
+    val points = remember(rows,focus) {
+        rows.filter { if(focus) it.optString("type") == "focus" else it.optString("tx_type") == "expense" }
+            .groupBy { it.optString(if(focus) "local_date" else "occurred_at").take(10) }
+            .filterKeys { it.length == 10 }.toSortedMap().entries.toList().takeLast(7).map { day ->
+                day.key.takeLast(5) to day.value.sumOf {
+                    if(focus) it.optLong("actual_seconds")/60.0 else it.optLong("amount_cents")/100.0
+                }
+            }
+    }
+    if(points.size < 2 || points.none { it.second > 0 }) return
+    var open by rememberSaveableChart()
+    Entry(Ui.t(if(focus) "专注时长" else "支出")+" · "+Ui.t("已载入记录"),points.first().first+" – "+points.last().first) { open = !open }
+    if(!open) return
+    val producer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(points) {
+        producer.runTransaction { columnSeries { series(points.map { it.second }) } }
+    }
+    val space = MaterialTheme.spacing
+    val bar = rememberLineComponent(fill = fill(MaterialTheme.colorScheme.primary), thickness = space.sm)
+    CartesianChartHost(
+        chart = rememberCartesianChart(rememberColumnCartesianLayer(
+            columnProvider = ColumnCartesianLayer.ColumnProvider.series(bar))),
+        modelProducer = producer, modifier = Modifier.fillMaxWidth().height(space.xxxxl),
+        scrollState = rememberVicoScrollState(scrollEnabled = false))
+    points.forEach { (day,v) ->
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Text(day,style=MaterialTheme.typography.labelMedium)
+            Text(String.format("%.2f",v)+if(focus) " "+Ui.t("分钟") else " ¥",style=MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+@Composable private fun rememberSaveableChart() = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }

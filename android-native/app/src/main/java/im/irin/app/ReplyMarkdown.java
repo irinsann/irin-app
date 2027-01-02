@@ -82,6 +82,13 @@ final class ReplyMarkdown {
     }
    }else{
     String code=n instanceof FencedCodeBlock f?f.getLiteral():((IndentedCodeBlock)n).getLiteral();
+    TextView copy=label(Ui.t("复制"),13,true);
+    copy.setTextIsSelectable(false);copy.setTextColor(a.accent);
+    copy.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
+    copy.setMinHeight(a.dp(ViewTokens.TOUCH));
+    copy.setOnClickListener(v->a.getSystemService(android.content.ClipboardManager.class)
+        .setPrimaryClip(android.content.ClipData.newPlainText("Code",code)));
+    parent.addView(copy,parent.indexOfChild(hs));
     TextView t=label(code.replaceFirst("\\n$",""),14,false);
     t.setTypeface(Typeface.MONOSPACE);int inset=a.dp(ViewTokens.INSET);t.setPadding(inset,inset,inset,inset);t.setHorizontallyScrolling(true);hs.addView(t);
    }

@@ -42,6 +42,7 @@ final class MediaShelf {
     Dialog player=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);VideoView view=new VideoView(a);
     player.setContentView(view);view.setMediaController(new MediaController(a));view.setVideoURI(item.uri());player.setOnDismissListener(x->view.stopPlayback());player.show();view.start();
    }else{
+    if(!live){StillPreview.open(a,item.uri());return;}
     List<Uri> parts=new ArrayList<>();parts.add(item.uri());if(links.containsKey(item.uri()))parts.add(links.get(item.uri()));
     PhotoViewer.draft(a,List.of(item.uri()),0,parts,live);
    }
@@ -171,12 +172,14 @@ final class MediaShelf {
   int g=generation;Uri u=item.uri();Bitmap cached=cache.get(u);
   if(cached!=null){callback.accept(cached);return;}
   boolean paired=links.containsKey(u);
-  if(executor.isShutdown())return;
+  if(executor.isShutdown()||(!item.video()&&(!live||paired)))return;
   executor.execute(()->{
    if(g!=generation)return;
    try{
+    if(item.video()){
     Bitmap b=a.getContentResolver().loadThumbnail(u,new Size(320,320),null);
     a.handler.post(()->{if(g==generation&&dialog.isShowing()){cache.put(u,b);callback.accept(b);}});
+    }
    }catch(Exception e){a.handler.post(()->{if(g==generation&&dialog.isShowing())callback.accept(null);});}
    if(live&&!item.video()&&!paired&&item.size()<52428800&&g==generation&&checked.add(u)){
     try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(a.getContentResolver().openFileDescriptor(u,"r"))){

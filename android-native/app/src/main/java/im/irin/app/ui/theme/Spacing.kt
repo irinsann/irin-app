@@ -19,8 +19,8 @@ object Spacing {
     val xxxxl = 128.dp
     val gutter = sm
     val touch = xl
-    val dockGap = icon
-    val dockInset = xs
+    val dockGap = xs
+    val dockInset = xs / 2
     val dockItemGap = xs
     val hairline = androidx.compose.ui.unit.Dp.Hairline
     val none = 0.dp

@@ -2,6 +2,9 @@
 package im.irin.app
 
 import android.view.View
+import androidx.navigation.compose.*
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onSizeChanged
@@ -70,6 +73,26 @@ class RinvoShell(private val a: MainActivity) {
         reads = (reads + if(start) 1 else -1).coerceAtLeast(0)
         if(reads==0) refreshing=false
     }
+    @Composable
+    private fun Routes(content: @Composable () -> Unit) {
+        val controller = rememberNavController()
+        val path = "page/" + android.net.Uri.encode(if (!signed) "guest" else if (detail) "detail" else screen)
+        val render by rememberUpdatedState(content)
+        val currentPath by rememberUpdatedState(path)
+        NavHost(controller, startDestination = "page/{key}", enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }) {
+            composable("page/{key}", arguments = listOf(androidx.navigation.navArgument("key") { defaultValue = "home" })) { entry ->
+                if ("page/" + android.net.Uri.encode(entry.arguments?.getString("key")) == currentPath) render()
+            }
+        }
+        LaunchedEffect(path) {
+            controller.navigate(path) {
+                popUpTo(controller.graph.id) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+    }
+
     @Composable
     private fun Content(content: @Composable () -> Unit) {
         val supported = screen in setOf("home","notes","ledger","diary","drive","countdown","pics","pomodoro","subscriptions")
@@ -232,7 +255,7 @@ class RinvoShell(private val a: MainActivity) {
                                                 Directory(a,section,screen,Modifier.width(IndexWidth))
                                                 VerticalDivider()
                                             }
-                                            Box(Modifier.weight(1f).fillMaxHeight()) { Content {
+                                            Box(Modifier.weight(1f).fillMaxHeight()) { Routes { Content {
                                                 when {
                                                     login -> Login(a)
                                                     atIndex -> Directory(a, section,screen,Modifier.fillMaxSize())
@@ -252,7 +275,7 @@ class RinvoShell(private val a: MainActivity) {
                                                     !detail && screen in setOf("language","chat","lookup") -> key(revision) { Assistant(a,screen) }
                                                     else -> key(current) { Document(current) }
                                                 }
-                                            } }
+                                            } } }
                                         }
                                     }
                                 }
@@ -320,7 +343,7 @@ class RinvoShell(private val a: MainActivity) {
         }
         Surface(
             modifier = modifier.padding(horizontal = space.gutter, vertical = space.dockGap)
-                .fillMaxWidth().testTag("floatingDock"),
+                .width(space.xxl * 2 + space.dockInset * 2 + space.dockItemGap).testTag("floatingDock"),
             shape = MaterialTheme.shapes.extraLarge,
             color = colors.dockGlass,
             contentColor = colors.onSurface,

@@ -1,6 +1,10 @@
 package im.irin.app
 
 import android.graphics.Bitmap
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import com.github.panpf.zoomimage.CoilZoomAsyncImage
+import coil3.compose.AsyncImage
 import androidx.compose.ui.draw.clip
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -51,7 +55,9 @@ internal fun Gallery(shelf:MediaShelf) {
                         selected=index>=0
                     }.combinedClickable(enabled=shelf.dialog.enabled,
                         onClickLabel=Ui.t("选择"),onClick={shelf.toggle(item)},onLongClickLabel=Ui.t("预览"),onLongClick={shelf.preview(item)})) {
-                        image?.let { Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }
+                        if (!item.video()) AsyncImage(model=uri,contentDescription=null,modifier=Modifier.fillMaxSize(),
+                            onError={failed=true},contentScale=ContentScale.Crop)
+                        else image?.let { Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }
                         if(failed) Text(Ui.t("无法预览"))
                         if(index>=0) Surface(Modifier.align(Alignment.TopEnd).padding(space.xs),shape=MaterialTheme.shapes.small,color=MaterialTheme.colorScheme.primary) {
                             Text((index+1).toString(),Modifier.padding(space.xs))
@@ -83,5 +89,20 @@ internal fun Languages(dialog:EditorialDialog,names:Set<String>,lookup:Map<Strin
         LazyColumn {
             items(matches) { label -> Entry(label) { dialog.dismiss();choose.accept(label) } }
         }
+    }
+}
+
+internal object StillPreview {
+    @JvmStatic fun open(a: MainActivity, uri: Uri) {
+        val window = androidx.activity.ComponentDialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        window.setContent {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+                CoilZoomAsyncImage(model=uri, contentDescription=Ui.t("预览"),modifier=Modifier.fillMaxSize())
+                TextButton(onClick={window.dismiss()},modifier=Modifier.align(Alignment.TopEnd).statusBarsPadding()) {
+                    Text(Ui.t("关闭"),color=androidx.compose.ui.graphics.Color.White)
+                }
+            }
+        }
+        window.show()
     }
 }

@@ -132,7 +132,7 @@ class WorkspaceTest {
         val composerBox=bounds("assistantComposer")
         val dockBox=bounds("floatingDock")
         check(pair.left==composerBox.left && pair.right==composerBox.right)
-        check(pair.left==dockBox.left && pair.right==dockBox.right)
+        check(dockBox.width < pair.width && kotlin.math.abs(pair.center.x - dockBox.center.x) <= 1f)
         val source=bounds("sourceChoice")
         val target=bounds("targetChoice")
         check(source.top==target.top && kotlin.math.abs(source.width-target.width)<=1f)

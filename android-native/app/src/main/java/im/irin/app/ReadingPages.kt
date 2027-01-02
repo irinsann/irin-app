@@ -62,10 +62,10 @@ internal fun Preferences(a: MainActivity) {
 @Composable
 private fun Preference(a: MainActivity, title: String, key: String, labels: Array<String>, default: Int = 0) {
     val prefs = a.prefs()
-    var index by remember { mutableIntStateOf(UiState.index(prefs.getInt(key,default),labels.size)) }
+    var index by remember { mutableIntStateOf(UiState.index(if(key=="haptic") NavigationSettings.level(a) else prefs.getInt(key,default),labels.size)) }
     Entry(title,labels[index]) {
         a.sheet(title,labels) { value ->
-            prefs.edit().putInt(key,value).apply()
+            if(key=="haptic") NavigationSettings.set(a,value) else prefs.edit().putInt(key,value).apply()
             index = value
             if (key == "haptic") a.pulse() else a.recreate()
         }
@@ -84,7 +84,22 @@ internal class Reader(private val a: MainActivity) {
         a.shell.loading(true)
         failed = false
         val owner = a.api
-        a.runTask({ owner.get(path) }, { response ->
+        val epoch = a.epoch
+        val session = owner.token
+        val generation = owner.generation
+        a.runTask({
+            if (offset == 0 && owner.cached(path) == null) OfflineStore.load(owner,path)?.let { cached ->
+                a.handler.post {
+                    if (loading && a.epoch == epoch && owner.token === session && owner.loggedIn() && generation == owner.generation) {
+                        val data = Api.array(cached,key)
+                        rows = List(data.length()) { data.optJSONObject(it) }.filterNotNull()
+                        response = cached
+                        next = -1
+                    }
+                }
+            }
+            owner.get(path)
+        }, { response ->
             val data = Api.array(response,key)
             val added = List(data.length()) { data.getJSONObject(it) }
             rows = if (offset == 0 || (offset==1 && path.startsWith("/pics/"))) added else rows + added

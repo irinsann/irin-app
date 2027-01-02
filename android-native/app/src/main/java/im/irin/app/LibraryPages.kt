@@ -109,6 +109,7 @@ internal fun Ledger(a: MainActivity) {
             }
             if (m.ledgerQ.isNotEmpty() || m.ledgerFilter.any { it.isNotBlank() })
                 Entry(Ui.t("清除搜索和筛选"),m.ledgerQ) { m.ledgerQ="";m.ledgerFilter.fill("");m.refresh() }
+            ActivityChart(journal.rows,false)
             Title(Ui.t("流水"))
             journal.Feedback { read() }
         }
@@ -482,6 +483,7 @@ internal fun Focus(a: MainActivity) {
                 Ui.t("筛选记录") to { m.fields(Ui.t("专注记录"),m.focusFilter,arrayOf(Ui.t("开始日期 YYYY-MM-DD"),Ui.t("结束日期 YYYY-MM-DD"),Ui.t("标签"))) },
                 Ui.t("导出记录") to { m.export("pomodoro") })
             if(filters.isNotBlank()) Entry(Ui.t("清除筛选")) { m.focusFilter.fill("");m.refresh() }
+            ActivityChart(history.rows,true)
             Title(Ui.t("专注记录"))
         }
         items(history.rows) { session ->

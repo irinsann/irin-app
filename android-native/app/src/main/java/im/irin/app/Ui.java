@@ -13,6 +13,8 @@ final class Ui {
   if("zh".equals(lang))return key;
   return switch(key){
    case "今日" -> "ja".equals(lang)?"今日":"ko".equals(lang)?"오늘":"Today";
+   case "专注时长" -> "ja".equals(lang)?"集中時間":"ko".equals(lang)?"집중 시간":"Focus time";
+   case "已载入记录" -> "ja".equals(lang)?"読み込み済み":"ko".equals(lang)?"불러온 기록":"Loaded entries";
    case "应用启动器" -> "ja".equals(lang)?"アプリ一覧":"ko".equals(lang)?"앱 목록":"App launcher";
    case "记录" -> "ja".equals(lang)?"記録":"ko".equals(lang)?"기록":"Records";
    case "空间" -> "ja".equals(lang)?"スペース":"ko".equals(lang)?"공간":"Space";
