@@ -101,6 +101,7 @@ final class ImportQueue {
  }
  void upload(List<Inbox.Item> batch,String parent,boolean pics){
   if(a.uploading||a.staging||!a.api.loggedIn())return;
+  if(!pics){CloudUpload.enqueue(a,batch,parent);return;}
   Api api=a.api;JSONObject session=api.token;
   a.uploading=true;show();
   a.run(()->{

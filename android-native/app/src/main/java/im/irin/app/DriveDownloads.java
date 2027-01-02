@@ -18,6 +18,9 @@ public final class DriveDownloads extends Service {
  static final String CHANNEL="drive-download";
  final ExecutorService queue=Executors.newSingleThreadExecutor();
  static final class Job {
+  int number,retries;
+  String scope="",etag="";
+  volatile Uri pending;
   final Signals.Speed speed=new Signals.Speed();
   String updateUrl,version,digest;File apk;
   java.lang.ref.WeakReference<MainActivity> owner;
@@ -36,13 +39,15 @@ public final class DriveDownloads extends Service {
   start(a,j);panel(a);
  }
  static void start(MainActivity a,Job job){
+  CloudTransfer.restore(a.api);
   for(Job other:jobs)if(other.active()&&other.id.equals(job.id)){a.toast("已在下载队列中");return;}
   job.cancelled=false;job.bytes=0;job.state="排队中";jobs.remove(job);jobs.add(0,job);
-  try{a.startForegroundService(new Intent(a,DriveDownloads.class).putExtra("node",job.id));a.toast("已加入下载中心");}
+  try{job.retries=0;if(job.updateUrl==null)CloudTransfer.schedule(a,job);else a.startForegroundService(new Intent(a,DriveDownloads.class).putExtra("node",job.id));a.toast("已加入下载中心");}
   catch(RuntimeException e){job.state="启动失败";a.toast("暂时无法开始下载");}
  }
  static void logout(){for(Job j:jobs)if(j.active())j.cancel();jobs.clear();}
  static void panel(MainActivity a){
+  CloudTransfer.restore(a.api);
   a.page(Ui.t("下载中心"));a.line(a.body,"下载 / Rinvo",14,false);
   if(jobs.isEmpty()){a.empty(a.body,"暂无下载");return;}
   int epoch=a.epoch;
@@ -53,7 +58,10 @@ public final class DriveDownloads extends Service {
    progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));card.addView(progress,-1,a.dp(14));
    TextView action=a.button("",false,()->{
     if(j.removing)return;
-    if(j.active())j.cancel();
+    if(j.active()){
+     j.cancel();
+     if(j.number!=0&&j.call==null){a.getSystemService(android.app.job.JobScheduler.class).cancel(j.number);j.state="已取消";CloudTransfer.discard(a,j);CloudTransfer.save(a.api);}
+    }
     else if(j.apk!=null)a.updates.install(j.apk);
     else if(j.saved!=null){
      try{a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(j.saved,j.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
@@ -107,7 +115,7 @@ public final class DriveDownloads extends Service {
    }
    if(trash&&jobs.contains(j))a.api.delete("/drive/nodes/"+Uri.encode(j.id),null);
    return true;
-  },ok->{jobs.remove(j);if(epoch==a.epoch)panel(a);a.toast(trash?"源文件已移至回收站":"已删除下载记录");},
+  },ok->{jobs.remove(j);CloudTransfer.discard(a,j);CloudTransfer.save(a.api);if(epoch==a.epoch)panel(a);a.toast(trash?"源文件已移至回收站":"已删除下载记录");},
   ()->{j.removing=false;if(epoch==a.epoch)panel(a);});
  }
  @Override public IBinder onBind(Intent intent){return null;}
@@ -127,35 +135,11 @@ public final class DriveDownloads extends Service {
   return START_NOT_STICKY;
  }
  void download(Job job){
-  ContentResolver cr=getContentResolver();Uri pending=null;
   try{
-   if(job.cancelled)throw new InterruptedIOException();
-   job.state="下载中";Api api=new Api(this);
-   if(job.updateUrl!=null){downloadApk(job);return;}
-   job.call=api.http.newCall(api.request("GET","/drive/nodes/"+Api.path(job.id)+"/download",null));
-   if(job.cancelled)throw new InterruptedIOException();
-   try(Response res=job.call.execute()){
-    if(res.code()!=200||res.body()==null)throw new IOException("下载失败");
-    ContentValues data=new ContentValues();
-    data.put(MediaStore.MediaColumns.DISPLAY_NAME,job.name);
-    data.put(MediaStore.MediaColumns.MIME_TYPE,job.mime);
-    data.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Rinvo");
-    data.put(MediaStore.MediaColumns.IS_PENDING,1);
-    pending=cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,data);
-    if(pending==null)throw new IOException();
-    try(InputStream in=res.body().byteStream();OutputStream out=cr.openOutputStream(pending,"w")){
-     if(out==null)throw new IOException();byte[] buffer=new byte[131072];long last=0;int n;
-     while((n=in.read(buffer))!=-1){
-      if(job.cancelled)throw new InterruptedIOException();out.write(buffer,0,n);job.bytes+=n;job.speed.sample(job.bytes);
-      long now=SystemClock.elapsedRealtime();if(now-last>900){last=now;getSystemService(NotificationManager.class).notify(61,message(job));}
-     }
-    }
-    if(job.cancelled||job.size>=0&&job.bytes!=job.size)throw new IOException();
-    data.clear();data.put(MediaStore.MediaColumns.IS_PENDING,0);if(cr.update(pending,data,null,null)!=1)throw new IOException();
-    job.saved=pending;pending=null;job.state="已完成";
-   }
+   if(job.cancelled||job.updateUrl==null)throw new InterruptedIOException();
+   job.state="下载中";downloadApk(job);
   }catch(Exception e){job.state=job.cancelled?"已取消":"下载失败";}
-  finally{Signals.send(this,job.notification,Signals.notice(this,Signals.TRANSFER,job.state).setContentText(job.name).setAutoCancel(true));job.call=null;if(pending!=null)try{cr.delete(pending,null,null);}catch(Exception ignored){}}
+  finally{Signals.send(this,job.notification,Signals.notice(this,Signals.TRANSFER,job.state).setContentText(job.name).setAutoCancel(true));job.call=null;}
  }
  void downloadApk(Job job)throws Exception{
   File dir=new File(getCacheDir(),"updates");dir.mkdirs();
