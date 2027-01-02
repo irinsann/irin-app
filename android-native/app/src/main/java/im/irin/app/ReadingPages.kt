@@ -74,6 +74,7 @@ private fun Preference(a: MainActivity, title: String, key: String, labels: Arra
     }
 }
 
+private const val OFFLINE_LABEL_SIZE = 14
 internal class Reader(private val a: MainActivity) {
     var response by mutableStateOf<JSONObject?>(null)
     var rows by mutableStateOf(listOf<JSONObject>())
@@ -243,7 +244,7 @@ internal fun Notes(a: MainActivity) {
                     if (!offline) m.noteDetail(saved) else {
                         a.page(m.first(saved,"display_title","title"))
                         val card=a.card(a.body)
-                        a.line(card,Ui.t("离线副本")+" · "+m.date(saved,"updated_at"),14,false)
+                        a.line(card,Ui.t("离线副本")+" · "+m.date(saved,"updated_at"),OFFLINE_LABEL_SIZE,false)
                         ReplyMarkdown(a,true).show(card,m.s(saved,"content"))
                     }
                 })

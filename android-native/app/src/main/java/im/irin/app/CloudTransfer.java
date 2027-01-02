@@ -141,6 +141,9 @@ public final class CloudTransfer extends JobService {
     }
    }
    if(j.cancelled||active.get(j.number)!=params||j.size>=0&&j.bytes!=j.size)throw new IOException();
+   try(ParcelFileDescriptor file=cr.openFileDescriptor(j.pending,"r")){
+    if(file==null||file.getStatSize()!=j.bytes){discard(this,j);throw new IOException("下载长度异常");}
+   }
    data.clear();data.put("is_pending",0);
    if(cr.update(j.pending,data,null,null)!=1)throw new IOException();
    j.saved=j.pending;j.pending=null;

@@ -39,12 +39,12 @@ public final class CloudUpload extends Worker {
   if("share".equals(a.current))a.imports.show();
   UUID id=UUID.fromString(task.optString("id"));
   WorkManager.getInstance(a).getWorkInfoByIdLiveData(id).observe(a,info->{
+   JSONObject current=a.api.vault.get(KEY);
+   if(current==null||!id.toString().equals(current.optString("id")))return;
    if(info!=null&&!info.getState().isFinished()){
     if("share".equals(a.current)&&a.uploading)a.shell.setProgress(Ui.t("正在上传…")+" "+info.getProgress().getInt("percent",0)+"%");
     return;
    }
-   JSONObject current=a.api.vault.get(KEY);
-   if(current==null||!id.toString().equals(current.optString("id")))return;
    a.api.vault.delete(KEY);a.uploading=false;a.api.invalidate();
    boolean ok=info!=null&&info.getState()==WorkInfo.State.SUCCEEDED;
    if("share".equals(a.current)){
@@ -68,7 +68,7 @@ public final class CloudUpload extends Worker {
   JSONObject task=api.vault.get(KEY);
   if(task==null||!getId().toString().equals(task.optString("id"))||!api.loggedIn()||!api.scope().equals(task.optString("scope")))return Result.failure();
   try{
-   setForegroundAsync(new ForegroundInfo(NOTICE,notice("云盘上传",0,0),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)).get();
+   setForegroundAsync(new ForegroundInfo(NOTICE,notice(task.optBoolean("pics")?"托管上传":"云盘上传",0,0),ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)).get();
    Inbox inbox=new Inbox(c);
    Set<String> selected=new HashSet<>();
    JSONArray files=Api.array(task,"files");

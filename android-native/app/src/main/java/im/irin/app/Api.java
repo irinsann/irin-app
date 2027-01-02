@@ -141,7 +141,12 @@ final class Api {
  }
  JSONObject call(String method,String path,JSONObject body)throws Exception{
   RequestBody b=body==null?((method.equals("POST")||method.equals("PUT")||method.equals("PATCH"))?RequestBody.create("{}",JSON):null):RequestBody.create(body.toString(),JSON);
-  JSONObject result=unwrap(raw(request(method,path,b)));if(!method.equals("GET"))invalidate();return result;
+  JSONObject result=unwrap(raw(request(method,path,b)));if(!method.equals("GET")){
+   invalidate();
+   if(path.startsWith("/notes/")||path.startsWith("/diary/")||path.startsWith("/ledger/")||path.startsWith("/subscriptions/")||path.startsWith("/countdown/")||path.startsWith("/pomodoro/"))
+    OfflineStore.clear(context,scope());
+  }
+  return result;
  }
  final android.util.LruCache<String,JSONObject> recent=new android.util.LruCache<>(32);
  final java.util.concurrent.ConcurrentHashMap<String,java.util.concurrent.FutureTask<JSONObject>> active=new java.util.concurrent.ConcurrentHashMap<>();
