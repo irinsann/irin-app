@@ -7,6 +7,8 @@ import androidx.activity.ComponentDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +27,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 
+private const val EDGE_ON = 90f
 private const val TICK = 1000L
 private const val ACCENT_BACKGROUND = 3
 
@@ -85,7 +88,18 @@ internal class FlipClock(private val a:MainActivity) : ComponentDialog(a,android
                             val duration=if(animate) MotionTokens.short3 else 0
                             fadeIn(tween(duration,easing=MotionTokens.easing)) togetherWith fadeOut(tween(duration,easing=MotionTokens.easing))
                         },label="时钟换页") {
-                            Text(it,style=MaterialTheme.typography.displayLarge.copy(fontFamily=codeFamily),
+                            val angle by transition.animateFloat(
+                                transitionSpec={ tween(if(animate) MotionTokens.short3 else 0,easing=MotionTokens.easing) },
+                                label="数字翻转"
+                            ) { phase ->
+                                when(phase) {
+                                    EnterExitState.PreEnter -> -EDGE_ON
+                                    EnterExitState.Visible -> 0f
+                                    EnterExitState.PostExit -> EDGE_ON
+                                }
+                            }
+                            Text(it,Modifier.graphicsLayer { rotationX=angle },
+                                style=MaterialTheme.typography.displayLarge.copy(fontFamily=codeFamily),
                                 textAlign=TextAlign.Center,maxLines=1)
                         }
                         if(stacked) HorizontalDivider(Modifier.width(MaterialTheme.spacing.xxxxl),color=ink)
