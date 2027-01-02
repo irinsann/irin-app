@@ -18,7 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import im.irin.app.ui.theme.spacing
@@ -31,7 +31,7 @@ internal val navIcons = listOf(Icons.Outlined.Home, Icons.Outlined.Book, Icons.O
 @Composable
 internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
     val c=MaterialTheme.colorScheme
-    val host=LocalContext.current as? MainActivity
+    val host=LocalActivity.current as? MainActivity
     Row(Modifier.fillMaxWidth().selectableGroup().clip(MaterialTheme.shapes.large)
         .background(c.panelGlass).padding(MaterialTheme.spacing.xs)) {
         options.forEachIndexed { index,name ->
@@ -146,7 +146,7 @@ internal fun Recent(a:MainActivity) {
     }
     val sources=listOf(diary,notes,ledger)
     when {
-        sources.any { it.loading } -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        sources.any { it.loading || (it.response==null && !it.failed) } -> LinearProgressIndicator(Modifier.fillMaxWidth())
         sources.any { it.failed } -> TextButton(onClick=::read){Text(Ui.t("部分记录读取失败，重试"))}
         rows.isEmpty() -> Text(Ui.t("暂无记录"),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -181,7 +181,7 @@ internal fun Dial(progress:Float,clock:String,mode:String) {
             }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
-            Text(clock,style=MaterialTheme.typography.displayLarge.copy(fontFeatureSettings="tnum"),maxLines=1,
+            Text(clock,style=MaterialTheme.typography.displayLarge,maxLines=1,
                 autoSize=androidx.compose.foundation.text.TextAutoSize.StepBased(maxFontSize=MaterialTheme.typography.displayLarge.fontSize))
             Text(mode,style=MaterialTheme.typography.titleMedium)
         }

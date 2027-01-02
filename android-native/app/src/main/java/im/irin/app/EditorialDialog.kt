@@ -34,8 +34,7 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
         window?.apply {
             setWindowAnimations(0)
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(a.paper))
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         }
     }
 

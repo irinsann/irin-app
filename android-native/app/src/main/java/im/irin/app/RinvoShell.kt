@@ -78,6 +78,7 @@ internal val LocalRefresh = compositionLocalOf { 0 }
 
 private const val LARGE_LABEL_SCALE = 1.2f
 private const val LARGE_GRID = 3
+private const val PANE_DIVISOR = 4
 private const val STANDARD_GRID = 4
 private const val ENTRY_DETAIL_LINES = 3
 private const val MAX_HISTORY = 24
@@ -251,6 +252,7 @@ class RinvoShell(private val a: MainActivity) {
                     val nav = signed && !detail && screen != "settings" && screen != "pomodoro"
                     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.mandatorySystemGestures).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
                         val wide = maxWidth >= TabletWidth
+                        val paneWidth = (maxWidth / PANE_DIVISOR).coerceIn(IndexWidth,Spacing.dial)
                         val back by animateFloatAsState(backProgress,
                             animationSpec=if(trackingBack) snap() else tween(MotionTokens.short3,easing=MotionTokens.easing),
                             label="返回手势")
@@ -296,7 +298,7 @@ class RinvoShell(private val a: MainActivity) {
                                         Row(Modifier.weight(1f).fillMaxWidth()) {
                                             val split = wide && section != null && screen != "home" && !atIndex && nav
                                             if (split) {
-                                                Directory(a,section,screen,Modifier.width(IndexWidth))
+                                                Directory(a,section,screen,Modifier.width(paneWidth))
                                                 VerticalDivider()
                                             }
                                             Box(Modifier.weight(1f).fillMaxHeight()) { Routes { Content {
@@ -374,7 +376,7 @@ class RinvoShell(private val a: MainActivity) {
                                             MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
                                             AppIcon(moduleIcon(id), null, tint = if (current) colors.onPrimary else colors.primary)
                                         }
-                                        Text(Ui.t(name), textAlign = TextAlign.Center,
+                                        Text(Ui.t(name), maxLines=2,overflow=TextOverflow.Ellipsis,textAlign = TextAlign.Center,
                                             style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
@@ -438,7 +440,7 @@ class RinvoShell(private val a: MainActivity) {
                 AppIcon(navIcons[sections.indexOf(item)],null,tint=if(selected) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(Ui.t(item.title),textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
+            Text(Ui.t(item.title),maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
                 color=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -517,7 +519,7 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
                 Row(Modifier.fillMaxWidth().heightIn(min=s.xxl).padding(horizontal=s.sm,vertical=s.xs),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.sm)) {
                     AppIcon(symbol,null,tint=c.primary)
-                    Text(Ui.t(name),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                    Text(Ui.t(name),Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium)
                     AppIcon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
                 }
             }

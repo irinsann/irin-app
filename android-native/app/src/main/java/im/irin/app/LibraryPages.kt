@@ -2,7 +2,7 @@
 package im.irin.app
 
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.foundation.combinedClickable
 
 import android.widget.ImageView
@@ -253,7 +253,7 @@ internal fun FilesPage(a: MainActivity) {
                 AppIcon(when {
                     directory -> Icons.Outlined.Folder
                     FileKind.photo(node) -> Icons.Outlined.Image
-                    else -> Icons.Outlined.InsertDriveFile
+                    else -> Icons.AutoMirrored.Outlined.InsertDriveFile
                 },null,tint=colors.primary)
                 Column(Modifier.weight(1f)) {
                     Text((if(node.optBoolean("starred")) "★ " else "")+name,

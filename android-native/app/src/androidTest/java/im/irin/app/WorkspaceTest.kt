@@ -182,6 +182,31 @@ class WorkspaceTest {
         app.onNodeWithText(Ui.t("预览")).assertExists()
         app.onNodeWithText(Ui.t("关闭")).performClick()
         app.waitForIdle()
+        app.runOnIdle {
+            val host=app.activity
+            val preview=androidx.compose.ui.platform.ComposeView(host)
+            preview.setContent {
+                val density=androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density,1.6f)
+                ) {
+                    im.irin.app.ui.theme.RinvoTheme(dark=true) {
+                        check(androidx.compose.material3.MaterialTheme.typography.titleMedium.fontFeatureSettings=="tnum")
+                        androidx.compose.foundation.layout.Column {
+                            Entry("标题".repeat(90),"非常长的说明".repeat(50)) {}
+                            SummaryStrip("支出" to "¥123,456.78","收入" to "¥987,654.32")
+                        }
+                    }
+                }
+            }
+            EditorialDialog(host).apply { editor("排版",preview,"",Runnable {});show() }
+        }
+        val expense=bounds("compactSheet")
+        val out=app.onNodeWithText("¥123,456.78",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        val income=app.onNodeWithText("¥987,654.32",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        check(out.left>=expense.left && income.right<=expense.right && out.bottom<=income.top)
+        app.onNodeWithText(Ui.t("关闭")).performClick()
+        app.waitForIdle()
         for (page in listOf("countdown","pomodoro","chat","quick")) {
             app.runOnIdle {
                 val host=app.activity

@@ -140,7 +140,7 @@ internal fun Assets(a: MainActivity) {
             Commands(a,*choices.toTypedArray())
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 inventory.tabs.forEachIndexed { index, name ->
-                    TextButton(onClick={ inventory.tab=index;inventory.reset();inventory.render() }) {
+                    TextButton(modifier=Modifier.weight(1f),onClick={ if(inventory.tab!=index)a.pulse();inventory.tab=index;inventory.reset();inventory.render() }) {
                         Text(Ui.t(name),color=if(inventory.tab==index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     }
                 }
@@ -155,7 +155,7 @@ internal fun Assets(a: MainActivity) {
             Text(view.filtered().size.toString()+" "+Ui.t("条")+" · "+Ui.t(inventory.sortNames[inventory.sort])+if(inventory.reverse)" "+Ui.t("升序") else " "+Ui.t("降序"))
             if(view.filtered().isEmpty()) Text(Ui.t("暂无记录"))
         }
-        items(view.filtered()) { x ->
+        recordItems(view.filtered(),{it.optString("id")}) { x ->
             val price = if(x.optString("state")=="心愿") Ui.t("预算")+" "+Inventory.yuan(x.optDouble("price",0.0))
                 else Inventory.yuan(Inventory.net(x).toDouble())+" · "+Ui.t("日均")+" "+Inventory.yuan(Inventory.daily(x,DiaryTime.today()))
             Entry(x.optString("icon")+" "+x.optString("name"),(if(x.optBoolean("deleted"))Ui.t("回收站")+" · " else "")+

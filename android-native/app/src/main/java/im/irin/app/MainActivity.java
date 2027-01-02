@@ -360,7 +360,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   if(focused&&pendingShortcut!=null&&api!=null&&api.loggedIn())openShortcut();
  }
  private void openShortcut(){
-  if(staging||isFinishing()||isDestroyed()||pendingShortcut==null)return;
+  if(isFinishing()||isDestroyed()||pendingShortcut==null)return;
+  if(staging){pendingShortcut=null;toast(Ui.t("正在读取…"));return;}
   String key=pendingShortcut;pendingShortcut=null;
   if("quick".equals(key)){
    navigate("home");
