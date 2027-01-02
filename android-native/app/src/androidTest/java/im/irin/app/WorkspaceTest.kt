@@ -29,11 +29,16 @@ class WorkspaceTest {
             a.navigate("home")
         }
         app.onNodeWithText("记录这一刻…").assertExists()
-        fun systemBack() {
+        fun systemBack(destination:String) {
             app.onNodeWithText("返回").assertDoesNotExist()
             app.onNodeWithText("速记").assertDoesNotExist()
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
                 .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            // Predictive back can finish after Compose has first reported idle.
+            app.waitUntil(10000) {
+                app.activity.current==destination &&
+                    app.onAllNodesWithTag("floatingDock").fetchSemanticsNodes().isNotEmpty()
+            }
             app.waitForIdle()
         }
         fun go(title: String) {
@@ -52,10 +57,10 @@ class WorkspaceTest {
         app.onNodeWithText("番茄钟").performScrollTo().performClick()
         app.onNodeWithTag("floatingDock").assertDoesNotExist()
         app.onNode(hasText("短休息") and hasClickAction()).performClick().assertIsSelected()
-        systemBack()
+        systemBack("工具")
         go("记录")
         app.onNodeWithText("记事本").performClick()
-        systemBack()
+        systemBack("记录")
         app.onNodeWithText("日迹").performClick()
         app.onNodeWithContentDescription("写日迹").assertExists()
         go("空间")
@@ -71,11 +76,11 @@ class WorkspaceTest {
         app.waitForIdle()
         val composer=app.onNodeWithTag("assistantComposer").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         check(composer.bottom<=app.onNodeWithTag("floatingDock").fetchSemanticsNode().boundsInRoot.top)
-        systemBack()
+        systemBack("工具")
         app.onNodeWithText("查词").assertExists()
         app.onNodeWithText("设置").performScrollTo().performClick()
         app.onNodeWithText("壁纸强调色").assertExists()
-        systemBack()
+        systemBack("工具")
         app.onNodeWithText("翻译").performScrollTo().performClick()
         fun bounds(tag:String)=app.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val pair=bounds("languagePair")
@@ -84,7 +89,7 @@ class WorkspaceTest {
         val target=bounds("targetChoice")
         check(source.top==target.top && kotlin.math.abs(source.width-target.width)<=1f)
         app.onNodeWithContentDescription("交换语言").assertIsDisplayed()
-        systemBack()
+        systemBack("工具")
         app.runOnIdle { app.activity.modules.diaryEdit(null) }
         app.onNodeWithText("保存").assertExists()
         val sheet=app.onNodeWithTag("compactSheet").fetchSemanticsNode().boundsInRoot
