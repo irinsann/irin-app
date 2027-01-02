@@ -32,13 +32,13 @@ internal fun Commands(a: MainActivity, vararg actions: Action) {
     val main = actions.first()
     Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = main.second) { Text(main.first) }
-        if (actions.size>1) TextButton(onClick = {
+        EdgeAction(main.first,Modifier.weight(1f),click=main.second)
+        if (actions.size>1) EdgeAction("更多",end=true) {
             val more = actions.drop(1)
             a.sheet("选择操作",more.map { it.first }.toTypedArray()) { more[it].second() }
-        }) { Text("更多") }
+        }
     }
-    HorizontalDivider()
+    HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerHighest)
 }
 
 @Composable

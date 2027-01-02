@@ -123,7 +123,7 @@ internal fun Today(a: MainActivity) {
             Dashboard(a)
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Text("当日安排",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = { planner.choose(day) }) { Text("添加安排") }
+                EdgeAction("添加安排",end=true) { planner.choose(day) }
             }
             Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -168,8 +168,8 @@ internal fun Dates(a: MainActivity) {
     LazyColumn(state = a.shell.list(a.current),contentPadding = pageInsets()) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { a.sheet("显示事件",m.eventModes) { mode = it; m.mode = it } }) { Text(m.eventModes[mode]) }
-                TextButton(onClick = { m.eventEdit(null) }) { Text("添加倒数日") }
+                EdgeAction(m.eventModes[mode],Modifier.weight(1f)) { a.sheet("显示事件",m.eventModes) { mode = it; m.mode = it } }
+                EdgeAction("添加倒数日",end=true) { m.eventEdit(null) }
             }
             reader.Feedback { load() }
             if (events.isEmpty() && reader.rows.isNotEmpty()) Text("当前筛选没有结果")
@@ -194,15 +194,15 @@ internal fun Notes(a: MainActivity) {
     LazyColumn(state = a.shell.list(a.current),contentPadding = pageInsets()) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { m.noteEdit(null) }) { Text("新建") }
+                EdgeAction("新建") { m.noteEdit(null) }
                 TextButton(onClick = { m.search("搜索笔记",m.notesQ) { m.notesQ = it; m.refresh() } }) { Text("搜索") }
-                TextButton(onClick = { a.sheet("笔记",arrayOf("标签筛选",if (m.notesTrash) "返回笔记" else "回收站","导出")) {
+                EdgeAction("更多",end=true) { a.sheet("笔记",arrayOf("标签筛选",if (m.notesTrash) "返回笔记" else "回收站","导出")) {
                     when (it) {
                         0 -> m.fields("笔记",m.noteFilter,arrayOf("标签"))
                         1 -> { m.notesTrash = !m.notesTrash; m.refresh() }
                         else -> m.export("notes")
                     }
-                } }) { Text("更多") }
+                } }
             }
             if (m.notesTrash) Title("回收站")
             val filters = listOf(m.notesQ,m.noteFilter.first()).filter(String::isNotEmpty)

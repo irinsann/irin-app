@@ -27,7 +27,6 @@ internal fun Transfers(a: MainActivity) {
     val transfer = lan.presentation
     LazyColumn(contentPadding = pageInsets()) {
         item {
-            Title("局域网互传")
             Text(transfer.identity)
             Text(transfer.status,Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style=MaterialTheme.typography.bodyMedium)
@@ -35,8 +34,8 @@ internal fun Transfers(a: MainActivity) {
             Entry(transfer.selection,"选择文件") { lan.pick() }
             if (a.imports.lanFiles.isNotEmpty()) Entry("返回导入队列") { a.sharePage() }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                TextButton(onClick=lan::refresh) { Text("刷新设备") }
-                TextButton(onClick=lan::cancel) { Text("取消传输") }
+                EdgeAction("刷新设备",click=lan::refresh)
+                EdgeAction("取消传输",end=true,click=lan::cancel)
             }
             Title("附近设备")
             if (transfer.devices.isEmpty()) Text("两端连接同一 Wi-Fi，开启 LocalSend 加密传输并保持本页在前台。")

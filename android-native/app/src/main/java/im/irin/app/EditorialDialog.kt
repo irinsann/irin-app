@@ -57,11 +57,10 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
                         BackHandler { if(enabled) leave() }
                         Column(Modifier.padding(horizontal=s.sm,vertical=if(compact) s.xs else s.none)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                TextButton(enabled=enabled,onClick={ leave() }) { Text("关闭") }
-                                Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                                if(positive.isNotEmpty()) TextButton(enabled=enabled && actionEnabled,onClick={action.run()}) {
-                                    Text(if(enabled)buttonLabel.ifEmpty { positive } else "处理中…")
-                                }
+                                EdgeAction("关闭",enabled=enabled) { leave() }
+                                Text(title,Modifier.weight(1f).padding(horizontal=s.xs),style=MaterialTheme.typography.headlineSmall)
+                                if(positive.isNotEmpty()) EdgeAction(if(enabled)buttonLabel.ifEmpty { positive } else "处理中…",
+                                    end=true,enabled=enabled && actionEnabled) { action.run() }
                             }
                             HorizontalDivider(color=colors.surfaceContainerHighest)
                             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)

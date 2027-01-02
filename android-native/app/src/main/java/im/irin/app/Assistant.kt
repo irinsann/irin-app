@@ -4,6 +4,8 @@ import im.irin.app.ui.theme.blush
 import im.irin.app.ui.theme.glassEdge
 import im.irin.app.ui.theme.panelGlass
 import android.widget.EditText
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.Alignment
@@ -161,19 +163,27 @@ internal fun Assistant(a:MainActivity,page:String) {
     }
     BackHandler(saved) { saved=false }
     Column(Modifier.fillMaxSize().padding(horizontal=space.sm).padding(bottom=LocalDockSpace.current)) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            TextButton(enabled=!vm.pending && vm.models.isNotEmpty(),onClick={
-                a.sheet("选择模型",vm.models.map { it.optString("name") }.toTypedArray()) { vm.model=vm.models[it] }
-            },modifier=Modifier.weight(1f)) { Text(vm.model?.optString("name") ?: if(vm.loading)"加载模型…" else "无可用模型",maxLines=2,overflow=TextOverflow.Ellipsis) }
-            TextButton(onClick={ if(vm.chat) vm.clear(input) else saved=!saved }) {
-                Text(if(vm.chat)"新对话" else if(saved)"返回原文" else "收藏夹")
+        PageHeading(when(page) { "chat" -> "AI 对话"; "lookup" -> "查词"; else -> "翻译" }) {
+            EdgeAction(if(vm.chat)"新对话" else if(saved)"返回原文" else "收藏夹",end=true) {
+                if(vm.chat) vm.clear(input) else saved=!saved
             }
         }
-        if(!vm.loading && vm.models.isEmpty()) Entry("重新加载模型") { vm.load() }
-        if(!vm.chat && !saved) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            TextButton(modifier=Modifier.weight(1f),onClick={LanguagePicker.open(a,true){vm.direction(it,vm.target)}},enabled=!vm.pending) { Text(vm.source,maxLines=2,overflow=TextOverflow.Ellipsis) }
-            TextButton(onClick={vm.direction(vm.target,vm.source)},enabled=!vm.pending && vm.source!=LanguagePicker.AUTO) { Text("交换") }
-            TextButton(modifier=Modifier.weight(1f),onClick={LanguagePicker.open(a,false){vm.direction(vm.source,it)}},enabled=!vm.pending) { Text(vm.target,maxLines=2,overflow=TextOverflow.Ellipsis) }
+        if(!vm.chat && !saved) {
+            Surface(Modifier.fillMaxWidth().testTag("languagePair"),shape=MaterialTheme.shapes.large,
+                color=colors.surfaceContainer,contentColor=colors.onSurface) {
+                Row(Modifier.padding(horizontal=space.xs),verticalAlignment=Alignment.CenterVertically) {
+                    LanguageChoice("原文",vm.source,!vm.pending,Modifier.weight(1f).testTag("sourceChoice")) {
+                        LanguagePicker.open(a,true){vm.direction(it,vm.target)}
+                    }
+                    IconButton(onClick={vm.direction(vm.target,vm.source)},
+                        enabled=!vm.pending && vm.source!=LanguagePicker.AUTO) {
+                        Icon(Icons.Outlined.SwapHoriz,"交换语言")
+                    }
+                    LanguageChoice(if(page=="lookup")"释义" else "译文",vm.target,!vm.pending,Modifier.weight(1f).testTag("targetChoice")) {
+                        LanguagePicker.open(a,false){vm.direction(vm.source,it)}
+                    }
+                }
+            }
         }
         val rows=when {saved -> vm.stars.asReversed();vm.chat -> vm.turns;else -> vm.turns.takeLast(1)}
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=state,
@@ -200,18 +210,46 @@ internal fun Assistant(a:MainActivity,page:String) {
                     color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            if(rows.isEmpty() && !vm.loading && !vm.pending && (saved || vm.models.isNotEmpty())) item {
-                Column(Modifier.fillMaxWidth().padding(vertical=space.lg),horizontalAlignment=Alignment.CenterHorizontally) {
-                    if(vm.chat) Text("想聊点什么？",style=MaterialTheme.typography.headlineMedium)
-                    Text(when {
-                        saved -> "还没有收藏";vm.chat -> "最近 12 轮对话加密保存在本机";else -> "输入原文后可收藏结果"
-                    },Modifier.padding(top=space.xs),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
-                }
+            if(rows.isEmpty() && !vm.pending && (saved || vm.chat)) item {
+                Text(if(saved)"还没有收藏" else "最近 12 轮对话加密保存在本机",
+                    Modifier.padding(vertical=space.xs),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
             }
         }
         if(vm.error.isNotBlank()) Text(vm.error,Modifier.semantics { liveRegion=LiveRegionMode.Polite },
             color=colors.error,style=MaterialTheme.typography.bodySmall)
-        if(!saved) Composer(a,vm,input)
+        if(!saved) {
+            val retry=!vm.loading && vm.models.isEmpty()
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(
+                enabled=!vm.pending && !vm.loading,role=Role.Button,onClickLabel=if(retry)"重新加载模型" else "选择模型") {
+                if(retry) vm.load() else a.sheet("选择模型",vm.models.map { it.optString("name") }.toTypedArray()) {
+                    vm.model=vm.models[it]
+                }
+            }.heightIn(min=space.touch),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(space.xs)) {
+                Text("模型",style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
+                Text(vm.model?.optString("name") ?: if(vm.loading)"加载中…" else "加载失败，点此重试",
+                    Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,
+                    color=if(retry)colors.error else colors.onSurface,maxLines=2,overflow=TextOverflow.Ellipsis)
+                if(!vm.loading) Icon(if(retry)Icons.Outlined.Refresh else Icons.Outlined.ExpandMore,null,
+                    tint=colors.onSurfaceVariant)
+            }
+            Composer(a,vm,input)
+        }
+    }
+}
+
+@Composable
+private fun LanguageChoice(label:String,value:String,enabled:Boolean,modifier:Modifier,select:()->Unit) {
+    val s=MaterialTheme.spacing
+    Column(modifier.clip(MaterialTheme.shapes.medium).clickable(enabled=enabled,role=Role.Button,onClick=select)
+        .heightIn(min=s.touch).padding(horizontal=s.xs,vertical=s.xs+s.xs/2),
+        verticalArrangement=Arrangement.spacedBy(s.xs/2)) {
+        Text(label,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text(value,Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,
+                style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface)
+            Icon(Icons.Outlined.ExpandMore,null,Modifier.size(s.sm),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

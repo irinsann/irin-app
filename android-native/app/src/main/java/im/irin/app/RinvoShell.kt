@@ -2,6 +2,7 @@
 package im.irin.app
 
 import android.view.View
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -203,15 +204,11 @@ class RinvoShell(private val a: MainActivity) {
                                 } else Spacing.none
                                 CompositionLocalProvider(LocalDockSpace provides clearance) {
                                     Column(Modifier.fillMaxSize()) {
-                                        if (!login && (detail || (screen != "home" && !atIndex))) {
-                                            Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
-                                                verticalAlignment = Alignment.CenterVertically) {
-                                                TextButton(onClick = ::back) { Text("返回") }
-                                                Text(caption, Modifier.weight(1f).semantics { heading() },
-                                                    style = MaterialTheme.typography.titleLarge)
-                                                if (screen == "drive" && !detail)
-                                                    TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
-                                                if (nav && screen !in setOf("home","language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
+                                        if (!login && (detail || (!atIndex && screen !in setOf("home","chat","language","lookup")))) {
+                                            PageHeading(if (!detail && screen=="localsend") "局域网互传" else caption,
+                                                Modifier.padding(horizontal=space.gutter)) {
+                                                if (screen=="drive" && !detail)
+                                                    EdgeAction("下载",end=true) { DriveDownloads.panel(a) }
                                             }
                                         }
                                         Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -322,13 +319,36 @@ class RinvoShell(private val a: MainActivity) {
 }
 
 @Composable
+internal fun PageHeading(title:String, modifier:Modifier=Modifier, action:@Composable ()->Unit = {}) {
+    val s=MaterialTheme.spacing
+    Row(modifier.fillMaxWidth().heightIn(min=s.touch+s.xs),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+        Text(title,Modifier.weight(1f).semantics { heading() }.testTag("pageTitle"),
+            style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.onSurface)
+        action()
+    }
+}
+
+@Composable
+internal fun EdgeAction(label:String,modifier:Modifier=Modifier,end:Boolean=false,enabled:Boolean=true,click:()->Unit) {
+    val s=MaterialTheme.spacing
+    val c=MaterialTheme.colorScheme
+    Box(modifier.sizeIn(minWidth=s.touch,minHeight=s.touch).clip(MaterialTheme.shapes.small)
+        .clickable(enabled=enabled,role=Role.Button,onClick=click),
+        contentAlignment=if(end) Alignment.CenterEnd else Alignment.CenterStart) {
+        Text(label,style=MaterialTheme.typography.labelLarge,color=if(enabled)c.primary else c.onSurfaceVariant)
+    }
+}
+
+@Composable
 internal fun Entry(label: String, value: String = "", selected: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val s = MaterialTheme.spacing
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium, color = if (selected) c.secondaryContainer else Color.Transparent) {
         Row(Modifier.heightIn(min=s.touch).padding(vertical=s.xs),verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(horizontal=s.xs,vertical=s.xs / 2)) {
+            Column(Modifier.weight(1f).padding(start=if(selected)s.xs else s.none,end=s.xs),
+                verticalArrangement=Arrangement.spacedBy(s.xs/2)) {
                 Text(label,style=MaterialTheme.typography.titleMedium,color=if(selected)c.primary else c.onSurface)
                 if(value.isNotBlank()) Text(value,style=MaterialTheme.typography.bodyMedium,color=c.onSurfaceVariant)
             }
@@ -341,7 +361,7 @@ internal fun Entry(label: String, value: String = "", selected: Boolean = false,
 @Composable
 internal fun Title(text: String) {
     val space = MaterialTheme.spacing
-    Text(text,Modifier.padding(top = space.md,bottom = space.sm).semantics { heading() },
+    Text(text,Modifier.padding(top = space.md,bottom = space.xs).semantics { heading() },
         style = MaterialTheme.typography.headlineSmall)
 }
 
