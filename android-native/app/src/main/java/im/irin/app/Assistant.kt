@@ -131,6 +131,8 @@ internal class Conversation(private val host: MainActivity, val page: String) {
 internal fun Assistant(a:MainActivity,page:String) {
     val vm=remember(page) { Conversation(a,page) }
     val space=MaterialTheme.spacing
+    val bodySize=MaterialTheme.typography.bodyLarge.fontSize
+    val inputSize=with(androidx.compose.ui.platform.LocalDensity.current) { bodySize.toPx() }
     val input=remember(page) {
         EditText(a).apply {
             hint=when(page) { "chat" -> "输入问题"; "lookup" -> "输入单词或短语";else -> "输入原文" }
@@ -138,10 +140,12 @@ internal fun Assistant(a:MainActivity,page:String) {
             setTextColor(a.ink);setHintTextColor(a.muted);setSelectAllOnFocus(false)
             background=null
             setPadding(0,0,0,0)
-            setTextSize(ViewTokens.size(17,a.prefs().getInt("scale",0)))
             gravity=android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
             minimumHeight=a.dp(ViewTokens.TOUCH.toFloat())
         }
+    }
+    SideEffect {
+        if(input.textSize != inputSize) input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,inputSize)
     }
     val colors=MaterialTheme.colorScheme
     val state=rememberLazyListState()
