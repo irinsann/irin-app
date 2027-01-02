@@ -53,7 +53,9 @@ class WorkspaceTest {
         app.onNodeWithContentDescription("附加功能").performClick()
         app.onNodeWithText("语音输入").assertIsDisplayed()
         app.onNodeWithText("粘贴文本").assertIsDisplayed()
-        androidx.test.espresso.Espresso.pressBack()
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        app.waitForIdle()
         val composer=app.onNodeWithTag("assistantComposer").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         check(composer.bottom<=app.onNodeWithTag("floatingDock").fetchSemanticsNode().boundsInRoot.top)
         app.onNodeWithText("返回").performClick()
