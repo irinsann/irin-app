@@ -72,7 +72,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  }
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setBaselineAligned(false);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(ViewTokens.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(size>=21?getResources().getFont(R.font.pt_regular):song,bold?700:400,false));t.setLineSpacing(dp(1),1.05f);t.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);t.setFallbackLineSpacing(true);return t;}
+ TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(ViewTokens.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?700:400,false));t.setLineSpacing(dp(1),1.05f);t.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);t.setFallbackLineSpacing(true);return t;}
  void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  void hgap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(n),1));}
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}

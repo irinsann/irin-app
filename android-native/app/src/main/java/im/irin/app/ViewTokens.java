@@ -1,6 +1,6 @@
 package im.irin.app;
 final class ViewTokens {
- static final int EDGE=16, INSET=16, RADIUS=0, GAP=8, CONTROL_GAP=8, TIGHT=8, TOUCH=48;
+ static final int EDGE=16, INSET=16, RADIUS=12, GAP=8, CONTROL_GAP=8, TIGHT=8, TOUCH=48;
  static boolean paired(int widthDp,float scale){
   return widthDp-2*EDGE-CONTROL_GAP>=Math.round(264*Math.max(1f,scale));
  }

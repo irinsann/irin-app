@@ -26,8 +26,8 @@ android {
         externalNativeBuild { ndkBuild { abiFilters irinAbi } }
 
         targetSdk 35
-        versionCode 60000000
-        versionName '6.0.0'
+        versionCode 60100000
+        versionName '6.1.0'
         if(project.hasProperty('releaseCode')) versionCode project.releaseCode.toInteger()
         if(project.hasProperty('releaseName')) versionName project.releaseName
         def accessAudience = providers.gradleProperty('irinAccessAudience').orElse('').get()
@@ -61,6 +61,7 @@ dependencies {
     designAnalyzer 'io.gitlab.arturbosch.detekt:detekt-cli:1.23.8'
     implementation platform('androidx.compose:compose-bom:2026.02.00')
     implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended:1.7.8'
     implementation 'androidx.activity:activity-compose:1.12.3'
     geckoviewImplementation "org.mozilla.geckoview:geckoview:$stableGecko"
     for (artifact in ['commonmark','commonmark-ext-gfm-tables','commonmark-ext-gfm-strikethrough','commonmark-ext-task-list-items','commonmark-ext-autolink','commonmark-ext-footnotes']) {

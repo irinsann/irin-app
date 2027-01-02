@@ -1,0 +1,185 @@
+package im.irin.app
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import im.irin.app.ui.theme.spacing
+import kotlin.math.*
+
+internal val navIcons = listOf(Icons.Outlined.Home, Icons.Outlined.Book, Icons.Outlined.Folder,
+    Icons.Outlined.Widgets, Icons.Outlined.AutoAwesome)
+
+@Composable
+internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
+    val c=MaterialTheme.colorScheme
+    val haptic=LocalHapticFeedback.current
+    Row(Modifier.fillMaxWidth().selectableGroup().clip(MaterialTheme.shapes.large)
+        .background(c.secondaryContainer)) {
+        options.forEachIndexed { index,name ->
+            val selected=index==active
+            val fill by animateColorAsState(if(selected)c.primary else c.secondaryContainer,label="选项")
+            Box(Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
+                .selectable(selected,role=Role.Tab) {
+                    if(!selected) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);select(index) }
+                }.heightIn(min=MaterialTheme.spacing.touch),contentAlignment=Alignment.Center) {
+                Text(name,color=if(selected)c.onPrimary else c.onSecondaryContainer,style=MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+private data class Shortcut(val label:String,val icon:ImageVector,val action:()->Unit)
+private const val PRESS_SCALE=0.94f
+
+@Composable
+private fun ShortcutTile(item:Shortcut,modifier:Modifier,compact:Boolean) {
+    val c=MaterialTheme.colorScheme
+    val s=MaterialTheme.spacing
+    val source=remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if(pressed) PRESS_SCALE else 1f,label="快捷操作")
+    val touch=modifier.graphicsLayer { scaleX=scale;scaleY=scale }.clip(MaterialTheme.shapes.medium)
+        .clickable(interactionSource=source,indication=LocalIndication.current,role=Role.Button,onClick=item.action)
+    if(compact) Column(touch,horizontalAlignment=Alignment.CenterHorizontally) {
+        Box(Modifier.size(s.touch).background(if(item.label=="记一笔")c.tertiaryContainer else c.secondaryContainer,
+            MaterialTheme.shapes.large),contentAlignment=Alignment.Center) {
+            Icon(item.icon,null,tint=if(item.label=="记一笔")c.onTertiaryContainer else c.primary)
+        }
+        Text(item.label,Modifier.padding(top=s.xs),style=MaterialTheme.typography.labelMedium)
+    } else Row(touch.background(c.surfaceContainer).heightIn(min=s.touch).padding(horizontal=s.xs),
+        horizontalArrangement=Arrangement.spacedBy(s.xs),verticalAlignment=Alignment.CenterVertically) {
+        Icon(item.icon,null,tint=c.primary)
+        Text(item.label,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+        Icon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun Dashboard(a:MainActivity) {
+    val s=MaterialTheme.spacing
+    val c=MaterialTheme.colorScheme
+    val m=a.modules
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.secondaryContainer)
+        .padding(horizontal=s.sm,vertical=s.xs)) {
+        Box(Modifier.fillMaxWidth().heightIn(min=s.touch).clickable(onClickLabel="智能记录") { QuickEntry(a).open("") },
+            contentAlignment=Alignment.CenterStart) { Text("记录这一刻…",color=c.onSecondaryContainer) }
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick={QuickEntry(a).withImage()}) { Icon(Icons.Outlined.Image,"添加图片") }
+            IconButton(onClick={QuickEntry(a).open("")}) { Icon(Icons.Outlined.Edit,"文字输入") }
+            Spacer(Modifier.weight(1f))
+            Button(onClick={QuickEntry(a).withVoice()}) { Icon(Icons.Outlined.Mic,null);Text("语音") }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top=s.sm)) {
+        listOf(Shortcut("写日迹",Icons.Outlined.CalendarToday){m.diaryEdit(null)},
+            Shortcut("记一笔",Icons.Outlined.Edit){m.txEdit(null,null)},
+            Shortcut("新建笔记",Icons.Outlined.Description){m.noteEdit(null)},
+            Shortcut("上传",Icons.Outlined.CloudUpload){a.pick("*/*",true){a.stage(it,null)}})
+            .forEach { ShortcutTile(it,Modifier.weight(1f),true) }
+    }
+    Title("常用工具")
+    listOf(Shortcut("番茄钟",Icons.Outlined.Timer){a.navigate("pomodoro")},
+        Shortcut("云盘",Icons.Outlined.Cloud){a.navigate("drive")},
+        Shortcut("翻译",Icons.Outlined.Translate){a.navigate("language")},
+        Shortcut("倒数日",Icons.Outlined.Event){a.navigate("countdown")}).chunked(2).forEach { pair ->
+        Row(Modifier.padding(bottom=s.xs),horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+            pair.forEach { ShortcutTile(it,Modifier.weight(1f),false) }
+        }
+    }
+    Recent(a)
+}
+
+private data class Latest(val stamp:String,val label:String,val icon:ImageVector,val action:()->Unit)
+private const val MAX_RECENT=3
+
+@Composable
+private fun Recent(a:MainActivity) {
+    val m=a.modules
+    val diary=remember { Reader(a) }
+    val notes=remember { Reader(a) }
+    val ledger=remember { Reader(a) }
+    fun read() {
+        diary.fetch("/diary/entries?limit=5&offset=0","entries")
+        notes.fetch("/notes/notes?limit=5&offset=0","notes")
+        ledger.fetch("/ledger/transactions?month="+MainActivity.today().take(YEAR_MONTH)+"&limit=5","transactions")
+    }
+    LaunchedEffect(diary,LocalRefresh.current) { read() }
+    val rows=diary.rows.map { j -> Latest(m.first(j,"created_at","entry_date"),
+        m.first(j,"title","content","excerpt").ifBlank{"日迹"},Icons.Outlined.Book){m.diaryDetail(j)} } +
+        notes.rows.map { j -> Latest(m.first(j,"updated_at","created_at"),
+            m.first(j,"display_title","title").ifBlank{"记事本"},Icons.Outlined.Description){
+            a.pageRead({a.api.get("/notes/notes/"+m.id(j))},{m.noteDetail(Api.item(it,"note"))}) } } +
+        ledger.rows.map { j -> Latest(m.first(j,"created_at","occurred_at"),
+            m.first(j,"title","category_name")+"  "+m.cash(j,"amount_cents"),Icons.Outlined.Receipt){m.txDetail(j)} }
+    Title("最近记录")
+    rows.sortedByDescending { it.stamp }.take(MAX_RECENT).forEach { entry ->
+        Row(Modifier.fillMaxWidth().heightIn(min=MaterialTheme.spacing.touch).clickable(onClick=entry.action),
+            horizontalArrangement=Arrangement.spacedBy(MaterialTheme.spacing.xs),verticalAlignment=Alignment.CenterVertically) {
+            Icon(entry.icon,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(entry.label,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            Icon(Icons.Outlined.ChevronRight,null)
+        }
+        HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerHighest)
+    }
+    val sources=listOf(diary,notes,ledger)
+    when {
+        sources.any { it.loading } -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        sources.any { it.failed } -> TextButton(onClick=::read){Text("部分记录读取失败，重试")}
+        rows.isEmpty() -> Text("暂无记录")
+    }
+}
+private const val YEAR_MONTH=7
+
+private const val STEPS=360
+private const val WAVES=12
+private const val WAVE_DEPTH=0.016f
+private const val TRACK_WIDTH=0.038f
+
+@Composable
+internal fun Dial(progress:Float,clock:String,mode:String) {
+    val c=MaterialTheme.colorScheme
+    val fraction by animateFloatAsState(progress.coerceIn(0f,1f),label="计时进度")
+    Box(Modifier.padding(vertical=MaterialTheme.spacing.sm).size(MaterialTheme.spacing.dial),
+        contentAlignment=Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val width=size.minDimension*TRACK_WIDTH
+            val radius=size.minDimension/2-width
+            drawCircle(c.secondaryContainer,radius,style=Stroke(width))
+            if(fraction>0f) {
+                val path=Path()
+                for(i in 0..STEPS) {
+                    val angle=i*2*PI/STEPS*fraction
+                    val r=radius*(1+WAVE_DEPTH*sin(WAVES*angle))
+                    val x=center.x+(r*sin(angle)).toFloat()
+                    val y=center.y-(r*cos(angle)).toFloat()
+                    if(i==0) path.moveTo(x,y) else path.lineTo(x,y)
+                }
+                drawPath(path,c.primary,style=Stroke(width,cap=StrokeCap.Round))
+            }
+        }
+        Column(horizontalAlignment=Alignment.CenterHorizontally) {
+            Text(clock,style=MaterialTheme.typography.displayLarge.copy(fontFeatureSettings="tnum"),maxLines=1,
+                autoSize=androidx.compose.foundation.text.TextAutoSize.StepBased(maxFontSize=MaterialTheme.typography.displayLarge.fontSize))
+            Text(mode,style=MaterialTheme.typography.titleMedium)
+        }
+    }
+}

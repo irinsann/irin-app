@@ -1,6 +1,11 @@
 package im.irin.app
 
 import android.widget.ImageView
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -244,11 +249,12 @@ internal fun Journal(a: MainActivity) {
         (if(m.diaryTrash) "&trash=1" else "")+(if(m.diaryQ.isEmpty()) "" else "&q="+Api.path(m.diaryQ))
     fun load(offset:Int) = entries.fetch("/diary/entries?limit=30&offset=$offset$filters","entries",offset)
     LaunchedEffect(entries,LocalRefresh.current) { load(0);stats.fetch("/diary/me","unused") }
-    LazyColumn(state=a.shell.list("diary"+filters),contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.sm)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(state=a.shell.list("diary"+filters),contentPadding=PaddingValues(start=MaterialTheme.spacing.sm,
+        end=MaterialTheme.spacing.sm,bottom=MaterialTheme.spacing.xxxl)) {
         item {
-            Commands(a,"写日迹" to { m.diaryEdit(null) },
+            Commands(a,"搜索" to { m.search("搜索日迹",m.diaryQ) { m.diaryQ=it;m.refresh() } },
                 "AI 回忆" to { m.recall() }, "日历" to { m.calendar(YearMonth.now(DiaryTime.ZONE)) },
-                "搜索" to { m.search("搜索日迹",m.diaryQ) { m.diaryQ=it;m.refresh() } },
                 "标签与足迹" to { m.fields("日迹筛选",m.diaryFilters,arrayOf("日期 YYYY-MM-DD","标签","地点")) },
                 "回顾与导出" to { m.reviewDiary() },
                 (if(m.diaryTrash)"返回日迹" else "回收站") to { m.diaryTrash=!m.diaryTrash;m.refresh() })
@@ -266,20 +272,27 @@ internal fun Journal(a: MainActivity) {
         val rows=entries.rows.distinctBy { it.optString("id") }
         itemsIndexed(rows,key={ _,post -> post.optString("id") }) { index,post ->
             val day=post.optString("entry_date")
-            if(index==0 || rows[index-1].optString("entry_date")!=day) Title(DiaryTime.heading(day))
+            if(index==0 || rows[index-1].optString("entry_date")!=day) Text(DiaryTime.heading(day),Modifier.padding(vertical=MaterialTheme.spacing.xs),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.fillMaxWidth().clickable { m.diaryDetail(post) }) {
-                Text(m.stamp(post),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
                 key(post) { AndroidView(factory = { m.a.col().apply { m.diaryPost(this,post,false) } }, modifier=Modifier.fillMaxWidth()) }
             }
-            HorizontalDivider()
+            HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerHighest)
         }
         item {
             entries.Feedback { load(entries.next.coerceAtLeast(0)) }
             if(entries.next>0 && !entries.loading) Entry("更早的日迹") { load(entries.next) }
         }
     }
+    if(!m.diaryTrash) FloatingActionButton(onClick={m.diaryEdit(null)},
+        modifier=Modifier.align(Alignment.BottomEnd).padding(MaterialTheme.spacing.sm),
+        containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary) {
+        Icon(Icons.Outlined.Edit,"写日迹")
+    }
+    }
 }
 
+private const val DEFAULT_FOCUS=25
+private const val DEFAULT_BREAK=5
 private const val SECONDS = 60
 private const val SECOND_MS = 1000L
 
@@ -295,7 +308,13 @@ internal fun Focus(a: MainActivity) {
         cursor=m.s(it,"cursor")
     }
     fun totals() = stats.fetch("/pomodoro/stats/summary?today="+MainActivity.today(),"unused")
-    LaunchedEffect(history,LocalRefresh.current) { read(true);totals();m.tick() }
+    val settings=remember { Reader(a) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    val modes=listOf("focus","short_break","long_break")
+    LaunchedEffect(history,LocalRefresh.current) {
+        read(true);totals();m.tick()
+        settings.fetch("/pomodoro/settings","unused")
+    }
     LazyColumn(state=a.shell.list("focus"+filters),contentPadding=PaddingValues(horizontal=MaterialTheme.spacing.md)) {
         item {
             var seconds by remember { mutableLongStateOf(m.remaining()) }
@@ -305,18 +324,29 @@ internal fun Focus(a: MainActivity) {
             }
             val ready=m.timer.optString("id").isBlank()
             val mode=when {ready -> "准备专注";paused -> "已暂停";m.timer.optString("type")=="focus" -> "专注中";else -> "休息中"}
-            Title(mode)
-            Text(String.format(Locale.US,"%02d:%02d",seconds/SECONDS,seconds%SECONDS),
-                style=MaterialTheme.typography.displayLarge,color=MaterialTheme.colorScheme.primary)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            val active=if(ready) selected else modes.indexOf(m.timer.optString("type")).coerceAtLeast(0)
+            val minutes=settings.response?.optJSONObject("settings")?.optInt(modes[active]+"_minutes",
+                if(active==0) DEFAULT_FOCUS else DEFAULT_BREAK) ?: if(active==0) DEFAULT_FOCUS else DEFAULT_BREAK
+            val left=if(ready) minutes.toLong()*SECONDS else seconds
+            val total=if(ready) left else m.timer.optLong("planned_seconds").coerceAtLeast(1L)
+            val labels=listOf("专注","短休息","长休息")
+            SwitchStrip(labels,active) { if(ready) selected=it else a.toast("请先结束当前计时") }
+            Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                Dial(if(ready) 1f else 1f-left.toFloat()/total,
+                    String.format(Locale.US,"%02d:%02d",left/SECONDS,left%SECONDS),
+                    if(ready) labels[active] else mode)
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
                 Button(onClick={
-                    if(ready) m.startTimerForm("focus")
+                    if(ready) m.startTimerForm(modes[active])
                     else {m.pauseOrResume();paused=m.timer.optBoolean("paused")}
-                },shape=MaterialTheme.shapes.small) { Text(if(ready) "开始专注" else if(paused) "继续" else "暂停") }
-                TextButton(onClick={
-                    if(ready) a.sheet("休息类型",arrayOf("短休息","长休息")) { m.startTimerForm(if(it==0)"short_break" else "long_break") }
-                    else a.confirm("结束本次计时？") { m.endTimer(false) }
-                }) { Text(if(ready)"休息" else "结束") }
+                },modifier=Modifier.weight(1f).heightIn(min=MaterialTheme.spacing.touch)) {
+                    Icon(if(ready || paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,null)
+                    Text(if(ready) "开始" else if(paused) "继续" else "暂停")
+                }
+                FilledTonalButton(onClick={
+                    if(ready) m.pomSettings() else a.confirm("结束本次计时？") { m.endTimer(false) }
+                },modifier=Modifier.heightIn(min=MaterialTheme.spacing.touch)) { Text(if(ready)"设置" else "结束") }
             }
             stats.response?.optJSONObject("summary")?.let {
                 Entry("今日 "+it.optInt("today_count")+" / "+it.optInt("daily_goal_count")+" 次 · "+it.optLong("today_seconds")/SECONDS+" 分钟",

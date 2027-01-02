@@ -2,6 +2,10 @@
 package im.irin.app
 
 import android.view.View
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateDpAsState
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -108,7 +112,7 @@ class RinvoShell(private val a: MainActivity) {
     private val saved = mutableMapOf<String, Int>()
     fun palette() {
         val fixed = if (a.dark) darkPaper else lightPaper
-        val colors = if (!a.prefs().getBoolean("dynamicInk",true)) fixed else
+        val colors = if (!a.prefs().getBoolean("dynamicInk",false)) fixed else
             fixed.withInk(if (a.dark) dynamicDarkColorScheme(a) else dynamicLightColorScheme(a))
         a.paper = colors.surface.toArgb()
         a.surface = colors.surfaceContainerLowest.toArgb()
@@ -142,6 +146,7 @@ class RinvoShell(private val a: MainActivity) {
             !signed -> a.finish()
             screen == "settings" -> a.navigate(a.beforeSettings)
             screen == "home" -> a.moveTaskToBack(true)
+            destination(screen)?.title=="记录" -> a.navigate("home")
             else -> a.navigate(destination(screen)?.title?.takeUnless { it == screen } ?: "home")
         }
     }
@@ -149,7 +154,7 @@ class RinvoShell(private val a: MainActivity) {
         a.enableEdgeToEdge()
         a.setContent {
             val current = panel ?: return@setContent
-            RinvoTheme(a.dark, a.prefs().getBoolean("dynamicInk", true)) {
+            RinvoTheme(a.dark, a.prefs().getBoolean("dynamicInk",false)) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val scale = userScale(a.prefs().getInt("scale",0))
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
@@ -158,7 +163,8 @@ class RinvoShell(private val a: MainActivity) {
                     val section = destination(screen)
                     val atIndex = screen == section?.title
                     val login = !signed && screen != "share" && !detail
-                    val nav = signed && !detail && screen != "settings"
+                    val nav = signed && !detail && screen != "settings" && screen != "pomodoro"
+                    val records = !detail && section?.title == "记录"
                     BackHandler(!login && (screen != "home" || detail)) { back() }
                     BoxWithConstraints(Modifier.safeDrawingPadding().imePadding()) {
                         val wide = maxWidth >= TabletWidth
@@ -174,18 +180,25 @@ class RinvoShell(private val a: MainActivity) {
                                 if (!login) {
                                     Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        if (screen != "home" || detail) TextButton(onClick = ::back) { Text("返回") }
-                                        Text(if (screen == "home" && !detail) "Rinvo" else caption,
+                                        if ((screen != "home" && !records) || detail) TextButton(onClick = ::back) { Text("返回") }
+                                        Text(if(records) "记录" else if (screen == "home" && !detail) "Rinvo" else caption,
                                             Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                                         if (screen == "drive" && !detail)
                                             TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
-                                        if (nav && screen !in setOf("language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
-                                        if (nav && screen != "share") TextButton(onClick = { a.navigate("settings") }) { Text("设置") }
+                                        if (nav && screen !in setOf("home","language","lookup","chat","share")) TextButton(onClick = { QuickEntry(a).open("") }) { Text("速记") }
+                                        if (nav && screen != "share") IconButton(onClick = { a.navigate("settings") }) { Icon(Icons.Outlined.Settings,"设置") }
                                     }
-                                    HorizontalDivider()
+                                    if(records) {
+                                        val routes=sections[1].routes
+                                        Box(Modifier.padding(horizontal=space.sm,vertical=space.xs)) {
+                                            SwitchStrip(routes.values.toList(),routes.keys.indexOf(screen).coerceAtLeast(0)) {
+                                                a.navigate(routes.keys.elementAt(it))
+                                            }
+                                        }
+                                    }
                                 }
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                                    val split = wide && section != null && screen != "home" && !atIndex && nav
+                                    val split = wide && !records && section != null && screen != "home" && !atIndex && nav
                                     if (split) {
                                         Directory(a,section!!,screen,Modifier.width(IndexWidth))
                                         VerticalDivider()
@@ -193,6 +206,7 @@ class RinvoShell(private val a: MainActivity) {
                                     Box(Modifier.weight(1f).fillMaxHeight()) { Content {
                                         when {
                                             login -> Login(a)
+                                            atIndex && records -> key(revision) { Journal(a) }
                                             atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
                                             !detail && screen == "settings" -> key(revision) { Preferences(a) }
                                             !detail && screen == "home" -> key(revision) { Today(a) }
@@ -232,13 +246,18 @@ class RinvoShell(private val a: MainActivity) {
         val selected = item == active
         val spacing = MaterialTheme.spacing
         Column(modifier.selectable(selected,role = Role.Tab) {
-            a.navigate(if (item == sections.first()) "home" else item.title)
+            a.navigate(when(item.title) { "今日" -> "home"; "记录" -> "diary";else -> item.title })
         }.heightIn(min = spacing.touch).padding(vertical = spacing.xs),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(item.title, textAlign = TextAlign.Center,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
-            if (selected) HorizontalDivider(Modifier.width(spacing.md),color = MaterialTheme.colorScheme.primary)
+            val width by animateDpAsState(if(selected) spacing.xxl else spacing.lg,label="导航选中")
+            Box(Modifier.width(width).height(spacing.lg).background(
+                if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                MaterialTheme.shapes.extraLarge),contentAlignment=Alignment.Center) {
+                Icon(navIcons[sections.indexOf(item)],null,tint=if(selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(item.title,textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
+                color=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -253,7 +272,7 @@ internal fun Entry(label: String, value: String = "", selected: Boolean = false,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    HorizontalDivider()
+    HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerHighest)
 }
 
 @Composable

@@ -8,27 +8,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import im.irin.app.R
 
-private val headline = FontFamily(Font(R.font.pt_regular), Font(R.font.pt_bold, FontWeight.Bold))
+private val headline = FontFamily.SansSerif
 private val body = FontFamily.Default
 val codeFamily = FontFamily(Font(R.font.jetbrains_mono))
 
 private fun face(size: Int, line: Int, family: FontFamily, weight: FontWeight) =
     TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
-internal val editorialType = Typography(
+internal val compactType = Typography(
     displayLarge = face(56, 60, headline, FontWeight.Normal),
     displayMedium = face(40, 42, headline, FontWeight.Normal),
     displaySmall = face(28, 30, headline, FontWeight.Normal),
-    headlineLarge = face(40, 44, headline, FontWeight.Bold),
-    headlineMedium = face(28, 32, headline, FontWeight.Bold),
-    headlineSmall = face(21, 24, headline, FontWeight.Bold),
+    headlineLarge = face(28, 36, headline, FontWeight.Bold),
+    headlineMedium = face(21, 28, headline, FontWeight.Bold),
+    headlineSmall = face(17, 24, headline, FontWeight.Bold),
     titleLarge = face(21, 28, body, FontWeight.Medium),
     titleMedium = face(17, 24, body, FontWeight.Medium),
     titleSmall = face(15, 20, body, FontWeight.Medium),
-    bodyLarge = face(17, 26, body, FontWeight.Normal),
-    bodyMedium = face(15, 24, body, FontWeight.Normal),
+    bodyLarge = face(17, 24, body, FontWeight.Normal),
+    bodyMedium = face(15, 22, body, FontWeight.Normal),
     bodySmall = face(13, 20, body, FontWeight.Normal),
-    labelLarge = face(17, 24, body, FontWeight.Medium),
+    labelLarge = face(15, 20, body, FontWeight.Medium),
     labelMedium = face(15, 20, body, FontWeight.Medium),
     labelSmall = face(13, 20, body, FontWeight.Medium),
 )

@@ -37,8 +37,9 @@ for mode in ('light', 'dark'):
 assert all(int(x)%8==0 for x in re.findall(r'(\d+)\.dp',read('Spacing')))
 faces = re.findall(r'= face\((\d+),',read('Type'))
 assert len(faces)==15 and len(set(faces))<=7
-assert read('Shape').count('= square')==5
-assert 'FontFamily' in read('Type') and 'LinearEasing' in read('Theme')
+assert re.findall(r'RoundedCornerShape\((\d+).dp',read('Shape')) == ['4','8','12','16','24']
+assert all(token in read('Color') for token in ('FF9C5052','FFECC2BF','FFFFF5E4'))
+assert 'FontFamily' in read('Type') and 'FastOutSlowInEasing' in read('Theme')
 assert all(x in read('Theme') for x in ('short1 = 50','short3 = 150'))
 for path in theme.glob('*.kt'):
     assert not re.search(r'linearGradient|\.blur\(|rememberInfiniteTransition|Lorem ipsum|tween\(',path.read_text())

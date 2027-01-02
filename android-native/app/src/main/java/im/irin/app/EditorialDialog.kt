@@ -37,7 +37,7 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
     private fun mount(title:String,positive:String,action:Runnable,body:@Composable () -> Unit) {
         setContentView(ComposeView(a).apply {
             setContent {
-                RinvoTheme(a.dark,a.prefs().getBoolean("dynamicInk",true)) {
+                RinvoTheme(a.dark,a.prefs().getBoolean("dynamicInk",false)) {
                     Surface(Modifier.fillMaxSize()) {
                         BackHandler { if(enabled) leave() }
                         Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=MaterialTheme.spacing.sm)) {

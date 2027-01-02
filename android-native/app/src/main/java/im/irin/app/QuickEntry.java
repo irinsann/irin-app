@@ -31,6 +31,8 @@ final class QuickEntry {
  QuickEntry(MainActivity a){this.a=a;m=a.modules;}
 
  void inventory(){inventoryOnly=true;open("");}
+ void withVoice(){open("");a.dictate(input);}
+ void withImage(){open("");m.pickPhoto(this::attach);}
  void open(String text){
   MainActivity.Form form=a.new Form();
   input=form.field("输入想记录的内容",text,true);

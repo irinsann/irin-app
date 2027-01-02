@@ -31,7 +31,7 @@ class WorkspaceTest {
         app.onNodeWithText("翻页时钟").assertExists()
         app.onNodeWithText("智能").performClick()
         app.onNodeWithText("查词").assertExists()
-        app.onNodeWithText("设置").performClick()
+        app.onNodeWithContentDescription("设置").performClick()
         app.onNodeWithText("壁纸强调色").assertExists()
         app.onNodeWithText("返回").performClick()
         app.onNodeWithText("翻译").assertExists()

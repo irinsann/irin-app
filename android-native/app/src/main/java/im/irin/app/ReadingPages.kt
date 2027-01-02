@@ -27,7 +27,7 @@ internal fun Preferences(a: MainActivity) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
         Title("外观与操作")
         Preference(a,"显示模式","mode",arrayOf("跟随系统","浅色","深色"))
-        val dynamic = preferences.getBoolean("dynamicInk",true)
+        val dynamic = preferences.getBoolean("dynamicInk",false)
         Entry("壁纸强调色",if (dynamic) "已开启" else "已关闭") {
             preferences.edit().putBoolean("dynamicInk",!dynamic).apply()
             a.recreate()
@@ -115,7 +115,11 @@ internal fun Today(a: MainActivity) {
     val gap = MaterialTheme.spacing
     LazyColumn(contentPadding = PaddingValues(horizontal = gap.md,vertical = gap.sm)) {
         item {
-            Text(DiaryTime.heading(day.toString()),style = MaterialTheme.typography.displayMedium)
+            Text(DiaryTime.heading(DiaryTime.today()),style = MaterialTheme.typography.titleMedium,
+                modifier=Modifier.padding(bottom=gap.xs))
+            Dashboard(a)
+            Title("当日安排")
+            Text(DiaryTime.heading(day.toString()),style=MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { select(day.minusDays(1)) }) { Text("前一天") }
                 TextButton(onClick = {
@@ -130,13 +134,7 @@ internal fun Today(a: MainActivity) {
             if (a.modules.timer.optString("id").isNotEmpty()) {
                 Entry(if (a.modules.timer.optBoolean("paused")) "计时已暂停" else "正在计时","查看番茄钟") { a.navigate("pomodoro") }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(gap.sm)) {
-                Button(onClick = { if (a.editor == null) a.modules.diaryEdit(null) },
-                    modifier = Modifier.weight(1f),shape = MaterialTheme.shapes.small) { Text("写日迹") }
-                OutlinedButton(onClick = { planner.choose(day) },
-                    modifier = Modifier.weight(1f),shape = MaterialTheme.shapes.small) { Text("添加安排") }
-            }
-            Title("当日安排")
+            OutlinedButton(onClick = { planner.choose(day) },modifier=Modifier.fillMaxWidth()) { Text("添加安排") }
             reader.Feedback { load() }
             if (reader.rows.isNotEmpty() && events.none { it.first == day }) Text("当天没有安排")
         }
