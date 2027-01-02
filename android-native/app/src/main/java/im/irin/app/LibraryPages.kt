@@ -1,6 +1,15 @@
 package im.irin.app
 
 import android.widget.ImageView
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -26,6 +35,24 @@ import java.time.YearMonth
 import java.util.Locale
 
 internal typealias Action = Pair<String, () -> Unit>
+
+@Composable
+internal fun SummaryStrip(vararg values:Pair<String,String>) {
+    val s=MaterialTheme.spacing
+    val c=MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().padding(vertical=s.xs),shape=MaterialTheme.shapes.large,
+        color=c.surfaceContainer,contentColor=c.onSurface) {
+        Row(Modifier.padding(s.sm),horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+            values.forEach { (label,value) ->
+                Column(Modifier.weight(1f).semantics(mergeDescendants=true) {},
+                    verticalArrangement=Arrangement.spacedBy(s.xs/2)) {
+                    Text(value,style=MaterialTheme.typography.titleMedium)
+                    Text(label,style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun Commands(a: MainActivity, vararg actions: Action) {
@@ -70,10 +97,10 @@ internal fun Ledger(a: MainActivity) {
             }
             if (totals.failed) Entry("重试读取月度数据") { read() }
             totals.response?.optJSONObject("summary")?.let { s ->
-                Title("支出 "+m.cash(s,"expense_cents"))
-                Text("收入 "+m.cash(s,"income_cents")+"    结余 "+m.money(s.optLong("income_cents")-s.optLong("expense_cents")))
-                Text("待还分期 "+m.cash(s,"pending_installment_cents")+" · 总欠款 "+m.cash(s,"total_debt_cents")+" · 储值 "+m.cash(s,"total_prepaid_balance_cents"),
-                    style = MaterialTheme.typography.bodyMedium)
+                SummaryStrip("支出" to m.cash(s,"expense_cents"),"收入" to m.cash(s,"income_cents"),
+                    "结余" to m.money(s.optLong("income_cents")-s.optLong("expense_cents")))
+                SummaryStrip("待还分期" to m.cash(s,"pending_installment_cents"),
+                    "总欠款" to m.cash(s,"total_debt_cents"),"储值" to m.cash(s,"total_prepaid_balance_cents"))
             }
             if (m.ledgerQ.isNotEmpty() || m.ledgerFilter.any { it.isNotBlank() })
                 Entry("清除搜索和筛选",m.ledgerQ) { m.ledgerQ="";m.ledgerFilter.fill("");m.refresh() }
@@ -117,8 +144,9 @@ internal fun Members(a: MainActivity) {
             reader.response?.optJSONObject("summary")?.let { s ->
                 val monthly = Api.item(s,"monthly")
                 Title("月均 ¥"+monthly.optString("total_cny","—"))
-                Text("日均 ¥"+Api.item(s,"daily").optString("total_cny","—")+" · 即将到期 "+
-                    Api.array(s,"expiring_soon").length()+" · 已过期 "+Api.array(s,"expired").length())
+                SummaryStrip("日均" to ("¥"+Api.item(s,"daily").optString("total_cny","—")),
+                    "即将到期" to Api.array(s,"expiring_soon").length().toString(),
+                    "已过期" to Api.array(s,"expired").length().toString())
                 if (monthly.optDouble("usd_original",0.0)>0) Text("美元 $"+monthly.optString("usd_original")+" · "+
                     (if (monthly.isNull("rate")) "未折算" else "汇率 "+monthly.optString("rate")))
             }
@@ -151,6 +179,7 @@ internal fun FilesPage(a: MainActivity) {
     val views = linkedMapOf("files" to "全部文件","recent" to "最近文件","starred" to "收藏","trash" to "回收站")
     val commands = mutableListOf<Action>(
         "上传文件" to { a.pick("*/*",true) { a.stage(it,null) } },
+        "下载中心" to { DriveDownloads.panel(a) },
         "新建文件夹" to { m.makeFolder() },
         "搜索" to { m.search("搜索云盘",m.driveQuery) { m.driveQuery=it;m.driveView=if(it.isEmpty()) "files" else "search";m.refresh() } },
         "排序" to { a.sheet("排序",m.sortNames) { m.sort=it;m.refresh() } },
@@ -277,18 +306,36 @@ internal fun Journal(a: MainActivity) {
         (if(m.diaryTrash) "&trash=1" else "")+(if(m.diaryQ.isEmpty()) "" else "&q="+Api.path(m.diaryQ))
     fun load(offset:Int) = entries.fetch("/diary/entries?limit=30&offset=$offset$filters","entries",offset)
     LaunchedEffect(entries,LocalRefresh.current) { load(0);stats.fetch("/diary/me","unused") }
+    val s=MaterialTheme.spacing
+    val c=MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
     LazyColumn(state=a.shell.list("diary"+filters),contentPadding=pageInsets(extra=MaterialTheme.spacing.xxxl)) {
         item {
-            Commands(a,"搜索" to { m.search("搜索日迹",m.diaryQ) { m.diaryQ=it;m.refresh() } },
-                "AI 回忆" to { m.recall() }, "日历" to { m.calendar(YearMonth.now(DiaryTime.ZONE)) },
-                "标签与足迹" to { m.fields("日迹筛选",m.diaryFilters,arrayOf("日期 YYYY-MM-DD","标签","地点")) },
-                "回顾与导出" to { m.reviewDiary() },
-                (if(m.diaryTrash)"返回日迹" else "回收站") to { m.diaryTrash=!m.diaryTrash;m.refresh() })
+            Row(Modifier.fillMaxWidth().padding(top=s.xs),verticalAlignment=Alignment.CenterVertically) {
+                Surface(onClick={m.search("搜索日迹",m.diaryQ) { m.diaryQ=it;m.refresh() }},
+                    modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.medium,color=c.surfaceContainer) {
+                    Row(Modifier.heightIn(min=s.touch).padding(horizontal=s.xs),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+                        Icon(Icons.Outlined.Search,null,tint=c.onSurfaceVariant)
+                        Text("搜索日迹",style=MaterialTheme.typography.bodyMedium,color=c.onSurfaceVariant)
+                    }
+                }
+                IconButton(onClick={m.recall()}) { Icon(Icons.Outlined.AutoAwesome,"AI 回忆") }
+                IconButton(onClick={m.calendar(YearMonth.now(DiaryTime.ZONE))}) { Icon(Icons.Outlined.CalendarMonth,"日历") }
+                IconButton(onClick={
+                    a.sheet("更多",arrayOf("标签与足迹","回顾与导出",if(m.diaryTrash)"返回日迹" else "回收站")) {
+                        when(it) {
+                            0 -> m.fields("日迹筛选",m.diaryFilters,arrayOf("日期 YYYY-MM-DD","标签","地点"))
+                            1 -> m.reviewDiary()
+                            else -> {m.diaryTrash=!m.diaryTrash;m.refresh()}
+                        }
+                    }
+                }) { Icon(Icons.Outlined.MoreHoriz,"更多") }
+            }
             if(m.diaryTrash) Entry("回收站","返回日迹") { m.diaryTrash=false;m.refresh() }
             else stats.response?.optJSONObject("stats")?.let {
-                Text("记录 "+it.optString("total_entries")+" 条 · "+it.optString("total_days")+" 天 · 连续 "+
-                    it.optString("streak_days")+" 天",Modifier.padding(vertical=MaterialTheme.spacing.sm))
+                SummaryStrip("记录条数" to it.optString("total_entries"),"记录天数" to it.optString("total_days"),
+                    "连续天数" to it.optString("streak_days"))
             }
             if(stats.failed) Entry("重新读取统计") { stats.fetch("/diary/me","unused") }
             if(m.diaryQ.isNotEmpty() || m.diaryFilters.any { it.isNotBlank() })
@@ -299,11 +346,34 @@ internal fun Journal(a: MainActivity) {
         val rows=entries.rows.distinctBy { it.optString("id") }
         itemsIndexed(rows,key={ _,post -> post.optString("id") }) { index,post ->
             val day=post.optString("entry_date")
-            if(index==0 || rows[index-1].optString("entry_date")!=day) Text(DiaryTime.heading(day),Modifier.padding(vertical=MaterialTheme.spacing.xs),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(Modifier.fillMaxWidth().clickable { m.diaryDetail(post) }) {
-                key(post) { AndroidView(factory = { m.a.col().apply { m.diaryPost(this,post,false) } }, modifier=Modifier.fillMaxWidth()) }
+            if(index==0 || rows[index-1].optString("entry_date")!=day) {
+                Text(DiaryTime.heading(day),Modifier.padding(top=s.sm,bottom=s.xs).semantics { heading() },
+                    style=MaterialTheme.typography.headlineSmall)
             }
-            HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerHighest)
+            Surface(onClick={m.diaryDetail(post)},modifier=Modifier.fillMaxWidth().padding(bottom=s.sm),
+                shape=MaterialTheme.shapes.large,color=c.surfaceContainerLow,
+                border=androidx.compose.foundation.BorderStroke(s.hairline,c.surfaceContainerHighest)) {
+                Column(Modifier.fillMaxWidth().padding(s.sm)) {
+                    val time=m.stamp(post).substringAfter("  ","")
+                    Row(Modifier.padding(bottom=s.xs),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+                        if(time.isNotBlank()) {
+                            Icon(Icons.Outlined.Schedule,null,Modifier.size(s.sm),tint=c.primary)
+                            Text(time,style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant)
+                        }
+                        if(post.optBoolean("pinned") || post.optInt("pinned")==1)
+                            Icon(Icons.Outlined.PushPin,"置顶",Modifier.size(s.sm),tint=c.primary)
+                    }
+                    key(post) { AndroidView(factory = { m.a.col().apply { m.diaryPost(this,post,false) } }, modifier=Modifier.fillMaxWidth()) }
+                    val place=post.optString("location","").trim()
+                    if(place.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+                        Icon(Icons.Outlined.LocationOn,null,Modifier.size(s.sm),tint=c.onSurfaceVariant)
+                        Text(place,maxLines=1,overflow=TextOverflow.Ellipsis,
+                            style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
+                    }
+                }
+            }
         }
         item {
             entries.Feedback { load(entries.next.coerceAtLeast(0)) }

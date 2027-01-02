@@ -2,6 +2,7 @@
 package im.irin.app
 
 import android.view.View
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -94,7 +95,7 @@ class RinvoShell(private val a: MainActivity) {
 
     @Composable
     private fun Document(current:View) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(bottom=LocalDockSpace.current)) {
             AndroidView(factory = { current }, modifier = Modifier.fillMaxWidth().weight(1f))
             if (commands.isNotEmpty()) {
                 HorizontalDivider()
@@ -208,14 +209,7 @@ class RinvoShell(private val a: MainActivity) {
                                     (dockPixels - keyboard).coerceAtLeast(0).toDp()
                                 } else Spacing.none
                                 CompositionLocalProvider(LocalDockSpace provides clearance) {
-                                    Column(Modifier.fillMaxSize()) {
-                                        if (!login && (detail || (!atIndex && screen !in setOf("home","chat","language","lookup")))) {
-                                            PageHeading(if (!detail && screen=="localsend") "局域网互传" else caption,
-                                                Modifier.padding(horizontal=space.gutter)) {
-                                                if (screen=="drive" && !detail)
-                                                    EdgeAction("下载",end=true) { DriveDownloads.panel(a) }
-                                            }
-                                        }
+                                    Column(Modifier.fillMaxSize().semantics { paneTitle=caption }) {
                                         Row(Modifier.weight(1f).fillMaxWidth()) {
                                             val split = wide && section != null && screen != "home" && !atIndex && nav
                                             if (split) {
@@ -266,8 +260,8 @@ class RinvoShell(private val a: MainActivity) {
         val colors = MaterialTheme.colorScheme
         // Reserve the measured height, including enlarged labels, above the gesture inset.
         Surface(
-            modifier = modifier.padding(horizontal = space.dockGap, vertical = space.dockGap)
-                .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
+            modifier = modifier.padding(horizontal = space.gutter, vertical = space.dockGap)
+                .fillMaxWidth().testTag("floatingDock"),
             shape = MaterialTheme.shapes.extraLarge,
             color = colors.dockGlass,
             contentColor = colors.onSurface,
@@ -289,9 +283,7 @@ class RinvoShell(private val a: MainActivity) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(navIcons[sections.indexOf(item)], null, tint = ink)
-                        Text(item.title, color = ink, style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center)
+                        Icon(navIcons[sections.indexOf(item)], item.title, modifier=Modifier.size(space.icon), tint=ink)
                     }
                 }
             }
@@ -320,17 +312,6 @@ class RinvoShell(private val a: MainActivity) {
             Text(item.title,textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
                 color=if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-internal fun PageHeading(title:String, modifier:Modifier=Modifier, action:@Composable ()->Unit = {}) {
-    val s=MaterialTheme.spacing
-    Row(modifier.fillMaxWidth().heightIn(min=s.touch+s.xs),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(s.xs)) {
-        Text(title,Modifier.weight(1f).semantics { heading() }.testTag("pageTitle"),
-            style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.onSurface)
-        action()
     }
 }
 

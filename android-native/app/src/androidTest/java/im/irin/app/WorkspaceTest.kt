@@ -59,14 +59,16 @@ class WorkspaceTest {
             app.waitForIdle()
         }
         fun go(title: String) {
-            app.onNode(hasText(title) and hasAnyAncestor(hasTestTag("floatingDock")))
+            app.onNode(hasContentDescription(title) and hasAnyAncestor(hasTestTag("floatingDock")))
                 .performClick().assertIsSelected()
         }
         val dock=app.onNodeWithTag("floatingDock").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val root=app.onRoot().fetchSemanticsNode().boundsInRoot
         check(dock.left>root.left && dock.right<root.right && dock.bottom<root.bottom)
-        val today=app.onNodeWithText("今日").assertIsSelected().fetchSemanticsNode().boundsInRoot
-        val records=app.onNodeWithText("记录").fetchSemanticsNode().boundsInRoot
+        app.onNodeWithText("今日").assertDoesNotExist()
+        app.onNodeWithText("记录").assertDoesNotExist()
+        val today=app.onNodeWithContentDescription("今日").assertIsSelected().fetchSemanticsNode().boundsInRoot
+        val records=app.onNodeWithContentDescription("记录").fetchSemanticsNode().boundsInRoot
         check(records.left > today.right && today.left > dock.left && today.top > dock.top)
         app.onNodeWithText("智能").assertDoesNotExist()
         app.onNodeWithContentDescription("导航菜单").assertDoesNotExist()
@@ -80,6 +82,9 @@ class WorkspaceTest {
         systemBack("记录")
         app.onNodeWithText("日迹").performClick()
         app.onNodeWithContentDescription("写日迹").assertExists()
+        app.onNodeWithText("搜索日迹").assertIsDisplayed()
+        app.onNodeWithContentDescription("日历").assertIsDisplayed()
+        app.onNodeWithText("日迹").assertDoesNotExist()
         go("空间")
         app.onNodeWithText("云盘").assertExists()
         go("工具")
@@ -101,7 +106,12 @@ class WorkspaceTest {
         app.onNodeWithText("翻译").performScrollTo().performClick()
         fun bounds(tag:String)=app.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val pair=bounds("languagePair")
-        check(pair.left==bounds("pageTitle").left && pair.left==bounds("assistantComposer").left)
+        app.onNodeWithText("翻译").assertDoesNotExist()
+        app.onNodeWithContentDescription("收藏夹").assertIsDisplayed()
+        val composerBox=bounds("assistantComposer")
+        val dockBox=bounds("floatingDock")
+        check(pair.left==composerBox.left && pair.right==composerBox.right)
+        check(pair.left==dockBox.left && pair.right==dockBox.right)
         val source=bounds("sourceChoice")
         val target=bounds("targetChoice")
         check(source.top==target.top && kotlin.math.abs(source.width-target.width)<=1f)

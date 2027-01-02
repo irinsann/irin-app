@@ -163,12 +163,9 @@ internal fun Assistant(a:MainActivity,page:String) {
     }
     BackHandler(saved) { saved=false }
     Column(Modifier.fillMaxSize().padding(horizontal=space.sm).padding(bottom=LocalDockSpace.current)) {
-        PageHeading(when(page) { "chat" -> "AI 对话"; "lookup" -> "查词"; else -> "翻译" }) {
-            EdgeAction(if(vm.chat)"新对话" else if(saved)"返回原文" else "收藏夹",end=true) {
-                if(vm.chat) vm.clear(input) else saved=!saved
-            }
-        }
+        if(saved) EdgeAction("返回原文") { saved=false }
         if(!vm.chat && !saved) {
+            Spacer(Modifier.height(space.sm))
             Surface(Modifier.fillMaxWidth().testTag("languagePair"),shape=MaterialTheme.shapes.large,
                 color=colors.surfaceContainer,contentColor=colors.onSurface) {
                 Row(Modifier.padding(horizontal=space.xs),verticalAlignment=Alignment.CenterVertically) {
@@ -219,19 +216,25 @@ internal fun Assistant(a:MainActivity,page:String) {
             color=colors.error,style=MaterialTheme.typography.bodySmall)
         if(!saved) {
             val retry=!vm.loading && vm.models.isEmpty()
-            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(
                 enabled=!vm.pending && !vm.loading,role=Role.Button,onClickLabel=if(retry)"重新加载模型" else "选择模型") {
                 if(retry) vm.load() else a.sheet("选择模型",vm.models.map { it.optString("name") }.toTypedArray()) {
                     vm.model=vm.models[it]
                 }
             }.heightIn(min=space.touch),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(space.xs)) {
-                Text("模型",style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
+                Icon(Icons.Outlined.AutoAwesome,"模型",Modifier.size(space.icon),tint=colors.primary)
                 Text(vm.model?.optString("name") ?: if(vm.loading)"加载中…" else "加载失败，点此重试",
                     Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,
                     color=if(retry)colors.error else colors.onSurface,maxLines=2,overflow=TextOverflow.Ellipsis)
                 if(!vm.loading) Icon(if(retry)Icons.Outlined.Refresh else Icons.Outlined.ExpandMore,null,
                     tint=colors.onSurfaceVariant)
+            }
+            IconButton(onClick={ if(vm.chat) vm.clear(input) else saved=true }) {
+                Icon(if(vm.chat) Icons.Outlined.Edit else Icons.Outlined.BookmarkBorder,
+                    if(vm.chat) "新对话" else "收藏夹",tint=colors.primary)
+            }
             }
             Composer(a,vm,input)
         }
@@ -273,7 +276,7 @@ private fun Composer(a:MainActivity,vm:Conversation,input:EditText) {
     val s=MaterialTheme.spacing
     var menu by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth().padding(vertical=s.xs).testTag("assistantComposer"),
-        shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.panelGlass,
+        shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.panelGlass,
         contentColor=MaterialTheme.colorScheme.onSurface,border=MaterialTheme.colorScheme.glassEdge) {
         Row(Modifier.padding(s.xs),verticalAlignment=Alignment.Bottom) {
             Box {

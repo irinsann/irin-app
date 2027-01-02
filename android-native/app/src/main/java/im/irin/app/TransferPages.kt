@@ -141,7 +141,8 @@ internal fun Assets(a: MainActivity) {
             }
             if(inventory.tab==0) {
                 Title("总资产 "+Inventory.yuan(view.gross().toDouble()))
-                Text("在用 "+view.count()+" 件 · "+Inventory.yuan(view.active().toDouble())+" · 日均 "+Inventory.yuan(view.daily()))
+                SummaryStrip("在用件数" to view.count().toString(),"在用价值" to Inventory.yuan(view.active().toDouble()),
+                    "日均" to Inventory.yuan(view.daily()))
             } else if (inventory.tab==1) Title("预算 "+Inventory.yuan(view.budget().toDouble()))
             Entry(inventory.syncText.value,"同步选项") { inventory.syncMenu() }
             if(filters.isNotEmpty()) Entry("清除筛选",filters.joinToString()) { inventory.reset();inventory.render() }
