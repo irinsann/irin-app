@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import im.irin.app.ui.theme.RinvoTheme
 import im.irin.app.ui.theme.spacing
@@ -34,13 +35,20 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
         }
     }
 
-    private fun mount(title:String,positive:String,action:Runnable,body:@Composable () -> Unit) {
+    private fun mount(title:String,positive:String,action:Runnable,compact:Boolean=false,body:@Composable () -> Unit) {
+        if(compact) window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         setContentView(ComposeView(a).apply {
             setContent {
                 RinvoTheme(a.dark,a.prefs().getBoolean("dynamicInk",false)) {
-                    Surface(Modifier.fillMaxSize()) {
+                    val s=MaterialTheme.spacing
+                    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.BottomCenter) {
+                        val panel = if(compact) Modifier.fillMaxWidth().testTag("compactSheet") else Modifier.fillMaxSize()
+                        Surface(panel,shape=if(compact) MaterialTheme.shapes.extraLarge.copy(
+                            bottomStart=androidx.compose.foundation.shape.CornerSize(s.none),
+                            bottomEnd=androidx.compose.foundation.shape.CornerSize(s.none))
+                            else androidx.compose.ui.graphics.RectangleShape) {
                         BackHandler { if(enabled) leave() }
-                        Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=MaterialTheme.spacing.sm)) {
+                        Column(Modifier.padding(horizontal=s.sm,vertical=if(compact) s.xs else s.none)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
                                 TextButton(enabled=enabled,onClick={ leave() }) { Text("关闭") }
                                 Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
@@ -50,7 +58,8 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
                             }
                             HorizontalDivider()
                             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-                            Box(Modifier.weight(1f)) { body() }
+                            Box(Modifier.weight(1f, fill=!compact)) { body() }
+                        }
                         }
                     }
                 }
@@ -62,8 +71,8 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
     private fun leave() { onExit?.run() ?: dismiss() }
 
     fun editor(title:String,view:View,positive:String,action:Runnable) {
-        mount(title,positive,action) {
-            AndroidView(factory={ view },modifier=Modifier.fillMaxSize())
+        mount(title,positive,action,compact=true) {
+            AndroidView(factory={ view },modifier=Modifier.fillMaxWidth())
         }
     }
 
@@ -84,7 +93,7 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
     }
 
     fun choices(title:String,items:Array<String>,select:IntConsumer) {
-        mount(title,"",Runnable {}) {
+        mount(title,"",Runnable {},compact=true) {
             LazyColumn {
                 itemsIndexed(items) { index,item ->
                     Entry(item) { dismiss();select.accept(index) }

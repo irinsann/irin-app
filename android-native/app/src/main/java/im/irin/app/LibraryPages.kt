@@ -1,6 +1,11 @@
 package im.irin.app
 
 import android.widget.ImageView
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Pause
@@ -219,14 +224,9 @@ internal fun Hosting(a: MainActivity) {
                 horizontalArrangement=Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
                 pair.forEach { media ->
                     key(media.optString("url")) {
-                        Column(Modifier.weight(1f).clickable { m.picDetail(media) }) {
-                            val label = m.first(media,"original_name","key")
-                            if (!m.video(media)) AndroidView(factory = {
-                                ImageView(it).apply { scaleType=ImageView.ScaleType.CENTER_CROP
-                                    m.thumbnail(media.optString("url"),this) }
-                            }, modifier=Modifier.fillMaxWidth().aspectRatio(1f))
-                            val kind = when { m.video(media) -> "视频 · ";media.has("live") -> "Live · ";else -> "" }
-                            Text(kind+label,style=MaterialTheme.typography.bodyMedium)
+                        HostingTile(Modifier.weight(1f),m.first(media,"original_name","key"),
+                            m.video(media),media.optJSONObject("live") != null,{ m.picDetail(media) }) {
+                            m.thumbnail(media.optString("url"),it)
                         }
                     }
                 }
@@ -237,6 +237,34 @@ internal fun Hosting(a: MainActivity) {
             reader.Feedback { load(reader.next.coerceAtLeast(1)) }
             if (!reader.loading && reader.next>0) Entry("加载更多") { load(reader.next) }
         }
+    }
+}
+
+@Composable
+internal fun HostingTile(modifier: Modifier, name: String, video: Boolean, live: Boolean,
+                         open: () -> Unit, load: (ImageView) -> Unit) {
+    val s = MaterialTheme.spacing
+    val c = MaterialTheme.colorScheme
+    Column(modifier.clip(MaterialTheme.shapes.medium).clickable(onClick=open)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)
+            .background(c.surfaceContainerHigh), contentAlignment=Alignment.Center) {
+            Icon(if(video) Icons.Outlined.PlayCircle else Icons.Outlined.Image,null,
+                Modifier.size(s.lg), tint=c.onSurfaceVariant)
+            if(!video) AndroidView(factory = { context ->
+                ImageView(context).apply {
+                    scaleType=ImageView.ScaleType.CENTER_CROP
+                    cropToPadding=true
+                    load(this)
+                }
+            }, modifier=Modifier.matchParentSize().clip(MaterialTheme.shapes.medium))
+            if(video || live) Surface(Modifier.align(Alignment.BottomStart).padding(s.xs),
+                shape=MaterialTheme.shapes.small,color=c.inverseSurface) {
+                Text(if(video) "视频" else "Live",Modifier.padding(horizontal=s.xs,vertical=s.xs/2),
+                    style=MaterialTheme.typography.labelSmall,color=c.inverseOnSurface)
+            }
+        }
+        Text(name.ifBlank { if(video) "视频" else "图片" }, Modifier.fillMaxWidth().padding(top=s.xs),
+            maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -1,6 +1,10 @@
 package im.irin.app
 
 import androidx.compose.ui.test.*
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
@@ -32,7 +36,9 @@ class WorkspaceTest {
         val dock=app.onNodeWithTag("floatingDock").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val root=app.onRoot().fetchSemanticsNode().boundsInRoot
         check(dock.left>root.left && dock.right<root.right && dock.bottom<root.bottom)
-        app.onNodeWithText("今日").assertIsSelected()
+        val today=app.onNodeWithText("今日").assertIsSelected().fetchSemanticsNode().boundsInRoot
+        val records=app.onNodeWithText("记录").fetchSemanticsNode().boundsInRoot
+        check(records.left > today.right && today.left > dock.left && today.top > dock.top)
         app.onNodeWithText("智能").assertDoesNotExist()
         app.onNodeWithContentDescription("导航菜单").assertDoesNotExist()
         app.onNodeWithContentDescription("设置").assertDoesNotExist()
@@ -66,6 +72,28 @@ class WorkspaceTest {
         app.onNodeWithText("翻译").performScrollTo().assertIsDisplayed()
         app.runOnIdle { app.activity.modules.diaryEdit(null) }
         app.onNodeWithText("保存").assertExists()
+        val sheet=app.onNodeWithTag("compactSheet").fetchSemanticsNode().boundsInRoot
+        check(sheet.height < root.height && sheet.top > 0f)
+        app.onNodeWithText("关闭").performClick()
+        app.waitForIdle()
+        app.runOnIdle {
+            val a=app.activity
+            val preview=androidx.compose.ui.platform.ComposeView(a)
+            preview.setContent {
+                im.irin.app.ui.theme.RinvoTheme {
+                    Row(Modifier.fillMaxWidth()) {
+                        HostingTile(Modifier.weight(1f).testTag("videoSlot"),"IMG_20270101_170523.mp4",true,false,{}) {}
+                        HostingTile(Modifier.weight(1f).testTag("liveSlot"),"IMG_20270101_170523.jpg",false,true,{}) {
+                            it.setImageBitmap(android.graphics.Bitmap.createBitmap(1200,240,android.graphics.Bitmap.Config.ARGB_8888))
+                        }
+                    }
+                }
+            }
+            EditorialDialog(a).apply { editor("托管",preview,"",Runnable {});show() }
+        }
+        val left=app.onNodeWithTag("videoSlot").fetchSemanticsNode().boundsInRoot
+        val right=app.onNodeWithTag("liveSlot").fetchSemanticsNode().boundsInRoot
+        check(left.right<=right.left && right.right<=root.right && kotlin.math.abs(left.height-right.height)<=1f)
         app.onNodeWithText("关闭").performClick()
         app.waitForIdle()
         app.runOnIdle { app.activity.modules.noteEdit(null) }

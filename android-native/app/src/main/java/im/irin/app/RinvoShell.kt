@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateDpAsState
 import androidx.activity.compose.BackHandler
@@ -220,13 +219,13 @@ class RinvoShell(private val a: MainActivity) {
                                         Row(Modifier.weight(1f).fillMaxWidth()) {
                                             val split = wide && section != null && screen != "home" && !atIndex && nav
                                             if (split) {
-                                                Directory(a,section!!,screen,Modifier.width(IndexWidth))
+                                                Directory(a,section,screen,Modifier.width(IndexWidth))
                                                 VerticalDivider()
                                             }
                                             Box(Modifier.weight(1f).fillMaxHeight()) { Content {
                                                 when {
                                                     login -> Login(a)
-                                                    atIndex -> Directory(a, section!!,screen,Modifier.fillMaxSize())
+                                                    atIndex -> Directory(a, section,screen,Modifier.fillMaxSize())
                                                     !detail && screen == "settings" -> key(revision) { Preferences(a) }
                                                     !detail && screen == "home" -> key(revision) { Today(a) }
                                                     !detail && screen == "countdown" -> key(revision) { Dates(a) }
@@ -267,7 +266,7 @@ class RinvoShell(private val a: MainActivity) {
         val colors = MaterialTheme.colorScheme
         // Reserve the measured height, including enlarged labels, above the gesture inset.
         Surface(
-            modifier = modifier.padding(horizontal = space.sm, vertical = space.dockGap)
+            modifier = modifier.padding(horizontal = space.dockGap, vertical = space.dockGap)
                 .widthIn(max = space.dockMaxWidth).fillMaxWidth().testTag("floatingDock"),
             shape = MaterialTheme.shapes.extraLarge,
             color = colors.surfaceContainerHigh,
@@ -276,13 +275,12 @@ class RinvoShell(private val a: MainActivity) {
             shadowElevation = space.elevation,
         ) {
             Row(Modifier.selectableGroup().padding(space.dockInset),
+                horizontalArrangement = Arrangement.spacedBy(space.dockItemGap),
                 verticalAlignment = Alignment.CenterVertically) {
                 sections.forEach { item ->
                     val selected = item == active
-                    val fill by animateColorAsState(
-                        if (selected) colors.primary else Color.Transparent, label = "Dock 选中背景")
-                    val ink by animateColorAsState(
-                        if (selected) colors.onPrimary else colors.onSurfaceVariant, label = "Dock 图标")
+                    val fill = if (selected) colors.primary else Color.Transparent
+                    val ink = if (selected) colors.onPrimary else colors.onSurfaceVariant
                     Column(
                         Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
                             .selectable(selected, role = Role.Tab) { openSection(item) }
