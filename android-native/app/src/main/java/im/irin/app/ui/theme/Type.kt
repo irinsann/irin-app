@@ -16,7 +16,13 @@ private fun face(size: Int, line: Int, family: FontFamily, weight: FontWeight) =
     TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 internal val compactType = typeScale(headline,body)
-internal val songType = typeScale(FontFamily.Serif,FontFamily.Serif)
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+internal val songType by lazy {
+    val song = FontFamily(Font(R.font.song,weight=FontWeight.Normal,
+        variationSettings=androidx.compose.ui.text.font.FontVariation.Settings(
+            androidx.compose.ui.text.font.FontVariation.weight(FontWeight.Normal.weight))))
+    typeScale(song,song)
+}
 
 private fun typeScale(headline: FontFamily, body: FontFamily) = Typography(
     displayLarge = face(56, 60, headline, FontWeight.Normal),

@@ -50,7 +50,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  NoteEditor notebook;
  static final int RADIUS=ViewTokens.RADIUS;
  void theme(){
-  song=prefs().getInt("font",0)==1?Typeface.SERIF:Typeface.DEFAULT;
+  song=prefs().getInt("font",0)==1?Typeface.create(getResources().getFont(R.font.song),400,false):Typeface.DEFAULT;
   int mode=prefs().getInt("mode",0);
   dark=mode==2||mode==0&&(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
   shell.palette();
@@ -358,7 +358,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void pick(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){
   if("irin/media".equals(mime)){media(true,multi,true,on);return;}
   if(mime.startsWith("image/")){media(false,multi,false,on);return;}
-  if("*/*".equals(mime)&&multi){sheet(Ui.t("添加文件"),new String[]{"图片或视频","其他文件"},i->{if(i==0)media(true,true,false,on);else document(mime,multi,on);});return;}
+  if("*/*".equals(mime)&&multi){sheet(Ui.t("添加文件"),new String[]{Ui.t("图片或视频"),Ui.t("其他文件")},i->{if(i==0)media(true,true,false,on);else document(mime,multi,on);});return;}
   document(mime,multi,on);
  }
  void document(String mime,boolean multi,java.util.function.Consumer<List<Uri>> on){picker=on;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);startActivityForResult(i,41);}

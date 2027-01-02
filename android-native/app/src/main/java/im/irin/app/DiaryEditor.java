@@ -35,7 +35,7 @@ final class DiaryEditor {
   LinearLayout meta=a.row();form.content.addView(meta,-1,-2);
   LinearLayout date=a.col();a.weight(meta,date);
   day=form.field(date,"",old==null?DiaryTime.today():str(j,"entry_date"),false);
-  day.setHint("日记日期");
+  day.setHint(Ui.t("日记日期"));
   pin=new CheckBox(a);pin.setText(Ui.t("置顶"));pin.setTypeface(a.song);pin.setTextColor(a.ink);
   pin.setChecked(j.optInt("pinned")==1||j.optBoolean("pinned"));pin.setMinHeight(a.dp(ViewTokens.TOUCH));
   a.hgap(meta,ViewTokens.CONTROL_GAP);meta.addView(pin);
@@ -50,7 +50,7 @@ final class DiaryEditor {
   JSONArray media=array(j,"media");for(int i=0;i<media.length();i++)if(media.optJSONObject(i)!=null)kept.add(media.optJSONObject(i));
   dialog=new EditorialDialog(a);
   form.heightLimit=0;
-  dialog.editor(old==null?Ui.t("写日迹"):"编辑日迹",form.scroll,Ui.t("保存"),this::save);
+  dialog.editor(old==null?Ui.t("写日迹"):Ui.t("编辑日迹"),form.scroll,Ui.t("保存"),this::save);
   dialog.setOnExit(()->{
    if(saving)return;
    if(!body.getText().toString().equals(str(j,"content"))||!local.isEmpty()||kept.size()!=media.length()

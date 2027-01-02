@@ -141,7 +141,7 @@ internal fun Assistant(a:MainActivity,page:String) {
     val input=remember(page) {
         EditText(a).apply {
             hint=when(page) { "chat" -> Ui.t("输入问题"); "lookup" -> Ui.t("输入单词或短语");else -> Ui.t("输入原文") }
-            contentDescription=hint;minLines=1;maxLines=INPUT_LINES
+            typeface=a.song;contentDescription=hint;minLines=1;maxLines=INPUT_LINES
             setTextColor(a.ink);setHintTextColor(a.muted);setSelectAllOnFocus(false)
             background=null
             setPadding(0,0,0,0)

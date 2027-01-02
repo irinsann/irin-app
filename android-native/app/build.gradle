@@ -86,6 +86,8 @@ dependencies {
 def editorial = layout.buildDirectory.dir('generated/editorial')
 def fonts = tasks.register('prepareEditorialFonts') {
     def filesByName = [
+        'res/font/song.ttf': ['notoserifsc/NotoSerifSC%5Bwght%5D.ttf',null],
+        'assets/licenses/notoserifsc.txt': ['notoserifsc/OFL.txt',null],
         'res/font/pt_regular.ttf': ['ptserif/PT_Serif-Web-Regular.ttf','5310691a999658437d6db608b9447d606598753e'],
         'res/font/pt_bold.ttf': ['ptserif/PT_Serif-Web-Bold.ttf','0483e59fa9d9669c5e98a2b2a1b7cd059db98888'],
         'res/font/jetbrains_mono.ttf': ['jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf','aa310be8b717fe3774f9444dd89d5f4101cc6d10'],
