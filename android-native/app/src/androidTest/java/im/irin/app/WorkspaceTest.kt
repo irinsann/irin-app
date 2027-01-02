@@ -32,8 +32,10 @@ class WorkspaceTest {
         fun systemBack(destination:String) {
             app.onNodeWithText("返回").assertDoesNotExist()
             app.onNodeWithText("速记").assertDoesNotExist()
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input keyevent KEYCODE_BACK")
+            ).use { it.readBytes() }
             // Predictive back can finish after Compose has first reported idle.
             app.waitUntil(10000) {
                 app.activity.current==destination &&
