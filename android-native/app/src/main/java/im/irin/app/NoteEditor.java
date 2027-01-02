@@ -34,7 +34,7 @@ final class NoteEditor {
   JSONObject j=old==null?new JSONObject():old;
   dialog=new EditorialDialog(a);
   title=field("标题",str(j,"title"),21,false);
-  title.setTypeface(a.getResources().getFont(R.font.pt_bold));
+  title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
   tags=field("标签，用逗号分隔",m.join(array(j,"tags")).replace(" · ",","),15,false);
   pin=new CheckBox(a);pin.setText("置顶");pin.setTextColor(a.ink);pin.setChecked(j.optInt("is_pinned")==1);
   pin.setMinHeight(a.dp(ViewTokens.TOUCH));

@@ -1,14 +1,14 @@
 # Rinvo Android
 
-Editorial / NYT / Are.na, balanced density. Phone first, adaptive tablet panes.
+Compact utility suite with Material 3 Expressive interaction feedback. Phone first, adaptive tablet panes.
 Keep the existing launcher and brand artwork. Read android-native/app/src/main/java/im/irin/app/ui/theme before changing UI.
 
-- Color.kt defines zinc paper and sparse red ink. Follow system light/dark. Wallpaper accent is on by default only when contrast passes. Error guidance always includes text.
-- Type.kt defines PT Serif display/headlines with platform fallback for missing glyphs, system body, JetBrains Mono code. Use semantic roles and allow text scaling.
-- Shape.kt uses square corners. Prefer ruled lists. If grouping requires a card, use a flat outlined surface without elevation or nested cards.
-- Spacing.kt defines the 8 dp grid, 32 dp column gutter and 48 dp minimum controls. Use safe drawing and IME insets.
-- Theme.kt defines linear 50 ms state and 150 ms image fades. Use native ripple for press feedback. No animated resizing. Respect reduced motion.
-- Material Symbols Outlined only for new interface icons. Label interactive icons and expose selection and loading semantics.
+- Color.kt uses logo brick red, blush and cream. Wallpaper accent is opt-in and checked for contrast. Keep error guidance legible in both modes.
+- Type.kt uses system sans-serif and JetBrains Mono for code. Use semantic roles and allow text scaling.
+- Shape.kt provides 4, 8, 12, 16 and 24 dp corners for controls and containers. Prefer quiet, flat surfaces.
+- Spacing.kt defines the 8 dp grid, 16 dp gutter and 48 dp minimum controls. Use safe drawing and IME insets.
+- Use short eased transitions, press feedback, selection and timer progress. Respect reduced motion.
+- Use outlined Material icons. Label interactive icons and expose selection and loading semantics.
 - Ban generic gradients, filler text, arbitrary parameters, undeclared fonts, blurred surfaces, nested cards, generic feature grids and decorative motion.
 - Preserve focus and selection across resize. Support predictive back, persistent field errors, pending actions, retry and empty states.
 
