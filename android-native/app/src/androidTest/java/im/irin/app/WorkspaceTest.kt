@@ -76,9 +76,13 @@ class WorkspaceTest {
             }
             app.waitForIdle()
         }
-        fun go(title: String) {
-            app.onNode(hasContentDescription(Ui.t(title)) and hasAnyAncestor(hasTestTag("floatingDock")))
-                .performClick().assertIsSelected()
+        fun launch(id: String) {
+            app.onNodeWithContentDescription(Ui.t("应用启动器")).performClick()
+            sections.drop(1).flatMap { it.routes.keys }.forEach {
+                app.onNodeWithTag("launch-$it").assertExists()
+            }
+            app.onNodeWithTag("launch-$id").performScrollTo().performClick()
+            app.onNodeWithTag("launch-$id").assertDoesNotExist()
         }
         val dock=app.onNodeWithTag("floatingDock").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val root=app.onRoot().fetchSemanticsNode().boundsInRoot
@@ -86,7 +90,7 @@ class WorkspaceTest {
         app.onNodeWithText(Ui.t("今日")).assertDoesNotExist()
         app.onNodeWithText(Ui.t("记录")).assertDoesNotExist()
         val today=app.onNodeWithContentDescription(Ui.t("今日")).assertIsSelected().fetchSemanticsNode().boundsInRoot
-        val records=app.onNodeWithContentDescription(Ui.t("记录")).fetchSemanticsNode().boundsInRoot
+        val records=app.onNodeWithContentDescription(Ui.t("应用启动器")).fetchSemanticsNode().boundsInRoot
         check(records.left > today.right && today.left > dock.left && today.top > dock.top)
         app.onNodeWithText(Ui.t("智能")).assertDoesNotExist()
         app.onNodeWithContentDescription(Ui.t("导航菜单")).assertDoesNotExist()
@@ -95,19 +99,16 @@ class WorkspaceTest {
         app.onNodeWithTag("floatingDock").assertDoesNotExist()
         app.onNode(hasText(Ui.t("短休息")) and hasClickAction()).performClick().assertIsSelected()
         systemBack("工具")
-        go("记录")
-        app.onNodeWithText(Ui.t("记事")).performClick()
+        launch("notes")
         systemBack("记录")
         app.onNodeWithText(Ui.t("日迹")).performClick()
         app.onNodeWithContentDescription(Ui.t("写日迹")).assertExists()
         app.onNodeWithText(Ui.t("搜索日迹")).assertIsDisplayed()
         app.onNodeWithContentDescription(Ui.t("日历")).assertIsDisplayed()
         app.onNodeWithText(Ui.t("日迹")).assertIsDisplayed()
-        go("空间")
+        launch("drive")
         app.onNodeWithText(Ui.t("云盘")).assertExists()
-        go("工具")
-        app.onNodeWithText(Ui.t("翻页时钟")).assertExists()
-        app.onNodeWithText(Ui.t("AI 对话")).performScrollTo().performClick()
+        launch("chat")
         app.onNodeWithContentDescription(Ui.t("附加功能")).performClick()
         app.onNodeWithText(Ui.t("语音输入")).assertIsDisplayed()
         app.onNodeWithText(Ui.t("粘贴文本")).assertIsDisplayed()

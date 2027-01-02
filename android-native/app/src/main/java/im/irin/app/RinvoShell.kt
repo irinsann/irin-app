@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
@@ -278,7 +277,47 @@ class RinvoShell(private val a: MainActivity) {
     private fun FloatingDock(active: Section?, modifier: Modifier) {
         val space = MaterialTheme.spacing
         val colors = MaterialTheme.colorScheme
-        // Reserve the measured height, including enlarged labels, above the gesture inset.
+        var expanded by remember(screen) { mutableStateOf(false) }
+        if (expanded) {
+            ModalBottomSheet(
+                onDismissRequest = { expanded = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = colors.sheetGlass,
+            ) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = space.gutter).padding(bottom = space.sm)) {
+                    val columns = if (LocalDensity.current.fontScale > 1.2f) 3 else 4
+                    sections.drop(1).forEach { group ->
+                        Text(Ui.t(group.title), Modifier.padding(vertical = space.xs).semantics { heading() },
+                            style = MaterialTheme.typography.titleMedium)
+                        group.routes.entries.chunked(columns).forEach { row ->
+                            Row(Modifier.fillMaxWidth()) {
+                                row.forEach { (id, name) ->
+                                    val current = screen == id
+                                    Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                                        .testTag("launch-$id").clickable(role = Role.Button) {
+                                            expanded = false
+                                            if (id == "clock") FlipClock(a)
+                                            else if (!current) a.navigate(id)
+                                        }.padding(vertical = space.xs),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                                        Box(Modifier.size(space.touch).background(
+                                            if (current) colors.primary else colors.blush,
+                                            MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
+                                            Icon(moduleIcon(id), null, tint = if (current) colors.onPrimary else colors.primary)
+                                        }
+                                        Text(Ui.t(name), textAlign = TextAlign.Center,
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Surface(
             modifier = modifier.padding(horizontal = space.gutter, vertical = space.dockGap)
                 .fillMaxWidth().testTag("floatingDock"),
@@ -289,21 +328,24 @@ class RinvoShell(private val a: MainActivity) {
             tonalElevation = space.elevation,
             shadowElevation = space.elevation,
         ) {
-            Row(Modifier.selectableGroup().padding(space.dockInset),
+            Row(Modifier.padding(space.dockInset),
                 horizontalArrangement = Arrangement.spacedBy(space.dockItemGap),
                 verticalAlignment = Alignment.CenterVertically) {
-                sections.forEach { item ->
-                    val selected = item == active
+                repeat(2) { index ->
+                    val home = index == 0
+                    val selected = if (home) active == sections.first() else active != null && active != sections.first()
                     val fill = if (selected) colors.primary else Color.Transparent
                     val ink = if (selected) colors.onPrimary else colors.onSurfaceVariant
                     Column(
                         Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
-                            .selectable(selected, role = Role.Tab) { openSection(item) }
+                            .selectable(selected, role = Role.Button) {
+                                if (home) openSection(sections.first()) else expanded = true
+                            }
                             .heightIn(min = space.touch).padding(vertical = space.xs),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(navIcons[sections.indexOf(item)], Ui.t(item.title), modifier=Modifier.size(space.icon), tint=ink)
+                        Icon(if (home) navIcons.first() else Icons.Outlined.Apps, Ui.t(if (home) "今日" else "应用启动器"), modifier=Modifier.size(space.icon), tint=ink)
                     }
                 }
             }
@@ -371,6 +413,25 @@ internal fun Title(text: String) {
         style = MaterialTheme.typography.headlineSmall)
 }
 
+private fun moduleIcon(id: String) = when(id) {
+    "settings" -> Icons.Outlined.Settings
+    "ledger" -> Icons.Outlined.Receipt
+    "notes" -> Icons.Outlined.Description
+    "lookup" -> Icons.Outlined.Search
+    "drive" -> Icons.Outlined.Cloud
+    "pics" -> Icons.Outlined.Image
+    "belongings" -> Icons.Outlined.Inventory2
+    "localsend" -> Icons.Outlined.Wifi
+    "share" -> Icons.Outlined.CloudUpload
+    "pomodoro" -> Icons.Outlined.Timer
+    "countdown" -> Icons.Outlined.Event
+    "subscriptions" -> Icons.Outlined.CreditCard
+    "clock" -> Icons.Outlined.Schedule
+    "chat" -> Icons.Outlined.AutoAwesome
+    "language" -> Icons.Outlined.Translate
+    else -> Icons.Outlined.Book
+}
+
 @Composable
 private fun Directory(a: MainActivity, section: Section, current: String, modifier: Modifier) {
     Column(modifier.padding(bottom=LocalDockSpace.current).verticalScroll(rememberScrollState()).padding(horizontal=MaterialTheme.spacing.gutter)) {
@@ -382,24 +443,7 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
             if (id == "chat" || id == "settings") {
                 HorizontalDivider(Modifier.padding(vertical=s.xs),color=c.surfaceContainerHighest)
             }
-            val symbol = when(id) {
-                "settings" -> Icons.Outlined.Settings
-                "ledger" -> Icons.Outlined.Receipt
-                "notes" -> Icons.Outlined.Description
-                "lookup" -> Icons.Outlined.Search
-                "drive" -> Icons.Outlined.Cloud
-                "pics" -> Icons.Outlined.Image
-                "belongings" -> Icons.Outlined.Inventory2
-                "localsend" -> Icons.Outlined.Wifi
-                "share" -> Icons.Outlined.CloudUpload
-                "pomodoro" -> Icons.Outlined.Timer
-                "countdown" -> Icons.Outlined.Event
-                "subscriptions" -> Icons.Outlined.CreditCard
-                "clock" -> Icons.Outlined.Schedule
-                "chat" -> Icons.Outlined.AutoAwesome
-                "language" -> Icons.Outlined.Translate
-                else -> Icons.Outlined.Book
-            }
+            val symbol = moduleIcon(id)
             Surface(onClick={ if(id=="clock") FlipClock(a) else a.navigate(id) },
                 shape=MaterialTheme.shapes.large,
                 contentColor=c.onSurface, color=if(current==id)c.blush else c.panelGlass) {
