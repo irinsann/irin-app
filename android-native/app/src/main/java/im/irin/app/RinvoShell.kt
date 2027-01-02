@@ -64,6 +64,36 @@ class RinvoShell(private val a: MainActivity) {
     }
 
     var progress by mutableStateOf("")
+    private val commands = mutableStateListOf<Action>()
+    fun addAction(label: String, primary: Boolean, action: Runnable) {
+        val item: Action = label to { action.run() }
+        if (primary) commands.add(0,item) else commands.add(item)
+    }
+
+    @Composable
+    private fun Document(current:View) {
+        Column(Modifier.fillMaxSize()) {
+            AndroidView(factory = { current }, modifier = Modifier.fillMaxWidth().weight(1f))
+            if (commands.isNotEmpty()) {
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    val primary = commands.first()
+                    TextButton(onClick=primary.second,modifier=Modifier.weight(1f)) { Text(primary.first) }
+                    if (commands.size == 2) {
+                        val second = commands.last()
+                        TextButton(onClick=second.second,modifier=Modifier.weight(1f)) { Text(second.first) }
+                    } else if (commands.size>2) {
+                        TextButton(onClick={
+                            val remaining=commands.drop(1)
+                            a.sheet("更多操作",remaining.map { it.first }.toTypedArray()) { remaining[it].second() }
+                        }) { Text("更多操作") }
+                    }
+                }
+            }
+        }
+    }
+
     private var screen by mutableStateOf("home")
     private var caption by mutableStateOf("")
     private var detail by mutableStateOf(false)
@@ -90,6 +120,7 @@ class RinvoShell(private val a: MainActivity) {
         a.onAccent = colors.onPrimary.toArgb()
     }
     fun display(title: String) {
+        commands.clear()
         screen = a.current
         caption = title
         signed = a.api.loggedIn()
@@ -126,9 +157,9 @@ class RinvoShell(private val a: MainActivity) {
                 Surface(Modifier.fillMaxSize()) {
                     val section = destination(screen)
                     val atIndex = screen == section?.title
-                    val login = !signed && screen != "share"
+                    val login = !signed && screen != "share" && !detail
                     val nav = signed && !detail && screen != "settings"
-                    BackHandler(!login && screen != "home") { back() }
+                    BackHandler(!login && (screen != "home" || detail)) { back() }
                     BoxWithConstraints(Modifier.safeDrawingPadding().imePadding()) {
                         val wide = maxWidth >= TabletWidth
                         val space = MaterialTheme.spacing
@@ -143,8 +174,8 @@ class RinvoShell(private val a: MainActivity) {
                                 if (!login) {
                                     Row(Modifier.fillMaxWidth().padding(horizontal = space.sm),
                                         verticalAlignment = Alignment.CenterVertically) {
-                                        if (screen != "home") TextButton(onClick = ::back) { Text("返回") }
-                                        Text(if (screen == "home") "Rinvo" else caption,
+                                        if (screen != "home" || detail) TextButton(onClick = ::back) { Text("返回") }
+                                        Text(if (screen == "home" && !detail) "Rinvo" else caption,
                                             Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                                         if (screen == "drive" && !detail)
                                             TextButton(onClick = { DriveDownloads.panel(a) }) { Text("下载") }
@@ -177,7 +208,7 @@ class RinvoShell(private val a: MainActivity) {
                                             !detail && screen == "localsend" -> key(revision) { Transfers(a) }
                                             !detail && screen == "belongings" -> key(revision) { Assets(a) }
                                             !detail && screen in setOf("language","chat","lookup") -> key(revision) { Assistant(a,screen) }
-                                            else -> key(current) { AndroidView(factory = { current }, modifier = Modifier.fillMaxSize()) }
+                                            else -> key(current) { Document(current) }
                                         }
                                     } }
                                 }
@@ -236,6 +267,7 @@ internal fun Title(text: String) {
 private fun Directory(a: MainActivity, section: Section, current: String, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = MaterialTheme.spacing.md)) {
         if (section.title != current) Title(section.title)
+        else Spacer(Modifier.height(MaterialTheme.spacing.sm))
         section.routes.forEach { (id, name) ->
             Entry(name,selected = current == id) {
                 when (id) {

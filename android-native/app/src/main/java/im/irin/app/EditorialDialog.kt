@@ -67,10 +67,21 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
         }
     }
 
+    @JvmName("notebook")
     internal fun notebookBody(editor:NoteEditor) {
         mount("记事本",if(editor.m.notesTrash) "" else "保存",Runnable {editor.saveNote()}) { WritingPage(editor) }
     }
-    fun notebook(source:Any) = notebookBody(source as NoteEditor)
+
+
+    @JvmName("media")
+    internal fun mediaBody(shelf:MediaShelf) {
+        mount("选择媒体","完成",Runnable { shelf.finish() }) { Gallery(shelf) }
+    }
+
+    fun language(names:Set<String>,lookup:Map<String,String>,source:Boolean,choose:java.util.function.Consumer<String>) {
+        mount(if(source)"源语言" else "目标语言","",Runnable {}) { Languages(this,names,lookup,source,choose) }
+        show()
+    }
 
     fun choices(title:String,items:Array<String>,select:IntConsumer) {
         mount(title,"",Runnable {}) {

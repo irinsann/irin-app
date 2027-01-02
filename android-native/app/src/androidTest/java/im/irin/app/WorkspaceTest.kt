@@ -17,6 +17,7 @@ class WorkspaceTest {
     }
 
     @Test fun sectionsAndEditors() {
+        app.waitUntil(15000) { runCatching { app.onNodeWithText("登录 Rinvo").assertExists() }.isSuccess }
         app.runOnIdle {
             val a=app.activity
             check(a.api.ORIGIN=="https://app.example.invalid")

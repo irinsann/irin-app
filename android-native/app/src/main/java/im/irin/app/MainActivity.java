@@ -78,8 +78,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
  TextView button(String title,boolean primary,Runnable click){TextView t=text(title,14,primary?onAccent:ink,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(ViewTokens.TOUCH));t.setPadding(dp(8),dp(8),dp(8),dp(8));tap(t,primary?accent:surface,ViewTokens.RADIUS,!primary);int fg=primary?onAccent:accent;
   t.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},new int[]{(fg&0xffffff)|0x88000000,fg}));t.setOnClickListener(v->click.run());t.setFocusable(true);return t;}
- void action(LinearLayout l,String title,boolean primary,Runnable click){l.addView(button(title,primary,click),new LinearLayout.LayoutParams(-1,-2));gap(l,ViewTokens.GAP);}
- void actions(LinearLayout l,String a,Runnable ra,String b,Runnable rb){LinearLayout r=row();weight(r,button(a,l!=body||l.getChildCount()==0,ra));hgap(r,ViewTokens.CONTROL_GAP);weight(r,button(b,false,rb));l.addView(r);gap(l,ViewTokens.GAP);}
+ void action(LinearLayout l,String title,boolean primary,Runnable click){if(l==body&&detail&&!title.equals("加载更多")){shell.addAction(title,primary,click);return;}l.addView(button(title,primary,click),new LinearLayout.LayoutParams(-1,-2));gap(l,ViewTokens.GAP);}
+ void actions(LinearLayout l,String a,Runnable ra,String b,Runnable rb){if(l==body&&detail){shell.addAction(a,false,ra);shell.addAction(b,false,rb);return;}LinearLayout r=row();weight(r,button(a,l!=body||l.getChildCount()==0,ra));hgap(r,ViewTokens.CONTROL_GAP);weight(r,button(b,false,rb));l.addView(r);gap(l,ViewTokens.GAP);}
  LinearLayout card(LinearLayout parent){
   LinearLayout section=col();
   section.setPadding(0,dp(ViewTokens.INSET),0,dp(ViewTokens.INSET));

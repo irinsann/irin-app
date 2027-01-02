@@ -21,9 +21,8 @@ final class MediaShelf {
  final MainActivity a;
  final boolean multi,video,live;
  final Consumer<List<Uri>> callback;
- final Dialog dialog;
- final GridView grid;
- final TextView done,album,status;
+ final EditorialDialog dialog;
+ final GalleryState screen=new GalleryState();
  final LinkedHashSet<Uri> selected=new LinkedHashSet<>();
  final List<Asset> all=new ArrayList<>(),visible=new ArrayList<>();
  final Map<Uri,Uri> links=new HashMap<>();
@@ -35,29 +34,17 @@ final class MediaShelf {
  volatile int generation;
  MediaShelf(MainActivity host,boolean videos,boolean multiple,boolean liveMode,Consumer<List<Uri>> consumer){
   a=host;video=videos;multi=multiple;live=liveMode;callback=consumer;
-  dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);dialog.getWindow().setDecorFitsSystemWindows(false);
-  LinearLayout page=a.col();page.setBackgroundColor(a.paper);
-  a.insetEditor(page);
-  LinearLayout top=a.row();page.addView(top);top.addView(a.button("关闭",false,dialog::dismiss));
-  album=a.button("全部相册 ▾",false,this::albums);a.weight(top,album);a.hgap(top,ViewTokens.CONTROL_GAP);
-  done=a.button("完成",true,this::finish);top.addView(done);done.setEnabled(false);
-  status=a.text("正在加载…",14,a.muted,false);status.setPadding(0,a.dp(ViewTokens.GAP),0,a.dp(ViewTokens.GAP));page.addView(status);
-  grid=new GridView(a);grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(a.dp(104));grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-  grid.setVerticalSpacing(a.dp(ViewTokens.GAP));grid.setHorizontalSpacing(a.dp(ViewTokens.GAP));grid.setAdapter(adapter);
-  page.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
-  grid.setOnItemClickListener((v,cell,i,id)->toggle(visible.get(i)));
-  grid.setOnItemLongClickListener((v,cell,i,id)->{
-   Asset item=visible.get(i);
+  dialog=new EditorialDialog(a);dialog.setActionEnabled(false);dialog.media(this);
+  dialog.setOnDismissListener(x->{generation++;executor.shutdownNow();cache.evictAll();if(a.shelf==this)a.shelf=null;});
+ }
+ void preview(Asset item){
    if(item.video()){
     Dialog player=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);VideoView view=new VideoView(a);
     player.setContentView(view);view.setMediaController(new MediaController(a));view.setVideoURI(item.uri());player.setOnDismissListener(x->view.stopPlayback());player.show();view.start();
    }else{
     List<Uri> parts=new ArrayList<>();parts.add(item.uri());if(links.containsKey(item.uri()))parts.add(links.get(item.uri()));
     PhotoViewer.draft(a,List.of(item.uri()),0,parts,live);
-   }return true;
-  });
-  page.addView(a.button("管理照片访问权限",false,this::request));
-  dialog.setContentView(page);dialog.setOnDismissListener(x->{generation++;executor.shutdownNow();cache.evictAll();if(a.shelf==this)a.shelf=null;});
+   }
  }
  void open(){
   dialog.show();
@@ -73,8 +60,8 @@ final class MediaShelf {
   if(!dialog.isShowing())return;
   int g=++generation;
   all.clear();visible.clear();links.clear();clips.clear();checked.clear();cache.evictAll();
-  album.setText("全部相册 ▾");adapter.notifyDataSetChanged();
-  selected.clear();done.setEnabled(false);done.setText("完成");status.setText("正在加载…");
+  screen.setAlbum("全部相册 ▾");
+  selected.clear();screen.setSelection(List.of());screen.setVisible(List.of());screen.getDynamic().clear();dialog.setActionEnabled(false);dialog.setButtonLabel("完成");screen.setStatus("正在加载…");
   a.run(()->{
    ArrayList<Asset> rows=new ArrayList<>();
    Uri source=MediaStore.Files.getContentUri("external");
@@ -94,7 +81,7 @@ final class MediaShelf {
    data.pairs.forEach((still,movie)->links.put(still.uri(),movie.uri()));
    for(Asset item:data.rows)if(!hidden.contains(item))all.add(item);
    filter("");
-  },()->{if(g==generation&&dialog.isShowing())status.setText("无法读取媒体，请检查授权");});
+  },()->{if(g==generation&&dialog.isShowing())screen.setStatus("无法读取媒体，请检查授权");});
  }
  record Result(List<Asset> rows,Map<Asset,Asset> pairs){}
  void albums(){
@@ -104,9 +91,9 @@ final class MediaShelf {
  }
  void filter(String dir){
   folder=dir;visible.clear();for(Asset x:all)if(dir.isEmpty()||dir.equals(x.folder()))visible.add(x);
-  album.setText(dir.isEmpty()?"全部相册 ▾":dir.substring(0,Math.max(0,dir.length()-1)).replaceFirst("^.*/","")+" ▾");
-  status.setText(visible.isEmpty()?"没有可用媒体，请检查访问权限":"长按预览"+(live?" · 完成时可选 Live 或静态":""));
-  adapter.notifyDataSetChanged();grid.setSelection(0);
+  screen.setAlbum(dir.isEmpty()?"全部相册 ▾":dir.substring(0,Math.max(0,dir.length()-1)).replaceFirst("^.*/","")+" ▾");
+  screen.setStatus(visible.isEmpty()?"没有可用媒体，请检查访问权限":"长按预览"+(live?" · 完成时可选 Live 或静态":""));
+  screen.setVisible(new ArrayList<>(visible));
  }
  void toggle(Asset x){
   if(!selected.remove(x.uri())){
@@ -114,11 +101,11 @@ final class MediaShelf {
    if(selected.size()>=50){a.toast("最多选择 50 项");return;}
    selected.add(x.uri());
   }
-  done.setText("完成 · "+selected.size());done.setEnabled(!selected.isEmpty());adapter.notifyDataSetChanged();
+  screen.setSelection(new ArrayList<>(selected));dialog.setButtonLabel("完成 · "+selected.size());dialog.setActionEnabled(!selected.isEmpty());
  }
  void lockSelection(boolean lock){
-  grid.setEnabled(!lock);album.setEnabled(!lock);done.setEnabled(!lock&&!selected.isEmpty());
-  done.setText(lock?"处理中…":"完成 · "+selected.size());
+  dialog.setEnabled(!lock);dialog.setActionEnabled(!lock&&!selected.isEmpty());
+  dialog.setButtonLabel(lock?"处理中…":"完成 · "+selected.size());
  }
  void finish(){
   if(selected.isEmpty())return;
@@ -180,45 +167,24 @@ final class MediaShelf {
    dialog.dismiss();callback.accept(uris);
   },()->lockSelection(false));
  }
- final class Cell extends FrameLayout{
-  ImageView image;TextView mark,type;volatile Uri bound;
-  Cell(){
-   super(MediaShelf.this.a);image=new ImageView(a);image.setScaleType(ImageView.ScaleType.CENTER_CROP);addView(image,-1,-1);
-   mark=badge(Gravity.TOP|Gravity.END);type=badge(Gravity.BOTTOM|Gravity.START);
-  }
-  TextView badge(int gravity){
-   TextView t=a.text("",12,Color.WHITE,true);t.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));t.setBackground(a.bg(0xaa101614,7,false));
-   LayoutParams lp=new LayoutParams(-2,-2,gravity);lp.setMargins(5,5,5,5);addView(t,lp);return t;
-  }
-  @Override protected void onMeasure(int w,int h){super.onMeasure(w,MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w),MeasureSpec.EXACTLY));}
- }
- void label(Cell cell,Asset item){
-  boolean dynamic=links.containsKey(item.uri())||clips.contains(item.uri());
-  cell.type.setVisibility(dynamic||item.video()?View.VISIBLE:View.GONE);cell.type.setText(dynamic?"◎ LIVE":"▶ 视频");
- }
- final BaseAdapter adapter=new BaseAdapter(){
-  public int getCount(){return visible.size();}
-  public Object getItem(int i){return visible.get(i);}
-  public long getItemId(int i){return i;}
-  public View getView(int i,View recycled,ViewGroup parent){
-   Cell c=recycled==null?new Cell():(Cell)recycled;Asset x=visible.get(i);Uri u=x.uri();c.bound=u;
-   c.setContentDescription(x.name());boolean on=selected.contains(u);c.mark.setText(on?"✓ "+(new ArrayList<>(selected).indexOf(u)+1):"○");
-   c.mark.setBackground(a.bg(on?a.accent:0x77000000,ViewTokens.RADIUS,false));c.mark.setTextColor(on&&a.dark?a.paper:Color.WHITE);
-   label(c,x);Bitmap cached=cache.get(u);c.image.setImageBitmap(cached);c.image.setAlpha(on?.68f:1f);
-   int g=generation;boolean paired=links.containsKey(u);
-   if(cached==null&&!executor.isShutdown())executor.execute(()->{
-    try{
-     if(g!=generation||!u.equals(c.bound))return;
-     Bitmap b=a.getContentResolver().loadThumbnail(u,new Size(320,320),null);if(g!=generation)return;
-     a.handler.post(()->{if(g==generation&&dialog.isShowing()){cache.put(u,b);if(u.equals(c.bound))c.image.setImageBitmap(b);}});
-     if(live&&!x.video()&&!paired&&x.size()<52428800&&g==generation&&checked.add(u)){
-      try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(a.getContentResolver().openFileDescriptor(u,"r"))){
-       if(LivePhoto.scan(in.getChannel())!=null){a.handler.post(()->{if(g==generation&&dialog.isShowing()){clips.add(u);if(u.equals(c.bound))label(c,x);}});}
-      }
-     }
+ void thumbnail(Asset item,Consumer<Bitmap> callback){
+  int g=generation;Uri u=item.uri();Bitmap cached=cache.get(u);
+  if(cached!=null){callback.accept(cached);return;}
+  boolean paired=links.containsKey(u);
+  if(executor.isShutdown())return;
+  executor.execute(()->{
+   if(g!=generation)return;
+   try{
+    Bitmap b=a.getContentResolver().loadThumbnail(u,new Size(320,320),null);
+    a.handler.post(()->{if(g==generation&&dialog.isShowing()){cache.put(u,b);callback.accept(b);}});
+   }catch(Exception e){a.handler.post(()->{if(g==generation&&dialog.isShowing())callback.accept(null);});}
+   if(live&&!item.video()&&!paired&&item.size()<52428800&&g==generation&&checked.add(u)){
+    try(var in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(a.getContentResolver().openFileDescriptor(u,"r"))){
+     if(LivePhoto.scan(in.getChannel())!=null)a.handler.post(()->{
+      if(g==generation&&dialog.isShowing()){clips.add(u);screen.getDynamic().put(u,true);}
+     });
     }catch(Exception ignored){}
-   });
-   return c;
-  }
- };
+   }
+  });
+ }
 }

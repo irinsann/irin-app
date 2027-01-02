@@ -41,6 +41,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             bash tests/android-native-share-smoke.sh android-native/app/build/outputs/apk/webview/debug/app-webview-x86_64-debug.apk
+            adb shell pm grant im.irin.app android.permission.POST_NOTIFICATIONS
             adb install -r "$(find android-native/app/build/outputs/apk/androidTest -name '*.apk' | head -1)"
             adb shell am instrument -w im.irin.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/rinvo-result
             grep -F 'OK (2 tests)' /tmp/rinvo-result

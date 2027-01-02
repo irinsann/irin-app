@@ -63,7 +63,7 @@ final class PhotoViewer extends View {
   LinearLayout root=a.col();scene=root;root.setBackgroundColor(Color.BLACK);
   stage=new FrameLayout(a);root.addView(stage,-1,-1);stage.addView(this,-1,-1);
   live=control("◎ LIVE  ▶",()->{if(play!=null)play.run();});
-  live.setBackground(a.bg(0xbb392326,24,false));live.setContentDescription("播放动态照片");
+  live.setBackground(a.bg(0xbb000000,24,false));live.setContentDescription("播放动态照片");
   live.setPadding(a.dp(16),0,a.dp(16),0);
   FrameLayout.LayoutParams lpLive=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
   lpLive.topMargin=a.dp(48);stage.addView(live,lpLive);live.setVisibility(GONE);
