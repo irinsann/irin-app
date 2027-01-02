@@ -1,0 +1,8 @@
+<resources>
+    <string name="shortcut_quick">Quick entry</string>
+    <string name="shortcut_chat">AI chat</string>
+    <string name="shortcut_countdown">Countdown</string>
+    <string name="shortcut_pomodoro">Focus timer</string>
+    <color name="shortcut_ink">#9C5052</color>
+    <color name="shortcut_paper">#FFF5E4</color>
+</resources>

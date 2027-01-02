@@ -18,8 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import im.irin.app.ui.theme.spacing
@@ -32,7 +31,7 @@ internal val navIcons = listOf(Icons.Outlined.Home, Icons.Outlined.Book, Icons.O
 @Composable
 internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
     val c=MaterialTheme.colorScheme
-    val haptic=LocalHapticFeedback.current
+    val host=LocalContext.current as? MainActivity
     Row(Modifier.fillMaxWidth().selectableGroup().clip(MaterialTheme.shapes.large)
         .background(c.panelGlass).padding(MaterialTheme.spacing.xs)) {
         options.forEachIndexed { index,name ->
@@ -40,9 +39,9 @@ internal fun SwitchStrip(options:List<String>, active:Int, select:(Int)->Unit) {
             val fill by animateColorAsState(if(selected)c.primary else Color.Transparent,label=Ui.t("选项"))
             Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(fill)
                 .selectable(selected,role=Role.Tab) {
-                    if(!selected) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);select(index) }
+                    if(!selected) { host?.pulse();select(index) }
                 }.heightIn(min=MaterialTheme.spacing.touch),contentAlignment=Alignment.Center) {
-                Text(name,color=if(selected)c.onPrimary else c.onSurfaceVariant,modifier=Modifier.padding(MaterialTheme.spacing.xs),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelLarge)
+                Text(name,maxLines=2,overflow=TextOverflow.Ellipsis,color=if(selected)c.onPrimary else c.onSurfaceVariant,modifier=Modifier.padding(MaterialTheme.spacing.xs),textAlign=androidx.compose.ui.text.style.TextAlign.Center,style=MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -62,13 +61,13 @@ private fun ShortcutTile(item:Shortcut,modifier:Modifier,compact:Boolean) {
         .clickable(interactionSource=source,indication=LocalIndication.current,role=Role.Button,onClick=item.action)
     if(compact) Column(touch.heightIn(min=s.touch).padding(vertical=s.xs),
         horizontalAlignment=Alignment.CenterHorizontally) {
-        Icon(item.icon,null,tint=c.primary)
-        Text(item.label,Modifier.padding(top=s.xs),style=MaterialTheme.typography.labelSmall,
+        AppIcon(item.icon,null,tint=c.primary)
+        Text(item.label,Modifier.padding(top=s.xs),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall,
             textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     } else Row(touch.background(c.panelGlass).heightIn(min=s.touch).padding(horizontal=s.sm),
         horizontalArrangement=Arrangement.spacedBy(s.xs),verticalAlignment=Alignment.CenterVertically) {
-        Icon(item.icon,null,tint=c.primary)
-        Text(item.label,style=MaterialTheme.typography.titleSmall)
+        AppIcon(item.icon,null,tint=c.primary)
+        Text(item.label,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -85,12 +84,12 @@ internal fun Dashboard(a:MainActivity) {
             Text(Ui.t("记录这一刻…"),Modifier.padding(top=s.xs),color=c.onPrimary,style=MaterialTheme.typography.headlineLarge)
         }
         Row(Modifier.padding(top=s.xs),verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick={QuickEntry(a).withImage()}) { Icon(Icons.Outlined.Image,Ui.t("添加图片"),tint=c.onPrimary) }
-            IconButton(onClick={QuickEntry(a).open("")}) { Icon(Icons.Outlined.Edit,Ui.t("文字输入"),tint=c.onPrimary) }
+            IconButton(onClick={QuickEntry(a).withImage()}) { AppIcon(Icons.Outlined.Image,Ui.t("添加图片"),tint=c.onPrimary) }
+            IconButton(onClick={QuickEntry(a).open("")}) { AppIcon(Icons.Outlined.Edit,Ui.t("文字输入"),tint=c.onPrimary) }
             Spacer(Modifier.weight(1f))
             Button(onClick={QuickEntry(a).withVoice()},contentPadding=PaddingValues(horizontal=s.sm,vertical=s.xs),colors=ButtonDefaults.buttonColors(
                 containerColor=c.onPrimary,contentColor=c.primary)) {
-                Icon(Icons.Outlined.Mic,null)
+                AppIcon(Icons.Outlined.Mic,null)
                 Text(Ui.t("语音"),Modifier.padding(start=s.xs))
             }
         }
@@ -139,9 +138,9 @@ internal fun Recent(a:MainActivity) {
     rows.sortedByDescending { it.stamp }.take(MAX_RECENT).forEach { entry ->
         Row(Modifier.fillMaxWidth().heightIn(min=MaterialTheme.spacing.touch).clickable(onClick=entry.action),
             horizontalArrangement=Arrangement.spacedBy(MaterialTheme.spacing.xs),verticalAlignment=Alignment.CenterVertically) {
-            Icon(entry.icon,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            AppIcon(entry.icon,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             Text(entry.label,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-            Icon(Icons.Outlined.ChevronRight,null)
+            AppIcon(Icons.Outlined.ChevronRight,null)
         }
         HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerHighest)
     }
@@ -187,4 +186,9 @@ internal fun Dial(progress:Float,clock:String,mode:String) {
             Text(mode,style=MaterialTheme.typography.titleMedium)
         }
     }
+}
+
+@Composable
+internal fun AppIcon(image: ImageVector, description: String?, modifier: Modifier=Modifier, tint: Color=LocalContentColor.current) {
+    Icon(image,description,modifier.size(MaterialTheme.spacing.icon),tint=tint)
 }

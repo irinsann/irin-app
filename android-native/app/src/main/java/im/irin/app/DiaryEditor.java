@@ -145,6 +145,6 @@ final class DiaryEditor {
     ids.put(md5);
    }
    return old==null?a.api.post("/diary/entries",payload):a.api.patch("/diary/entries/"+m.id(old),payload);
-  },result->{dialog.dismiss();a.toast("日记已保存");if(old==null){m.diaryTrash=false;m.diaryQ="";Arrays.fill(m.diaryFilters,"");}a.navigate("diary");},()->{lock(false);feedback("保存未完成，可重试");});
+  },result->{dialog.dismiss();a.confirmed();a.toast("日记已保存");if(old==null){m.diaryTrash=false;m.diaryQ="";Arrays.fill(m.diaryFilters,"");}a.navigate("diary");},()->{lock(false);feedback("保存未完成，可重试");});
  }
 }

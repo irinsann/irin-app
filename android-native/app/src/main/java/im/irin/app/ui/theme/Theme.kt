@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 
 object MotionTokens {
+    const val backScale = 0.035f
     const val short1 = 50
     const val short3 = 150
     val easing = FastOutSlowInEasing

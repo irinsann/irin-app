@@ -1,0 +1,6 @@
+<resources>
+    <string name="shortcut_quick">智能记录</string>
+    <string name="shortcut_chat">AI 对话</string>
+    <string name="shortcut_countdown">倒数日</string>
+    <string name="shortcut_pomodoro">番茄钟</string>
+</resources>

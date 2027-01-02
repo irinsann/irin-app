@@ -2,6 +2,13 @@
 package im.irin.app
 
 import android.view.View
+import androidx.activity.BackEventCompat
+import androidx.activity.SystemBarStyle
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.compose.*
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -38,6 +45,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
 import im.irin.app.ui.theme.*
 
+internal fun applyBarIcons(window: android.view.Window, dark: Boolean) {
+    val bars = androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
+    bars.isAppearanceLightStatusBars = !dark
+    bars.isAppearanceLightNavigationBars = !dark
+}
+
 internal data class Section(val title: String, val routes: Map<String,String>)
 
 internal val sections = listOf(
@@ -66,6 +79,7 @@ internal val LocalRefresh = compositionLocalOf { 0 }
 private const val LARGE_LABEL_SCALE = 1.2f
 private const val LARGE_GRID = 3
 private const val STANDARD_GRID = 4
+private const val ENTRY_DETAIL_LINES = 3
 private const val MAX_HISTORY = 24
 
 class RinvoShell(private val a: MainActivity) {
@@ -169,11 +183,27 @@ class RinvoShell(private val a: MainActivity) {
         a.border = colors.outlineVariant.toArgb()
         a.onAccent = colors.onPrimary.toArgb()
     }
+    private var backProgress by mutableFloatStateOf(0f)
+    private var trackingBack by mutableStateOf(false)
     private val pageBack = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = this@RinvoShell.back()
+        override fun handleOnBackStarted(backEvent: BackEventCompat) {
+            trackingBack = android.animation.ValueAnimator.areAnimatorsEnabled()
+        }
+        override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+            if (trackingBack) backProgress = backEvent.progress
+        }
+        override fun handleOnBackCancelled() {
+            trackingBack = false
+            backProgress = 0f
+        }
+        override fun handleOnBackPressed() {
+            handleOnBackCancelled()
+            this@RinvoShell.back()
+        }
     }
 
     fun display(title: String) {
+        pageBack.handleOnBackCancelled()
         commands.clear()
         screen = a.current
         caption = title
@@ -201,11 +231,15 @@ class RinvoShell(private val a: MainActivity) {
         }
     }
     fun install() {
-        a.enableEdgeToEdge()
+        val clear = android.graphics.Color.TRANSPARENT
+        val style = SystemBarStyle.auto(clear,clear) { a.dark }
+        a.enableEdgeToEdge(statusBarStyle=style,navigationBarStyle=style)
+        a.window.isNavigationBarContrastEnforced=false
         a.onBackPressedDispatcher.addCallback(a, pageBack)
         a.setContent {
             val current = panel ?: return@setContent
             RinvoTheme(a.dark, a.prefs().getBoolean(WALLPAPER_OPT_IN,false)) {
+                SideEffect { applyBarIcons(a.window,a.dark) }
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val scale = userScale(NavigationSettings.get(a,"scale"))
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
@@ -217,6 +251,9 @@ class RinvoShell(private val a: MainActivity) {
                     val nav = signed && !detail && screen != "settings" && screen != "pomodoro"
                     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.mandatorySystemGestures).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
                         val wide = maxWidth >= TabletWidth
+                        val back by animateFloatAsState(backProgress,
+                            animationSpec=if(trackingBack) snap() else tween(MotionTokens.short3,easing=MotionTokens.easing),
+                            label="返回手势")
                         val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
                         val header = !login && !atIndex && (detail || screen != "home")
                         val immersiveHome = !wide && !login && !detail && screen == "home"
@@ -238,13 +275,17 @@ class RinvoShell(private val a: MainActivity) {
                                     (dockPixels - keyboard).coerceAtLeast(0).toDp()
                                 } else Spacing.none
                                 CompositionLocalProvider(LocalDockSpace provides clearance, LocalPageTop provides if(immersiveHome) safeTop else Spacing.none) {
-                                    Column(Modifier.fillMaxSize().padding(top=if(immersiveHome) Spacing.none else safeTop).semantics { paneTitle=if(detail) caption else Ui.t(caption) }) {
+                                    Column(Modifier.fillMaxSize().graphicsLayer {
+                                        val ratio=1f-back*MotionTokens.backScale
+                                        scaleX=ratio
+                                        scaleY=ratio
+                                    }.padding(top=if(immersiveHome) Spacing.none else safeTop).semantics { paneTitle=if(detail) caption else Ui.t(caption) }) {
                                         if (header) {
                                             Row(Modifier.fillMaxWidth().testTag("pageHeader")
                                                 .heightIn(min=space.touch+space.xs).padding(start=space.xs,end=space.gutter),
                                                 verticalAlignment=Alignment.CenterVertically) {
                                                 IconButton(onClick={back()}) {
-                                                    Icon(Icons.Outlined.ChevronLeft,Ui.t("返回"))
+                                                    AppIcon(Icons.Outlined.ChevronLeft,Ui.t("返回"))
                                                 }
                                                 Text(if(detail) caption else Ui.t(caption),
                                                     modifier=Modifier.weight(1f).semantics { heading() },
@@ -331,7 +372,7 @@ class RinvoShell(private val a: MainActivity) {
                                         Box(Modifier.size(space.touch).background(
                                             if (current) colors.primary else colors.blush,
                                             MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
-                                            Icon(moduleIcon(id), null, tint = if (current) colors.onPrimary else colors.primary)
+                                            AppIcon(moduleIcon(id), null, tint = if (current) colors.onPrimary else colors.primary)
                                         }
                                         Text(Ui.t(name), textAlign = TextAlign.Center,
                                             style = MaterialTheme.typography.labelMedium)
@@ -365,13 +406,13 @@ class RinvoShell(private val a: MainActivity) {
                     Column(
                         Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(fill)
                             .selectable(selected, role = Role.Button) {
-                                if (home) openSection(sections.first()) else expanded = true
+                                if (home) openSection(sections.first()) else { a.pulse(); expanded = true }
                             }
                             .heightIn(min = space.touch).padding(vertical = space.xs),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(if (home) navIcons.first() else Icons.Outlined.Apps, Ui.t(if (home) "今日" else "应用启动器"), modifier=Modifier.size(space.icon), tint=ink)
+                        AppIcon(if (home) navIcons.first() else Icons.Outlined.Apps, Ui.t(if (home) "今日" else "应用启动器"), modifier=Modifier.size(space.icon), tint=ink)
                     }
                 }
             }
@@ -394,7 +435,7 @@ class RinvoShell(private val a: MainActivity) {
             Box(Modifier.width(width).height(spacing.lg).background(
                 if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                 MaterialTheme.shapes.extraLarge),contentAlignment=Alignment.Center) {
-                Icon(navIcons[sections.indexOf(item)],null,tint=if(selected) MaterialTheme.colorScheme.onPrimaryContainer
+                AppIcon(navIcons[sections.indexOf(item)],null,tint=if(selected) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(Ui.t(item.title),textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
@@ -423,10 +464,10 @@ internal fun Entry(label: String, value: String = "", selected: Boolean = false,
         Row(Modifier.heightIn(min=s.touch).padding(vertical=s.xs),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(start=if(selected)s.xs else s.none,end=s.xs),
                 verticalArrangement=Arrangement.spacedBy(s.xs/2)) {
-                Text(label,style=MaterialTheme.typography.titleMedium,color=if(selected)c.primary else c.onSurface)
-                if(value.isNotBlank()) Text(value,style=MaterialTheme.typography.bodyMedium,color=c.onSurfaceVariant)
+                Text(label,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,color=if(selected)c.primary else c.onSurface)
+                if(value.isNotBlank()) Text(value,maxLines=ENTRY_DETAIL_LINES,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium,color=c.onSurfaceVariant)
             }
-            Icon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
+            AppIcon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
         }
     }
     HorizontalDivider(color=c.surfaceContainerHighest)
@@ -475,9 +516,9 @@ private fun Directory(a: MainActivity, section: Section, current: String, modifi
                 contentColor=c.onSurface, color=if(current==id)c.blush else c.panelGlass) {
                 Row(Modifier.fillMaxWidth().heightIn(min=s.xxl).padding(horizontal=s.sm,vertical=s.xs),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.sm)) {
-                    Icon(symbol,null,tint=c.primary)
+                    AppIcon(symbol,null,tint=c.primary)
                     Text(Ui.t(name),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                    Icon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
+                    AppIcon(Icons.Outlined.ChevronRight,null,tint=c.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(s.xs))

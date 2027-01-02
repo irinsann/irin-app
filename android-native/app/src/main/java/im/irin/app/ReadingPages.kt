@@ -6,6 +6,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import android.app.AlarmManager
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.semantics.*
+import im.irin.app.ui.theme.MotionTokens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -115,12 +121,53 @@ internal class Reader(private val a: MainActivity) {
     }
 }
 
+private enum class ReadState { Initial, Refresh, Retry, Empty, Ready }
+
 @Composable
 internal fun Reader.Feedback(retry: () -> Unit) {
-    when {
-        loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        failed -> Entry(Ui.t("读取失败，点此重试"),onClick = retry)
-        rows.isEmpty() -> Text(Ui.t("暂无记录"),Modifier.padding(vertical = MaterialTheme.spacing.md), color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodyMedium)
+    val state=when {
+        failed -> ReadState.Retry
+        response==null && rows.isEmpty() -> ReadState.Initial
+        loading -> ReadState.Refresh
+        rows.isEmpty() -> ReadState.Empty
+        else -> ReadState.Ready
+    }
+    val space=MaterialTheme.spacing
+    val colors=MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().animateContentSize(tween(MotionTokens.short3,easing=MotionTokens.easing))) {
+        when (state) {
+            ReadState.Initial -> {
+                val label=Ui.t("正在加载…")
+                Column(Modifier.fillMaxWidth().padding(vertical=space.xs).semantics {
+                    contentDescription=label
+                    progressBarRangeInfo=ProgressBarRangeInfo.Indeterminate
+                },verticalArrangement=Arrangement.spacedBy(space.xs)) {
+                    Box(Modifier.width(space.xxxxl).height(space.sm).background(colors.surfaceContainerHighest,MaterialTheme.shapes.small))
+                    Box(Modifier.fillMaxWidth().height(space.xs).background(colors.surfaceContainerHigh,MaterialTheme.shapes.small))
+                }
+            }
+            ReadState.Refresh -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            ReadState.Retry -> Entry(Ui.t("读取失败，点此重试"),onClick = retry)
+            ReadState.Empty -> Text(Ui.t("暂无记录"),Modifier.padding(vertical=space.md),color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
+            ReadState.Ready -> Unit
+        }
+    }
+}
+
+// Repeated page boundaries and imported records can share an ID.
+internal fun <T> LazyListScope.recordItems(rows:List<T>, id:(T)->String, content:@Composable (T)->Unit) {
+    val counts=mutableMapOf<String,Int>()
+    val keys=rows.map {
+        val key=id(it)
+        val index=counts.getOrDefault(key,0)
+        counts[key]=index+1
+        "$key:$index"
+    }
+    items(rows.size,key={keys[it]}) { index ->
+        Column(Modifier.animateItem(fadeInSpec=tween(MotionTokens.short3),
+            placementSpec=tween(MotionTokens.short3,easing=MotionTokens.easing),fadeOutSpec=tween(MotionTokens.short3))) {
+            content(rows[index])
+        }
     }
 }
 
@@ -148,12 +195,12 @@ internal fun Today(a: MainActivity) {
             }
             Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(onClick={select(day.minusDays(1))}) { Icon(Icons.Outlined.ChevronLeft,Ui.t("前一天")) }
+                    IconButton(onClick={select(day.minusDays(1))}) { AppIcon(Icons.Outlined.ChevronLeft,Ui.t("前一天")) }
                     TextButton(modifier=Modifier.weight(1f),onClick = {
                         android.app.DatePickerDialog(a,{ _,year,month,date -> select(LocalDate.of(year,month+1,date)) },
                             day.year,day.monthValue-1,day.dayOfMonth).show()
                     }) { Text(Ui.date(day.toString())) }
-                    IconButton(onClick={select(day.plusDays(1))}) { Icon(Icons.Outlined.ChevronRight,Ui.t("后一天")) }
+                    IconButton(onClick={select(day.plusDays(1))}) { AppIcon(Icons.Outlined.ChevronRight,Ui.t("后一天")) }
                 }
             }
             if (day.toString()!=DiaryTime.today()) TextButton(onClick = { select(LocalDate.now(DiaryTime.ZONE)) }) { Text(Ui.t("回到今天")) }
@@ -189,13 +236,13 @@ internal fun Dates(a: MainActivity) {
     LazyColumn(state = a.shell.list(a.current),contentPadding = pageInsets()) {
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                EdgeAction(m.eventModes[mode],Modifier.weight(1f)) { a.sheet(Ui.t("显示事件"),m.eventModes) { mode = it; m.mode = it } }
+                EdgeAction(m.eventModes[mode],Modifier.weight(1f)) { a.sheet(Ui.t("显示事件"),m.eventModes) { if(mode!=it)a.pulse(); mode = it; m.mode = it } }
                 EdgeAction(Ui.t("添加倒数日"),end=true) { m.eventEdit(null) }
             }
             reader.Feedback { load() }
             if (events.isEmpty() && reader.rows.isNotEmpty()) Text(Ui.t("当前筛选没有结果"))
         }
-        items(events) { (event,days) ->
+        recordItems(events,{ it.first.optString("id") }) { (event,days) ->
             val title = (if (event.optInt("pinned")==1) Ui.t("置顶")+" · " else "") + event.optString("title")
             val repeat = if (event.optString("repeat")=="yearly") " · "+Ui.t("每年") else ""
             val label = when { days == 0L -> Ui.t("今天"); days > 0 -> Ui.days(days); else -> Ui.t("已过")+" "+(-days)+" "+Ui.t("天") }
@@ -229,7 +276,7 @@ internal fun Notes(a: MainActivity) {
             val filters = listOf(m.notesQ,m.noteFilter.first()).filter(String::isNotEmpty)
             if (filters.isNotEmpty()) Entry(filters.joinToString(),Ui.t("清除筛选")) { m.notesQ = ""; m.noteFilter[0] = ""; m.refresh() }
         }
-        items(reader.rows) { note ->
+        recordItems(reader.rows,{ it.optString("id") }) { note ->
             val title = (if (note.optInt("is_pinned")==1) Ui.t("置顶")+" · " else "") + m.first(note,"display_title","title")
             Entry(title.ifBlank { Ui.t("未命名") },m.date(note,"updated_at")+" "+m.brief(m.first(note,"excerpt","preview","content"))+" "+m.join(Api.array(note,"tags"))) {
                 val path = "/notes/notes/"+m.id(note)

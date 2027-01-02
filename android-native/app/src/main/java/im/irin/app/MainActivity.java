@@ -41,9 +41,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   localized.setLocale(java.util.Locale.forLanguageTag(Ui.language));
   super.attachBaseContext(base.createConfigurationContext(localized));
  }
- @Override public void onCreate(Bundle b){super.onCreate(b);NativeRuntime.verify();NavigationSettings.load(this);api=new Api(this);inbox=new Inbox(this);modules=new Modules(this);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);build();shell.install();Signals.setup(this);CloudTransfer.restore(api);CloudUpload.restore(this);if(b==null)handle(getIntent());if(staging)return;if(!api.loggedIn())loginPage();else if(!inbox.items().isEmpty())sharePage();else navigate(b!=null?b.getString("page","home"):"home");}
- @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);}
- @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);}
+ @Override public void onCreate(Bundle b){super.onCreate(b);NativeRuntime.verify();NavigationSettings.load(this);api=new Api(this);inbox=new Inbox(this);modules=new Modules(this);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);build();shell.install();Signals.setup(this);CloudTransfer.restore(api);CloudUpload.restore(this);if(b==null)handle(getIntent());else pendingShortcut=b.getString("shortcut");
+  if(staging)return;
+  if(!api.loggedIn())loginPage();
+  else if(pendingShortcut!=null)openShortcut();
+  else if(!inbox.items().isEmpty())sharePage();
+  else navigate(b!=null?b.getString("page","home"):"home");
+ }
+ @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("page",current);state.putString("shortcut",pendingShortcut);}
+ @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handle(i);if(pendingShortcut!=null){if(!api.loggedIn())loginPage();else if(hasWindowFocus())openShortcut();}}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(dark==((c.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES)||NavigationSettings.get(this,"mode")!=0)return;build();if(staging||uploading||"share".equals(current))sharePage();else if(api.loggedIn())navigate(current);else loginPage();}
  void returnToList(){navigate(current);}
  Typeface song;
@@ -63,21 +69,23 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   int ripple=(tint&0xffffff)|(dark?0x55000000:0x40000000);
   v.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),bg(c,radius,stroke),bg(Color.WHITE,radius,false)));
  }
- void pulse(){
+ private long lastFeedback;
+ void pulse(){feedback(HapticFeedbackConstants.SEGMENT_TICK);}
+ void confirmed(){feedback(HapticFeedbackConstants.CONFIRM);}
+ void feedback(int effect){
   int level=NavigationSettings.get(this,"haptic");
-  if(level<=0||level>3||!root.isHapticFeedbackEnabled())return;
-  try{
-   if(android.provider.Settings.System.getInt(getContentResolver(),"haptic_feedback_enabled",1)==0)return;
-   Vibrator motor=getSystemService(VibratorManager.class).getDefaultVibrator();
-   if(!motor.hasVibrator())return;
-   int strength=motor.hasAmplitudeControl()?new int[]{0,65,145,235}[level]:VibrationEffect.DEFAULT_AMPLITUDE;
-   motor.vibrate(VibrationEffect.createOneShot(new int[]{0,10,18,28}[level],strength),
-    new VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build());
-  }catch(RuntimeException ignored){/* Feedback is optional on vendor ROMs. */}
+  View target=getWindow().getDecorView();
+  long now=SystemClock.uptimeMillis();
+  if(level<=0||!target.isHapticFeedbackEnabled()||now-lastFeedback<ViewConfiguration.getTapTimeout())return;
+  if(effect==HapticFeedbackConstants.SEGMENT_TICK){
+   if(level==1)effect=HapticFeedbackConstants.SEGMENT_FREQUENT_TICK;
+   if(level==3)effect=HapticFeedbackConstants.VIRTUAL_KEY;
+  }
+  if(target.performHapticFeedback(effect))lastFeedback=now;
  }
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setBaselineAligned(false);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(ViewTokens.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?700:400,false));t.setLineSpacing(dp(1),1.05f);t.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);t.setFallbackLineSpacing(true);return t;}
+ TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setFontFeatureSettings("tnum");t.setText(s);t.setTextSize(ViewTokens.size(size,prefs().getInt("scale",0)));t.setTextColor(color);t.setTypeface(Typeface.create(song,bold?700:400,false));t.setLineSpacing(dp(1),1.05f);t.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(false);t.setFallbackLineSpacing(true);return t;}
  void gap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  void hgap(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(n),1));}
  void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
@@ -161,9 +169,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   epoch++;body.removeAllViews();pages.scrollTo(0,0);
   detail=subpage&&!"share".equals(current);
   pages.setOnScrollChangeListener((View.OnScrollChangeListener)null);
-
-
-
   pages.setPadding(0,dp(ViewTokens.GAP),0,dp(ViewTokens.EDGE));
   shell.display(title);
   if(same&&!wasDetail&&detail)listY=oldY;
@@ -171,7 +176,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   if(same&&!detail&&!wasDetail&&"belongings".equals(current))restorePosition(oldY);
   if(displayed!=null&&api.loggedIn()&&(!same||wasDetail!=detail)){
    pulse();
-
   }
   displayed=current;
   body.setFocusableInTouchMode(true);body.requestFocus();
@@ -338,14 +342,31 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
    Dialog dialog=browserWindow(d.browserUrl);loginDialog=dialog;
    pool.execute(()->{try{
     boolean ok=api.pollAccess(d,cancel);
-    handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();if(ok){modules.tick();toast("登录成功");if(!inbox.items().isEmpty())sharePage();else navigate("home");}});
+    handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();if(ok){modules.tick();toast("登录成功");if(pendingShortcut!=null)openShortcut();else if(!inbox.items().isEmpty())sharePage();else navigate("home");}});
    }catch(Exception e){handler.post(()->{if(isDestroyed()||cancel.get()||loginDialog!=dialog)return;dialog.dismiss();alert("登录未完成",message(e));});}});
   },()->loginStarting=false);
  }
  @Override protected void onStop(){closeLan();if(voice!=null&&voice.recording)voice.cancel();if(modules.playing!=null)modules.playing.pause();super.onStop();}
  @Override protected void onDestroy(){closePrivateWindows();closeLan();releaseInventory();if(voice!=null)voice.cancel();if(modules.playing!=null)modules.playing.release();if(notebook!=null)notebook.dialog.dismiss();if(editor!=null)editor.dialog.dismiss();if(loginCancel!=null)loginCancel.set(true);modules.images.shutdownNow();pool.shutdownNow();super.onDestroy();}
  final ImportQueue imports=new ImportQueue(this);
- void handle(Intent intent){imports.handle(intent);}
+ private String pendingShortcut;
+ void handle(Intent intent){
+  pendingShortcut=ShortcutActivity.route(intent);
+  if(pendingShortcut==null){imports.handle(intent);return;}
+  setIntent(new Intent(this,MainActivity.class));
+ }
+ @Override public void onWindowFocusChanged(boolean focused){
+  super.onWindowFocusChanged(focused);
+  if(focused&&pendingShortcut!=null&&api!=null&&api.loggedIn())openShortcut();
+ }
+ private void openShortcut(){
+  if(staging||isFinishing()||isDestroyed()||pendingShortcut==null)return;
+  String key=pendingShortcut;pendingShortcut=null;
+  if("quick".equals(key)){
+   navigate("home");
+   new QuickEntry(this).open("");
+  }else navigate(key);
+ }
  void stage(List<Uri> uris,String txt){imports.stage(uris,txt);}
  void sharePage(){imports.show();}
  void progress(String label,long n,long total){long now=SystemClock.elapsedRealtime();if(n!=total&&now-lastProgress<150)return;lastProgress=now;final int pct=total>0?(int)Math.min(100,n*100.0/total):0;handler.post(()->{if("share".equals(current))shell.setProgress(label+"  "+(total>0?pct+"%":bytes(n)));});}

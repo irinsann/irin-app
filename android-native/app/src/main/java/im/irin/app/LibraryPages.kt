@@ -39,6 +39,7 @@ import org.json.JSONObject
 import java.time.YearMonth
 import java.util.Locale
 
+private const val SUMMARY_DIGITS = 8
 internal typealias Action = Pair<String, () -> Unit>
 
 @Composable
@@ -47,12 +48,30 @@ internal fun SummaryStrip(vararg values:Pair<String,String>) {
     val c=MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth().padding(vertical=s.xs),shape=MaterialTheme.shapes.large,
         color=c.surfaceContainer,contentColor=c.onSurface) {
-        Row(Modifier.padding(s.sm),horizontalArrangement=Arrangement.spacedBy(s.xs)) {
-            values.forEach { (label,value) ->
-                Column(Modifier.weight(1f).semantics(mergeDescendants=true) {},
-                    verticalArrangement=Arrangement.spacedBy(s.xs/2)) {
-                    Text(value,style=MaterialTheme.typography.titleMedium)
-                    Text(label,style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(s.sm)) {
+            val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+            val wideNumbers = values.any { it.second.length > SUMMARY_DIGITS }
+            val cell = if(wideNumbers) s.xxxxl else s.xxxl
+            if(maxWidth < (cell*values.size + s.xs*(values.size-1))*scale) {
+                Column(verticalArrangement=Arrangement.spacedBy(s.xs)) {
+                    values.forEach { (label,value) ->
+                        Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){},
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+                            Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
+                            Text(value,Modifier.weight(2f),textAlign=androidx.compose.ui.text.style.TextAlign.End,
+                                style=MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            } else {
+                Row(horizontalArrangement=Arrangement.spacedBy(s.xs)) {
+                    values.forEach { (label,value) ->
+                        Column(Modifier.weight(1f).semantics(mergeDescendants=true) {},
+                            verticalArrangement=Arrangement.spacedBy(s.xs/2)) {
+                            Text(value,style=MaterialTheme.typography.titleMedium)
+                            Text(label,style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }
@@ -113,7 +132,7 @@ internal fun Ledger(a: MainActivity) {
             Title(Ui.t("流水"))
             journal.Feedback { read() }
         }
-        items(journal.rows) { tx ->
+        recordItems(journal.rows,{ it.optString("id") }) { tx ->
             val kind = when (tx.optString("tx_type")) {
                 "income" -> Ui.t("收入")
                 "transfer" -> Ui.t("转账")
@@ -160,7 +179,7 @@ internal fun Members(a: MainActivity) {
             reader.Feedback { load() }
             if (reader.rows.isNotEmpty() && sorted.isEmpty()) Text(Ui.t("没有匹配的会员"))
         }
-        items(sorted) { member ->
+        recordItems(sorted,{ it.optString("id") }) { member ->
             val expiry = m.s(member,"expiry_date")
             val days = member.optInt("days_left")
             val status = when { expiry.isBlank() -> "";days<0 -> Ui.t("已过期");days==0 -> Ui.t("今日到期");else -> Ui.days(days.toLong()) }
@@ -206,7 +225,7 @@ internal fun FilesPage(a: MainActivity) {
             else Title(views[m.driveView] ?: m.driveQuery)
             reader.Feedback { load(reader.next.coerceAtLeast(0)) }
         }
-        items(reader.rows) { node ->
+        recordItems(reader.rows,{ it.optString("id") }) { node ->
             val directory = node.optString("kind")=="folder"
             val name = node.optString("name")
             val actions = listOf(Ui.t("查看详情"),Ui.t("复制名称"))
@@ -215,7 +234,8 @@ internal fun FilesPage(a: MainActivity) {
             Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
                 .combinedClickable(
                     onLongClickLabel = Ui.t("更多"),
-                    onLongClick = { a.sheet(name,actions.toTypedArray()) { if(it==0)m.driveDetail(node) else a.copy(name) } },
+                    hapticFeedbackEnabled = false,
+                    onLongClick = { a.feedback(android.view.HapticFeedbackConstants.LONG_PRESS); a.sheet(name,actions.toTypedArray()) { if(it==0)m.driveDetail(node) else a.copy(name) } },
                     onClick = {
                         when {
                             m.driveView=="trash" -> m.driveDetail(node)
@@ -230,7 +250,7 @@ internal fun FilesPage(a: MainActivity) {
                 ).heightIn(min=space.xxl).padding(vertical=space.xs),
                 horizontalArrangement=Arrangement.spacedBy(space.sm),
                 verticalAlignment=Alignment.CenterVertically) {
-                Icon(when {
+                AppIcon(when {
                     directory -> Icons.Outlined.Folder
                     FileKind.photo(node) -> Icons.Outlined.Image
                     else -> Icons.Outlined.InsertDriveFile
@@ -241,7 +261,7 @@ internal fun FilesPage(a: MainActivity) {
                     Text(listOf(if(directory) Ui.t("文件夹") else MainActivity.bytes(node.optLong("size")),
                         m.date(node,"updated_at"),Api.str(node,"note"),m.join(Api.array(node,"tags")))
                         .filter { it.isNotBlank() }.joinToString(" · "),
-                        style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                        maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                 }
             }
             HorizontalDivider(color=colors.surfaceContainerHighest)
@@ -300,7 +320,7 @@ internal fun HostingTile(modifier: Modifier, name: String, video: Boolean, live:
     Column(modifier.clip(MaterialTheme.shapes.medium).clickable(onClick=open)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)
             .background(c.surfaceContainerHigh), contentAlignment=Alignment.Center) {
-            Icon(if(video) Icons.Outlined.PlayCircle else Icons.Outlined.Image,null,
+            AppIcon(if(video) Icons.Outlined.PlayCircle else Icons.Outlined.Image,null,
                 Modifier.size(s.lg), tint=c.onSurfaceVariant)
             if(!video) AndroidView(factory = { context ->
                 ImageView(context).apply {
@@ -339,12 +359,12 @@ internal fun Journal(a: MainActivity) {
                     modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.medium,color=c.surfaceContainer) {
                     Row(Modifier.heightIn(min=s.touch).padding(horizontal=s.xs),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(s.xs)) {
-                        Icon(Icons.Outlined.Search,null,tint=c.onSurfaceVariant)
+                        AppIcon(Icons.Outlined.Search,null,tint=c.onSurfaceVariant)
                         Text(Ui.t("搜索日迹"),style=MaterialTheme.typography.bodyMedium,color=c.onSurfaceVariant)
                     }
                 }
-                IconButton(onClick={m.recall()}) { Icon(Icons.Outlined.AutoAwesome,Ui.t("AI 回忆")) }
-                IconButton(onClick={m.calendar(YearMonth.now(DiaryTime.ZONE))}) { Icon(Icons.Outlined.CalendarMonth,Ui.t("日历")) }
+                IconButton(onClick={m.recall()}) { AppIcon(Icons.Outlined.AutoAwesome,Ui.t("AI 回忆")) }
+                IconButton(onClick={m.calendar(YearMonth.now(DiaryTime.ZONE))}) { AppIcon(Icons.Outlined.CalendarMonth,Ui.t("日历")) }
                 IconButton(onClick={
                     a.sheet(Ui.t("更多"),arrayOf(Ui.t("标签与足迹"),Ui.t("回顾与导出"),if(m.diaryTrash)Ui.t("返回日迹") else Ui.t("回收站"))) {
                         when(it) {
@@ -353,7 +373,7 @@ internal fun Journal(a: MainActivity) {
                             else -> {m.diaryTrash=!m.diaryTrash;m.refresh()}
                         }
                     }
-                }) { Icon(Icons.Outlined.MoreHoriz,Ui.t("更多")) }
+                }) { AppIcon(Icons.Outlined.MoreHoriz,Ui.t("更多")) }
             }
             if(m.diaryTrash) Entry(Ui.t("回收站"),Ui.t("返回日迹")) { m.diaryTrash=false;m.refresh() }
             else stats.response?.optJSONObject("stats")?.let {
@@ -373,7 +393,7 @@ internal fun Journal(a: MainActivity) {
                 Text(Ui.date(day),Modifier.padding(top=s.sm,bottom=s.xs).semantics { heading() },
                     style=MaterialTheme.typography.headlineSmall)
             }
-            Surface(onClick={m.diaryDetail(post)},modifier=Modifier.fillMaxWidth().padding(bottom=s.sm),
+            Surface(onClick={m.diaryDetail(post)},modifier=Modifier.animateItem().fillMaxWidth().padding(bottom=s.sm),
                 shape=MaterialTheme.shapes.large,color=c.surfaceContainerLow,
                 border=androidx.compose.foundation.BorderStroke(s.hairline,c.surfaceContainerHighest)) {
                 Column(Modifier.fillMaxWidth().padding(s.sm)) {
@@ -381,17 +401,17 @@ internal fun Journal(a: MainActivity) {
                     Row(Modifier.padding(bottom=s.xs),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(s.xs)) {
                         if(time.isNotBlank()) {
-                            Icon(Icons.Outlined.Schedule,null,Modifier.size(s.sm),tint=c.primary)
+                            AppIcon(Icons.Outlined.Schedule,null,Modifier.size(s.inlineIcon),tint=c.primary)
                             Text(time,style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant)
                         }
                         if(post.optBoolean("pinned") || post.optInt("pinned")==1)
-                            Icon(Icons.Outlined.PushPin,Ui.t("置顶"),Modifier.size(s.sm),tint=c.primary)
+                            AppIcon(Icons.Outlined.PushPin,Ui.t("置顶"),Modifier.size(s.inlineIcon),tint=c.primary)
                     }
                     key(post) { AndroidView(factory = { m.a.col().apply { m.diaryPost(this,post,false) } }, modifier=Modifier.fillMaxWidth()) }
                     val place=Api.location(post)
                     if(place.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(s.xs)) {
-                        Icon(Icons.Outlined.LocationOn,null,Modifier.size(s.sm),tint=c.onSurfaceVariant)
+                        AppIcon(Icons.Outlined.LocationOn,null,Modifier.size(s.inlineIcon),tint=c.onSurfaceVariant)
                         Text(place,maxLines=1,overflow=TextOverflow.Ellipsis,
                             style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
                     }
@@ -409,7 +429,7 @@ internal fun Journal(a: MainActivity) {
         elevation=FloatingActionButtonDefaults.elevation(MaterialTheme.spacing.elevation,MaterialTheme.spacing.elevation,
             MaterialTheme.spacing.elevation,MaterialTheme.spacing.elevation),
         containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary) {
-        Icon(Icons.Outlined.Edit,Ui.t("写日迹"))
+        AppIcon(Icons.Outlined.Edit,Ui.t("写日迹"))
     }
     }
 }
@@ -464,7 +484,7 @@ internal fun Focus(a: MainActivity) {
                     if(ready) m.startTimerForm(modes[active])
                     else {m.pauseOrResume();paused=m.timer.optBoolean("paused")}
                 },modifier=Modifier.weight(1f).heightIn(min=MaterialTheme.spacing.touch)) {
-                    Icon(if(ready || paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,null)
+                    AppIcon(if(ready || paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,null)
                     Text(if(ready) Ui.t("开始") else if(paused) Ui.t("继续") else Ui.t("暂停"))
                 }
                 FilledTonalButton(onClick={
@@ -486,7 +506,7 @@ internal fun Focus(a: MainActivity) {
             ActivityChart(history.rows,true)
             Title(Ui.t("专注记录"))
         }
-        items(history.rows) { session ->
+        recordItems(history.rows,{ it.optString("id") }) { session ->
             val type=when(session.optString("type")) { "focus" -> Ui.t("专注");"short_break" -> Ui.t("短休");else -> Ui.t("长休") }
             Entry(type+" · "+session.optInt("actual_seconds")/SECONDS+" "+Ui.t("分钟")+" "+m.s(session,"tag"),
                 m.s(session,"local_date")+" "+m.s(session,"note")) { m.sessionDetail(session) }

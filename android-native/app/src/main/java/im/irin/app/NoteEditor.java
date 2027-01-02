@@ -101,7 +101,7 @@ final class NoteEditor {
  }
  void saveNote(){
   if(busy)return;JSONObject b=payload();lock(true);
-  a.run(()->note==null?a.api.post("/notes/notes",b):a.api.patch("/notes/notes/"+path(noteId),b),r->{dialog.dismiss();m.noteDetail(item(r,"note"));},()->lock(false));
+  a.run(()->note==null?a.api.post("/notes/notes",b):a.api.patch("/notes/notes/"+path(noteId),b),r->{dialog.dismiss();a.confirmed();m.noteDetail(item(r,"note"));},()->lock(false));
  }
  void exit(){
   if(busy)return;

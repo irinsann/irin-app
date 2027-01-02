@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package im.irin.app
 
 import im.irin.app.ui.theme.blush
@@ -162,9 +163,12 @@ internal fun Assistant(a:MainActivity,page:String) {
         else state.scrollToItem(0)
     }
     BackHandler(saved) { saved=false }
-    Column(Modifier.fillMaxSize().padding(horizontal=space.sm).padding(bottom=LocalDockSpace.current)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=space.sm).padding(bottom=LocalDockSpace.current)) {
+    val compactInput=WindowInsets.isImeVisible && maxHeight < space.dial
+    SideEffect { input.maxLines=if(compactInput) 1 else INPUT_LINES }
+    Column(Modifier.fillMaxSize()) {
         if(saved) EdgeAction(Ui.t("返回原文")) { saved=false }
-        if(!vm.chat && !saved) {
+        if(!vm.chat && !saved && !compactInput) {
             Spacer(Modifier.height(space.sm))
             Surface(Modifier.fillMaxWidth().testTag("languagePair"),shape=MaterialTheme.shapes.large,
                 color=colors.surfaceContainer,contentColor=colors.onSurface) {
@@ -174,7 +178,7 @@ internal fun Assistant(a:MainActivity,page:String) {
                     }
                     IconButton(onClick={vm.direction(vm.target,vm.source)},
                         enabled=!vm.pending && vm.source!=LanguagePicker.AUTO) {
-                        Icon(Icons.Outlined.SwapHoriz,Ui.t("交换语言"))
+                        AppIcon(Icons.Outlined.SwapHoriz,Ui.t("交换语言"))
                     }
                     LanguageChoice(if(page=="lookup")Ui.t("释义") else Ui.t("译文"),vm.target,!vm.pending,Modifier.weight(1f).fillMaxHeight().testTag("targetChoice")) {
                         LanguagePicker.open(a,false){vm.direction(vm.source,it)}
@@ -194,9 +198,9 @@ internal fun Assistant(a:MainActivity,page:String) {
                     modifier=Modifier.fillMaxWidth())
                 if(row.optBoolean("truncated")) Text(Ui.t("已达到单次输出上限"),style=MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    IconButton(onClick={a.copy(row.optString("text"))}) { Icon(Icons.Outlined.ContentCopy,Ui.t("复制")) }
+                    IconButton(onClick={a.copy(row.optString("text"))}) { AppIcon(Icons.Outlined.ContentCopy,Ui.t("复制")) }
                     if(!saved) IconButton(onClick={Intelligence.usage(a,vm.turns,row)}) {
-                        Icon(Icons.Outlined.BarChart,Ui.t("用量"))
+                        AppIcon(Icons.Outlined.BarChart,Ui.t("用量"))
                     }
                     if(!vm.chat) TextButton(onClick={ vm.star(row,saved) }) { Text(if(saved)Ui.t("移除") else Ui.t("收藏")) }
                 }
@@ -213,8 +217,9 @@ internal fun Assistant(a:MainActivity,page:String) {
             }
         }
         if(vm.error.isNotBlank()) Text(vm.error,Modifier.semantics { liveRegion=LiveRegionMode.Polite },
-            color=colors.error,style=MaterialTheme.typography.bodySmall)
+            maxLines=2,overflow=TextOverflow.Ellipsis,color=colors.error,style=MaterialTheme.typography.bodySmall)
         if(!saved) {
+            if(!compactInput) {
             val retry=!vm.loading && vm.models.isEmpty()
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(
@@ -224,19 +229,21 @@ internal fun Assistant(a:MainActivity,page:String) {
                 }
             }.heightIn(min=space.touch),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(space.xs)) {
-                Icon(Icons.Outlined.AutoAwesome,Ui.t("模型"),Modifier.size(space.icon),tint=colors.primary)
+                AppIcon(Icons.Outlined.AutoAwesome,Ui.t("模型"),Modifier.size(space.icon),tint=colors.primary)
                 Text(vm.model?.optString("name") ?: if(vm.loading)Ui.t("加载中…") else Ui.t("加载失败，点此重试"),
                     Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,
                     color=if(retry)colors.error else colors.onSurface,maxLines=2,overflow=TextOverflow.Ellipsis)
-                if(!vm.loading) Icon(if(retry)Icons.Outlined.Refresh else Icons.Outlined.ExpandMore,null,
+                if(!vm.loading) AppIcon(if(retry)Icons.Outlined.Refresh else Icons.Outlined.ExpandMore,null,
                     tint=colors.onSurfaceVariant)
             }
             IconButton(onClick={ if(vm.chat) vm.clear(input) else saved=true }) {
-                Icon(if(vm.chat) Icons.Outlined.Edit else Icons.Outlined.BookmarkBorder,
+                AppIcon(if(vm.chat) Icons.Outlined.Edit else Icons.Outlined.BookmarkBorder,
                     if(vm.chat) Ui.t("新对话") else Ui.t("收藏夹"),tint=colors.primary)
             }
             }
+            }
             Composer(a,vm,input)
+        }
         }
     }
 }
@@ -251,7 +258,7 @@ private fun LanguageChoice(label:String,value:String,enabled:Boolean,modifier:Mo
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(Ui.t(value),Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,
                 style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface)
-            Icon(Icons.Outlined.ExpandMore,null,Modifier.size(s.sm),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            AppIcon(Icons.Outlined.ExpandMore,null,Modifier.size(s.sm),tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -280,11 +287,11 @@ private fun Composer(a:MainActivity,vm:Conversation,input:EditText) {
         contentColor=MaterialTheme.colorScheme.onSurface,border=MaterialTheme.colorScheme.glassEdge) {
         Row(Modifier.padding(s.xs),verticalAlignment=Alignment.Bottom) {
             Box {
-                IconButton(enabled=!vm.pending,onClick={menu=true}) { Icon(Icons.Outlined.Add,Ui.t("附加功能")) }
+                IconButton(enabled=!vm.pending,onClick={menu=true}) { AppIcon(Icons.Outlined.Add,Ui.t("附加功能")) }
                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                    DropdownMenuItem(text={Text(Ui.t("语音输入"))},leadingIcon={Icon(Icons.Outlined.Mic,null)},
+                    DropdownMenuItem(text={Text(Ui.t("语音输入"))},leadingIcon={AppIcon(Icons.Outlined.Mic,null)},
                         onClick={menu=false;a.dictate(input)})
-                    DropdownMenuItem(text={Text(Ui.t("粘贴文本"))},leadingIcon={Icon(Icons.Outlined.ContentPaste,null)},
+                    DropdownMenuItem(text={Text(Ui.t("粘贴文本"))},leadingIcon={AppIcon(Icons.Outlined.ContentPaste,null)},
                         onClick={
                             menu=false
                             input.requestFocus()
@@ -296,8 +303,8 @@ private fun Composer(a:MainActivity,vm:Conversation,input:EditText) {
                 modifier=Modifier.weight(1f).padding(horizontal=s.xs))
             FilledIconButton(enabled=vm.pending || vm.model!=null,
                 onClick={ if(vm.pending) vm.stop() else vm.request(input) }) {
-                if(vm.pending) Icon(Icons.Outlined.Stop,Ui.t("停止"))
-                else Icon(Icons.Outlined.ArrowUpward,when(vm.page){"chat"->Ui.t("发送");"lookup"->Ui.t("查词");else->Ui.t("翻译")})
+                if(vm.pending) AppIcon(Icons.Outlined.Stop,Ui.t("停止"))
+                else AppIcon(Icons.Outlined.ArrowUpward,when(vm.page){"chat"->Ui.t("发送");"lookup"->Ui.t("查词");else->Ui.t("翻译")})
             }
         }
     }

@@ -52,8 +52,8 @@ internal fun Gallery(shelf:MediaShelf) {
                     Box(Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.medium).semantics {
                         contentDescription=item.name() ?: Ui.t("媒体")
                         selected=index>=0
-                    }.combinedClickable(enabled=shelf.dialog.enabled,
-                        onClickLabel=Ui.t("选择"),onClick={shelf.toggle(item)},onLongClickLabel=Ui.t("预览"),onLongClick={shelf.preview(item)})) {
+                    }.combinedClickable(enabled=shelf.dialog.enabled,hapticFeedbackEnabled=false,
+                        onClickLabel=Ui.t("选择"),onClick={shelf.toggle(item)},onLongClickLabel=Ui.t("预览"),onLongClick={shelf.a.feedback(android.view.HapticFeedbackConstants.LONG_PRESS);shelf.preview(item)})) {
                         if (!item.video()) AsyncImage(model=uri,contentDescription=null,modifier=Modifier.fillMaxSize(),
                             onError={failed=true},contentScale=ContentScale.Crop)
                         else image?.let { Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }

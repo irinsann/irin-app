@@ -31,9 +31,17 @@ internal fun ActivityChart(rows: List<JSONObject>, focus: Boolean) {
             }
     }
     if(points.size < 2 || points.none { it.second > 0 }) return
-    var open by rememberSaveableChart()
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Entry(Ui.t(if(focus) "专注时长" else "支出")+" · "+Ui.t("已载入记录"),points.first().first+" – "+points.last().first) { open = !open }
-    if(!open) return
+    androidx.compose.animation.AnimatedVisibility(visible=open,
+        enter=androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(im.irin.app.ui.theme.MotionTokens.short3)),
+        exit=androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(im.irin.app.ui.theme.MotionTokens.short3))) {
+        Column { ChartBody(points,focus) }
+    }
+}
+
+@Composable
+private fun ChartBody(points: List<Pair<String,Double>>,focus:Boolean) {
     val producer = remember { CartesianChartModelProducer() }
     LaunchedEffect(points) {
         producer.runTransaction { columnSeries { series(points.map { it.second }) } }
@@ -52,4 +60,3 @@ internal fun ActivityChart(rows: List<JSONObject>, focus: Boolean) {
         }
     }
 }
-@Composable private fun rememberSaveableChart() = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }

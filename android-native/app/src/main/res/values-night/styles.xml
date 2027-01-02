@@ -3,11 +3,11 @@
  <item name="android:scrollbars">none</item>
  <item name="android:fontFamily">sans</item>
  <item name="android:windowLightStatusBar">false</item>
- <item name="android:statusBarColor">#09090B</item>
- <item name="android:navigationBarColor">#09090B</item>
+ <item name="android:statusBarColor">@android:color/transparent</item>
+ <item name="android:navigationBarColor">@android:color/transparent</item>
  <item name="android:windowLightNavigationBar">false</item>
  <item name="android:colorAccent">#FCA5A5</item>
  <item name="android:windowActionModeOverlay">false</item>
- <item name="android:windowBackground">#09090B</item>
+ <item name="android:windowBackground">@color/night</item>
 </style>
 </resources>

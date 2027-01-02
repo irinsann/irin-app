@@ -1,0 +1,6 @@
+<resources>
+    <string name="shortcut_quick">빠른 기록</string>
+    <string name="shortcut_chat">AI 채팅</string>
+    <string name="shortcut_countdown">디데이</string>
+    <string name="shortcut_pomodoro">집중 타이머</string>
+</resources>

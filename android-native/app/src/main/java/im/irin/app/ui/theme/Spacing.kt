@@ -10,6 +10,7 @@ object Spacing {
     val xs = 8.dp
     val sm = 16.dp
     val md = 16.dp
+    val inlineIcon = sm
     val icon = 24.dp
     val dial = 288.dp
     val lg = 32.dp

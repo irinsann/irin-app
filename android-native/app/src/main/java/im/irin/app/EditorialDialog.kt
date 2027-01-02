@@ -56,7 +56,7 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
                         Column(Modifier.padding(horizontal=s.sm,vertical=if(compact) s.xs else s.none)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
                                 EdgeAction(Ui.t("关闭"),enabled=enabled) { leave() }
-                                Text(title,Modifier.weight(1f).padding(horizontal=s.xs),style=MaterialTheme.typography.headlineSmall)
+                                Text(title,Modifier.weight(1f).padding(horizontal=s.xs),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.headlineSmall)
                                 if(positive.isNotEmpty()) EdgeAction(if(enabled)buttonLabel.ifEmpty { positive } else Ui.t("处理中…"),
                                     end=true,enabled=enabled && actionEnabled) { action.run() }
                             }
@@ -109,6 +109,11 @@ class EditorialDialog(private val a:MainActivity) : ComponentDialog(a) {
 
     override fun onStart() {
         super.onStart()
+        window?.let {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(it,false)
+            it.isNavigationBarContrastEnforced=false
+            applyBarIcons(it,a.dark)
+        }
         window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT)
     }
 }

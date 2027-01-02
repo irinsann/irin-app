@@ -23,14 +23,19 @@ private const val PIN_LENGTH = 12
 
 @Composable
 internal fun Transfers(a: MainActivity) {
-    val lan = a.lan ?: return
+    val lan = a.lan
+    if(lan==null) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        return
+    }
     val transfer = lan.presentation
     LazyColumn(contentPadding = pageInsets()) {
         item {
             Text(transfer.identity)
             Text(transfer.status,Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style=MaterialTheme.typography.bodyMedium)
-            if (transfer.progress>0f) LinearProgressIndicator(progress={transfer.progress},modifier=Modifier.fillMaxWidth())
+            if(transfer.status==Ui.t("正在准备加密连接…")) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (transfer.progress>0f) LinearProgressIndicator(progress={transfer.progress},modifier=Modifier.fillMaxWidth())
             Entry(transfer.selection,Ui.t("选择文件")) { lan.pick() }
             if (a.imports.lanFiles.isNotEmpty()) Entry(Ui.t("返回导入队列")) { a.sharePage() }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {

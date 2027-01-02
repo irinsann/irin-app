@@ -88,6 +88,6 @@ final class Planner {
    JSONObject rec=(JSONObject)data.remove("record");
    if(rec!=null){rec.put("member_id",str(old,"id"));if(last.has("id"))a.api.patch("/subscriptions/records/"+m.id(last),rec);else a.api.post("/subscriptions/records",rec);}
    return a.api.patch("/subscriptions/members/"+m.id(old),data);
-  },res->{if(!sub)a.selectedDay=LocalDate.parse(str(data,"target_date"));a.toast("已保存");m.refresh();if(queue!=null)queue.saved();},()->{if(queue!=null)queue.reset();});});
+  },res->{if(!sub)a.selectedDay=LocalDate.parse(str(data,"target_date"));a.confirmed();a.toast("已保存");m.refresh();if(queue!=null)queue.saved();},()->{if(queue!=null)queue.reset();});});
  }
 }

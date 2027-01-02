@@ -13,7 +13,7 @@ private val body = FontFamily.Default
 val codeFamily = FontFamily(Font(R.font.jetbrains_mono))
 
 private fun face(size: Int, line: Int, family: FontFamily, weight: FontWeight) =
-    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontFeatureSettings = "tnum", fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 internal val compactType = typeScale(headline,body)
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
@@ -43,3 +43,4 @@ private fun typeScale(headline: FontFamily, body: FontFamily) = Typography(
 )
 
 internal fun userScale(index: Int) = when (index) { 1 -> 1.09f; 2 -> 1.18f; else -> 1f }
+

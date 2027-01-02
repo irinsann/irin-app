@@ -24,6 +24,10 @@ class WorkspaceTest {
         app.runOnIdle {
             val a=app.activity
             check(!a.api.loggedIn())
+            val shortcuts=a.getSystemService(android.content.pm.ShortcutManager::class.java).manifestShortcuts
+            check(shortcuts.map { it.id }.toSet()==setOf("quick","countdown","chat","pomodoro"))
+            shortcuts.forEach { check(ShortcutActivity.route(it.intent)==it.id && !it.shortLabel.isNullOrBlank()) }
+            check(ShortcutActivity.route(android.content.Intent("im.irin.app.shortcut.unknown"))==null)
             val group=a.col()
             ReplyMarkdown(a,true).show(group,"# Heading\n\n**Preview**")
             check((group.getChildAt(0) as android.widget.TextView).text.toString()=="Heading")
@@ -66,7 +70,6 @@ class WorkspaceTest {
                 check(activity.onBackPressedDispatcher.hasEnabledCallbacks()) { "No return handler on ${activity.current}" }
             }
             val active=app.runOnIdle { app.activity.hasWindowFocus() }
-            println("Back test destination=$destination windowFocused=$active")
             if(active) {
                 val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(
@@ -177,6 +180,19 @@ class WorkspaceTest {
         app.waitForIdle()
         app.runOnIdle { app.activity.modules.noteEdit(null) }
         app.onNodeWithText(Ui.t("预览")).assertExists()
+        app.onNodeWithText(Ui.t("关闭")).performClick()
+        app.waitForIdle()
+        for (page in listOf("countdown","pomodoro","chat","quick")) {
+            app.runOnIdle {
+                val host=app.activity
+                host.startActivity(android.content.Intent(host,ShortcutActivity::class.java)
+                    .setAction("im.irin.app.shortcut.$page")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
+            app.waitUntil(10000) { app.activity.current == (if(page=="quick") "home" else page) }
+            app.waitForIdle()
+        }
+        app.onNodeWithText(Ui.t("智能记录")).assertExists()
         app.onNodeWithText(Ui.t("关闭")).performClick()
         app.waitForIdle()
     }

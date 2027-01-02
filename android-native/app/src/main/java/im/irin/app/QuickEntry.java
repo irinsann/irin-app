@@ -55,7 +55,7 @@ final class QuickEntry {
  private void present(){
   if(sheet.scroll.getParent() instanceof android.view.ViewGroup group)group.removeView(sheet.scroll);
   dialog=new EditorialDialog(a);
-  dialog.editor(inventoryOnly?"归物 · 智能记录":"智能记录",sheet.scroll,"生成草稿",this::submit);
+  dialog.editor(inventoryOnly?Ui.t("归物")+" · "+Ui.t("智能记录"):Ui.t("智能记录"),sheet.scroll,"生成草稿",this::submit);
   dialog.show();preview();
  }
  void preview(){

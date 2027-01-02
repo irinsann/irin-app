@@ -1,0 +1,22 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="quick" android:shortcutShortLabel="@string/shortcut_quick"
+        android:icon="@drawable/shortcut_quick">
+        <intent android:action="im.irin.app.shortcut.quick" android:targetPackage="im.irin.app"
+            android:targetClass="im.irin.app.ShortcutActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="chat" android:shortcutShortLabel="@string/shortcut_chat"
+        android:icon="@drawable/shortcut_chat">
+        <intent android:action="im.irin.app.shortcut.chat" android:targetPackage="im.irin.app"
+            android:targetClass="im.irin.app.ShortcutActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="countdown" android:shortcutShortLabel="@string/shortcut_countdown"
+        android:icon="@drawable/shortcut_countdown">
+        <intent android:action="im.irin.app.shortcut.countdown" android:targetPackage="im.irin.app"
+            android:targetClass="im.irin.app.ShortcutActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="pomodoro" android:shortcutShortLabel="@string/shortcut_pomodoro"
+        android:icon="@drawable/shortcut_pomodoro">
+        <intent android:action="im.irin.app.shortcut.pomodoro" android:targetPackage="im.irin.app"
+            android:targetClass="im.irin.app.ShortcutActivity"/>
+    </shortcut>
+</shortcuts>

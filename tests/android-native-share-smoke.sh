@@ -6,6 +6,19 @@ adb shell cmd package resolve-activity --brief -a android.intent.action.SEND -t 
 grep -Eq 'im\.irin\.app/(im\.irin\.app)?\.MainActivity' /tmp/irin-share-target.txt
 adb shell cmd package resolve-activity --brief -a android.intent.action.SEND_MULTIPLE -t image/jpeg -p im.irin.app | tee /tmp/irin-share-multi-target.txt
 grep -Eq 'im\.irin\.app/(im\.irin\.app)?\.MainActivity' /tmp/irin-share-multi-target.txt
+# A shortcut may open the login surface but must never skip authentication.
+adb shell am force-stop im.irin.app
+adb shell am start -W -n im.irin.app/.ShortcutActivity -a im.irin.app.shortcut.chat
+for i in $(seq 1 8); do
+  adb shell uiautomator dump /sdcard/irin-shortcut.xml >/dev/null || true
+  if adb shell cat /sdcard/irin-shortcut.xml | grep -E 'Sign in to Rinvo|登录 Rinvo|Rinvo にログイン|Rinvo 로그인' >/dev/null; then
+    echo "PASS: cold app shortcut requires login"
+    break
+  fi
+  if [ "$i" = 8 ]; then exit 1; fi
+  sleep 1
+done
+adb shell rm -f /sdcard/irin-shortcut.xml
 adb shell am start -W -n im.irin.app/.MainActivity
 adb shell am start -W -n im.irin.app/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "Irin-share-smoke"
 for i in $(seq 1 12); do
