@@ -445,6 +445,15 @@ final class Ui {
    case "分期台账" -> "ja".equals(lang)?"分割払い":"ko".equals(lang)?"할부 내역":"Installments";
    case "运行备份" -> "ja".equals(lang)?"今すぐバックアップ":"ko".equals(lang)?"지금 백업":"Back up now";
    case "导出流水" -> "ja".equals(lang)?"取引を出力":"ko".equals(lang)?"거래 내보내기":"Export transactions";
+   case "放弃未保存的日迹修改？" -> "ja".equals(lang)?"未保存の変更を破棄しますか？":"ko".equals(lang)?"저장하지 않은 일기 변경 사항을 버릴까요?":"Discard unsaved journal changes?";
+   case "正在聆听" -> "ja".equals(lang)?"録音中":"ko".equals(lang)?"녹음 중":"Listening";
+   case "秒" -> "ja".equals(lang)?"秒":"ko".equals(lang)?"초":"s";
+   case "语音输入需要麦克风权限" -> "ja".equals(lang)?"音声入力にはマイクの許可が必要です。":"ko".equals(lang)?"음성 입력에는 마이크 권한이 필요합니다.":"Allow microphone access for voice input.";
+   case "正在开启麦克风…" -> "ja".equals(lang)?"マイクを準備中…":"ko".equals(lang)?"마이크 준비 중…":"Starting microphone…";
+   case "结束并识别" -> "ja".equals(lang)?"文字起こし":"ko".equals(lang)?"텍스트 변환":"Transcribe";
+   case "正在识别…" -> "ja".equals(lang)?"文字起こし中…":"ko".equals(lang)?"변환 중…":"Transcribing…";
+   case "插入文字" -> "ja".equals(lang)?"挿入":"ko".equals(lang)?"텍스트 삽입":"Insert text";
+   case "结束后交由 Cloudflare 识别，满 60 秒自动发送。取消可丢弃录音。" -> "ja".equals(lang)?"終了時または60秒後に音声を Cloudflare に送信して文字起こしします。キャンセルで破棄できます。":"ko".equals(lang)?"종료 시 또는 60초 후 음성이 Cloudflare로 전송됩니다. 취소하면 녹음이 삭제됩니다.":"Audio is sent to Cloudflare for transcription when you finish or after 60 seconds. Cancel to discard.";
    default -> key;
   };
  }

@@ -56,7 +56,7 @@ final class DiaryEditor {
    if(!body.getText().toString().equals(str(j,"content"))||!local.isEmpty()||kept.size()!=media.length()
        ||!place.getText().toString().equals(Api.location(j))||pin.isChecked()!=(j.optInt("pinned")==1||j.optBoolean("pinned"))
        ||!day.getText().toString().equals(old==null?DiaryTime.today():str(j,"entry_date")))
-    a.confirm("放弃未保存的日迹修改？",dialog::dismiss);
+    a.confirm(Ui.t("放弃未保存的日迹修改？"),dialog::dismiss);
    else dialog.dismiss();
   });
   dialog.setOnDismissListener(d->{for(Uri u:local)StillProvider.discard(a,u);if(cancel!=null)cancel.cancel();if(a.editor==this)a.editor=null;});

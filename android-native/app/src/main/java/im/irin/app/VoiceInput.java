@@ -29,7 +29,7 @@ final class VoiceInput {
   public void run(){
    if(!recording||cancelled)return;
    long seconds=(SystemClock.elapsedRealtime()-began)/1000;
-   status.setText("正在聆听  ·  "+seconds+" / 60 秒");
+   status.setText(Ui.t("正在聆听")+"  ·  "+seconds+" / 60 "+Ui.t("秒"));
    if(seconds>=60)complete();else a.handler.postDelayed(this,250);
   }
  };
@@ -51,7 +51,7 @@ final class VoiceInput {
   dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   if(a.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)begin();
   else{
-   panel.addView(status);status.setText("语音输入需要麦克风权限");
+   panel.addView(status);status.setText(Ui.t("语音输入需要麦克风权限"));
    a.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},PERMISSION);
   }
  }
@@ -63,10 +63,10 @@ final class VoiceInput {
  }
  void begin(){
   if(cancelled||!dialog.isShowing())return;
-  panel.removeAllViews();panel.addView(status);status.setText("正在开启麦克风…");
+  panel.removeAllViews();panel.addView(status);status.setText(Ui.t("正在开启麦克风…"));
   a.gap(panel,ViewTokens.GAP);
-  a.line(panel,"结束后交由 Cloudflare 识别，满 60 秒自动发送。取消可丢弃录音。",14,false);
-  a.actions(panel,"结束并识别",this::complete,"取消",this::cancel);
+  a.line(panel,Ui.t("结束后交由 Cloudflare 识别，满 60 秒自动发送。取消可丢弃录音。"),14,false);
+  a.actions(panel,Ui.t("结束并识别"),this::complete,Ui.t("取消"),this::cancel);
   recording=true;
   a.pool.execute(this::capture);
  }
@@ -75,8 +75,8 @@ final class VoiceInput {
   finish=true;recording=false;waiting();
  }
  void waiting(){
-  panel.removeAllViews();panel.addView(status);status.setText("正在识别…");
-  a.gap(panel,ViewTokens.GAP);a.action(panel,"取消",false,this::cancel);
+  panel.removeAllViews();panel.addView(status);status.setText(Ui.t("正在识别…"));
+  a.gap(panel,ViewTokens.GAP);a.action(panel,Ui.t("取消"),false,this::cancel);
  }
  void update(Runnable fn){a.handler.post(()->{if(!cancelled&&dialog.isShowing()&&!a.isDestroyed())fn.run();});}
  void capture(){
@@ -125,24 +125,24 @@ final class VoiceInput {
  }
  void error(String msg){
   recording=false;panel.removeAllViews();panel.addView(status);status.setText(msg);a.gap(panel,ViewTokens.GAP);
-  a.actions(panel,"重试",()->{cancel();a.dictate(target);},"关闭",this::cancel);
+  a.actions(panel,Ui.t("重试"),()->{cancel();a.dictate(target);},Ui.t("关闭"),this::cancel);
  }
  void result(String text){
   recording=false;panel.removeAllViews();a.heading(panel,"识别结果");
   EditText out=new EditText(a);out.setTextColor(a.ink);out.setTypeface(a.song);
   out.setBackground(a.bg(a.surface,ViewTokens.RADIUS,true));out.setPadding(a.dp(ViewTokens.INSET),a.dp(6),a.dp(ViewTokens.INSET),a.dp(6));out.setLineSpacing(a.dp(4),1.12f);out.setMinLines(3);out.setMaxLines(7);out.setText(text);out.setSelection(text.length());
   panel.addView(out,-1,-2);a.gap(panel,ViewTokens.GAP);
-  if(target!=null)a.action(panel,"插入文字",true,()->{
+  if(target!=null)a.action(panel,Ui.t("插入文字"),true,()->{
    if(!target.isAttachedToWindow()||!before.equals(target.getText().toString())){
     a.toast("原输入框已变化，请复制文字");return;
    }
    String value=out.getText().toString();if(value.trim().isEmpty())return;
    target.getText().replace(start,end,value);target.requestFocus();cancel();
   });
-  if(target==null&&a.api.loggedIn())a.action(panel,"智能记录",true,()->{
+  if(target==null&&a.api.loggedIn())a.action(panel,Ui.t("智能记录"),true,()->{
    String words=out.getText().toString().trim();if(words.isEmpty())return;
    cancel();new QuickEntry(a).open(words);
   });
-  a.actions(panel,"复制",()->a.copy(out.getText().toString()),"完成",this::cancel);
+  a.actions(panel,Ui.t("复制"),()->a.copy(out.getText().toString()),Ui.t("完成"),this::cancel);
  }
 }

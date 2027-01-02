@@ -14,7 +14,36 @@ import org.commonmark.ext.task.list.items.TaskListItemMarker;
 // Native selectable text. Never execute HTML or fetch model-supplied images.
 final class ReplyMarkdown {
  private final MainActivity a;
- ReplyMarkdown(MainActivity host){a=host;}
+ private final boolean note;
+ ReplyMarkdown(MainActivity host){this(host,false);}
+ ReplyMarkdown(MainActivity host,boolean note){a=host;this.note=note;}
+
+ // Only user notes may request media from the workspace asset host.
+ private boolean noteParagraph(LinearLayout parent,Node paragraph){
+  boolean found=false;
+  SpannableStringBuilder text=new SpannableStringBuilder();
+  for(Node child=paragraph.getFirstChild();child!=null;child=child.getNext()){
+   if(child instanceof org.commonmark.node.Image image){
+    String url=image.getDestination();
+    try{a.modules.URIcheck(url);}catch(Exception ignored){inline(child,text,0);continue;}
+    found=true;
+    if(!text.toString().isBlank())parent.addView(label(text,17,false));
+    text=new SpannableStringBuilder();
+    ImageView photo=new ImageView(a);
+    photo.setContentDescription(content(child));
+    photo.setBackground(a.bg(a.soft,ViewTokens.RADIUS,false));
+    photo.setClipToOutline(true);
+    photo.setAdjustViewBounds(true);
+    photo.setMinimumHeight(a.dp(ViewTokens.TOUCH));
+    photo.setOnClickListener(v->new PhotoViewer(a,java.util.Collections.singletonList(url),0));
+    parent.addView(photo,-1,-2);
+    a.modules.thumbnail(url,photo);
+    a.gap(parent,ViewTokens.GAP);
+   }else inline(child,text,0);
+  }
+  if(found&&!text.toString().isBlank())parent.addView(label(text,17,false));
+  return found;
+ }
 
  void show(LinearLayout parent,String source){
   for(Node n=Markdown.parse(source).getFirstChild();n!=null;n=n.getNext())block(parent,n,0);
@@ -30,6 +59,7 @@ final class ReplyMarkdown {
  }
  private void block(LinearLayout parent,Node n,int depth){
   if(depth>32)return;
+  if(note&&n instanceof Paragraph&&noteParagraph(parent,n))return;
   if(n instanceof ThematicBreak){
    android.view.View rule=new android.view.View(a);rule.setBackgroundColor(a.border);
    parent.addView(rule,-1,a.dp(1));return;

@@ -21,7 +21,21 @@ class WorkspaceTest {
         app.onNode(hasSetTextAction()).performTextReplacement("http://example.invalid")
         app.onNodeWithText(Ui.t("登录 Rinvo")).performClick()
         app.waitForIdle()
-        app.runOnIdle { check(!app.activity.api.loggedIn()) }
+        app.runOnIdle {
+            val a=app.activity
+            check(!a.api.loggedIn())
+            val group=a.col()
+            ReplyMarkdown(a,true).show(group,"# Heading\n\n**Preview**")
+            check((group.getChildAt(0) as android.widget.TextView).text.toString()=="Heading")
+            check((group.getChildAt(1) as android.widget.TextView).text.toString()=="Preview")
+            val original=Ui.language
+            try {
+                for ((code,label) in mapOf("zh" to "设置","en" to "Settings","ja" to "設定","ko" to "설정")) {
+                    Ui.language=code
+                    check(Ui.t("设置")==label)
+                }
+            } finally { Ui.language=original }
+        }
     }
 
     @Test fun sectionsAndEditors() {
