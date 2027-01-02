@@ -35,11 +35,19 @@ class WorkspaceTest {
             app.runOnIdle {
                 val activity=app.activity
                 check(activity.onBackPressedDispatcher.hasEnabledCallbacks()) { "No return handler on ${activity.current}" }
-                activity.onBackPressedDispatcher.onBackPressed()
-                check(activity.current==destination) { "Expected $destination, reached ${activity.current}" }
             }
-            app.waitUntil(10000) {
-                app.onAllNodesWithTag("floatingDock").fetchSemanticsNodes().isNotEmpty()
+            val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("input keyevent KEYCODE_BACK")
+            ).use { it.readBytes() }
+            try {
+                app.waitUntil(10000) {
+                    app.activity.current==destination &&
+                        app.onAllNodesWithTag("floatingDock").fetchSemanticsNodes().isNotEmpty()
+                }
+            } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+                val a=app.activity
+                error("Back expected $destination, reached ${a.current}, focused=${a.hasWindowFocus()}, state=${a.lifecycle.currentState}")
             }
             app.waitForIdle()
         }
